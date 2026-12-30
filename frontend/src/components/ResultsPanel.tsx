@@ -1,0 +1,142 @@
+import React from "react";
+import type { AnalyzeResponse, SearchResponse, SurfaceCandidate } from "../types/geoestab";
+
+interface ResultsPanelProps {
+  result: AnalyzeResponse | null;
+  searchResult: SearchResponse | null;
+  onApplyCandidate: (candidate: SurfaceCandidate) => void;
+}
+
+export const ResultsPanel: React.FC<ResultsPanelProps> = ({
+  result,
+  searchResult,
+  onApplyCandidate,
+}) => {
+  if (!result) {
+    return (
+      <div className="empty-state">
+        Execute uma análise para visualizar o Fator de Segurança (FS), convergência e estatísticas da cunha.
+      </div>
+    );
+  }
+
+  const fsColor = result.fs >= 1.5 ? "#10b981" : result.fs >= 1.0 ? "#f59e0b" : "#f43f5e";
+  const history = result.history ?? [];
+
+  // SVG chart bounds
+  const svgW = 320;
+  const svgH = 120;
+  const pad = 22;
+  const vals = history.map((h) => h.fs_new);
+  const minVal = vals.length ? Math.min(...vals) * 0.96 : 0.8;
+  const maxVal = vals.length ? Math.max(...vals) * 1.04 : 2.0;
+  const range = Math.max(maxVal - minVal, 0.05);
+
+  const points = history
+    .map((h, i) => {
+      const x = history.length === 1 ? svgW / 2 : pad + (i / (history.length - 1)) * (svgW - pad * 2);
+      const y = svgH - pad - ((h.fs_new - minVal) / range) * (svgH - pad * 2);
+      return `${x},${y}`;
+    })
+    .join(" ");
+
+  return (
+    <div className="results-content">
+      <div className="kpi-card" style={{ borderColor: fsColor }}>
+        <div className="kpi-label">Fator de Segurança (Bishop 3D)</div>
+        <div className="kpi-value" style={{ color: fsColor }}>
+          {result.fs.toFixed(4)}
+        </div>
+        <div className="kpi-sub">
+          {result.converged ? "Convergido" : "Não convergido"} • {result.iterations} iterações •{" "}
+          {result.surface_type}
+        </div>
+      </div>
+
+      <div className="metrics-grid">
+        <div className="metric-box">
+          <span>Colunas ativas</span>
+          <strong>{result.n_active_columns}</strong>
+        </div>
+        <div className="metric-box">
+          <span>Volume</span>
+          <strong>{result.total_volume.toFixed(1)} m³</strong>
+        </div>
+        <div className="metric-box">
+          <span>Peso total</span>
+          <strong>{result.total_weight.toFixed(0)} kN</strong>
+        </div>
+        <div className="metric-box">
+          <span>Status</span>
+          <strong>{result.status}</strong>
+        </div>
+      </div>
+
+      {result.warnings.length > 0 && (
+        <div className="warning-box">
+          {result.warnings.map((w, i) => (
+            <div key={i}>⚠ {w}</div>
+          ))}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="card-block">
+          <h4>Convergência de FS</h4>
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} className="conv-chart">
+            <line x1={pad} y1={svgH - pad} x2={svgW - pad} y2={svgH - pad} stroke="#334155" />
+            <line x1={pad} y1={pad} x2={pad} y2={svgH - pad} stroke="#334155" />
+            <polyline fill="none" stroke="#38bdf8" strokeWidth="2.2" points={points} />
+            {history.map((h, i) => {
+              const x = history.length === 1 ? svgW / 2 : pad + (i / (history.length - 1)) * (svgW - pad * 2);
+              const y = svgH - pad - ((h.fs_new - minVal) / range) * (svgH - pad * 2);
+              return <circle key={i} cx={x} cy={y} r="3" fill="#facc15" />;
+            })}
+            <text x={pad} y={14} fill="#94a3b8" fontSize="10">
+              {maxVal.toFixed(3)}
+            </text>
+            <text x={pad} y={svgH - 6} fill="#94a3b8" fontSize="10">
+              {minVal.toFixed(3)}
+            </text>
+          </svg>
+        </div>
+      )}
+
+      {searchResult && (
+        <div className="card-block">
+          <h4>
+            Grid Search ({searchResult.n_valid}/{searchResult.n_total} válidas)
+          </h4>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>FS</th>
+                  <th>x0</th>
+                  <th>z0</th>
+                  <th>R/rx</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {searchResult.candidates.slice(0, 6).map((c, idx) => (
+                  <tr key={idx}>
+                    <td><strong>{c.fs.toFixed(4)}</strong></td>
+                    <td>{c.x0.toFixed(1)}</td>
+                    <td>{c.z0.toFixed(1)}</td>
+                    <td>{c.rx.toFixed(1)}</td>
+                    <td>
+                      <button className="btn-link" onClick={() => onApplyCandidate(c)}>
+                        Aplicar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
