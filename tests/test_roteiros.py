@@ -99,8 +99,8 @@ def test_exemplo_5_busca():
     assert f"FS = {aplicada['fs']:.4f}" in secao(5)
 
 
-def test_exemplo_3_aviso_do_nivel_dagua():
-    """O documento informa o FS com a água limitada à superfície do terreno."""
+def test_exemplo_3_agua_limitada_ao_terreno():
+    """O documento informa o FS sem a água externa, mantendo a poropressão."""
     e = EXEMPLOS[3]["entradas"]
     pore = {"mode": "piezometric", "water_profile": [[0, 0], [6, 6], [40, 6]]}
     assert f"FS = {run('analyze', {**e, 'pore_pressure': pore})['fs']:.3f}" in secao(3)

@@ -28,7 +28,7 @@
     {
       "id": 3,
       "titulo": "Nível d'água horizontal (z = 6 m)",
-      "objetivo": "Comparar ru com a poropressão hidrostática.",
+      "objetivo": "Ver o efeito da água dentro do talude e acima do terreno.",
       "entradas": {
         "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
         "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
@@ -36,7 +36,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "pore_pressure": {"mode": "piezometric", "z_water": 6, "gamma_water": 9.81}
       },
-      "gabarito": {"fs": 0.953839, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.728234, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 4,

@@ -96,6 +96,8 @@ export interface DidacticColumn {
   alpha_x_deg?: number;
   alpha_y_deg?: number;
   pore_pressure?: number;
+  water_load?: number;
+  water_resisting?: number;
   u?: number;
   cohesion?: number;
   phi_deg?: number;

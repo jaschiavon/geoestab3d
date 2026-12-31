@@ -24,6 +24,11 @@ class Bishop3DError(ValueError):
     """Erro descritivo durante o cálculo de Bishop 3D."""
 
 
+def _driving_term(col: ColumnData) -> float:
+    """Parcela solicitante da coluna, incluindo a água acima do terreno."""
+    return (col.weight + col.water_load) * col.sin_alpha_x - col.water_resisting
+
+
 def build_didactic_payload(result: Bishop3DResult) -> dict:
     """Gera payload didático passo a passo que permite reconstruir o FS global manualmente."""
     resisting_sum = sum(col.shear_resistance for col in result.columns)
@@ -33,9 +38,10 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
     return {
         "equations": {
             "fs_formula": "FS = sum(R_i) / sum(D_i)",
-            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
-            "driving_term": "D_i = W_i * sin(alpha_x_i)",
+            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
+            "driving_term": "D_i = (W_i + Pw_i) * sin(alpha_x_i) - Hw_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
+            "external_water": "Pw_i = peso da água acima do terreno; Hw_i = empuxo horizontal dessa água (ambos zero sem água externa)",
         },
         "summary": {
             "fs": result.fs,
@@ -69,6 +75,8 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "cohesion": c.cohesion,
                 "phi_deg": c.phi_deg,
                 "pore_pressure": c.pore_pressure,
+                "water_load": c.water_load,
+                "water_resisting": c.water_resisting,
                 "base_area": c.base_area,
                 "alpha_x_deg": c.alpha_x_deg,
                 "alpha_y_deg": c.alpha_y_deg,
@@ -109,7 +117,7 @@ def solve_bishop_3d_columns(
     if max_iter < 1:
         raise Bishop3DError("max_iter deve ser >= 1.")
 
-    driving_sum = sum(col.weight * col.sin_alpha_x for col in columns)
+    driving_sum = sum(_driving_term(col) for col in columns)
     if not math.isfinite(driving_sum) or abs(driving_sum) <= 1e-12:
         raise Bishop3DError("Momento motor nulo ou inválido (divisão por zero evitada).")
     if driving_sum < 0.0:
@@ -145,7 +153,7 @@ def solve_bishop_3d_columns(
 
             # Área projetada em planta: A * cos(theta) = dx * dy (Hungr, 1987)
             area_plan = col.base_area * col.cos_theta
-            effective_normal_load = col.weight - col.pore_pressure * area_plan
+            effective_normal_load = col.weight + col.water_load - col.pore_pressure * area_plan
             num = c_val * area_plan + effective_normal_load * tan_phi
             contrib = num / m_alpha
 
@@ -153,7 +161,7 @@ def solve_bishop_3d_columns(
             col.phi_deg = phi_val
             col.m_alpha = m_alpha
             col.shear_resistance = contrib
-            col.driving_term = col.weight * col.sin_alpha_x
+            col.driving_term = _driving_term(col)
 
             resisting_sum += contrib
             if m_alpha < min_m_alpha:

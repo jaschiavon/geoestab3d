@@ -56,6 +56,12 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <div><span>Camada na base</span><strong>{selected.layer_name ?? "Homogêneo"}</strong></div>
             <div><span>Peso W</span><strong>{(selected.weight ?? 0).toFixed(2)} kN</strong></div>
             <div><span>Poropressão u</span><strong>{(selected.pore_pressure ?? selected.u ?? 0).toFixed(2)} kPa</strong></div>
+            {(selected.water_load ?? 0) > 0 && (
+              <>
+                <div><span>Água externa: peso Pw</span><strong>{selected.water_load!.toFixed(2)} kN</strong></div>
+                <div><span>Água externa: empuxo Hw</span><strong>{(selected.water_resisting ?? 0).toFixed(2)} kN</strong></div>
+              </>
+            )}
             <div><span>Altura h</span><strong>{(selected.height ?? 0).toFixed(2)} m</strong></div>
             <div><span>Área em planta A_p</span><strong>{selected.area_plan != null ? `${selected.area_plan.toFixed(4)} m²` : "—"}</strong></div>
             <div><span>Inclinação α_x</span><strong>{selected.alpha_x_deg != null ? `${selected.alpha_x_deg.toFixed(2)}°` : "—"}</strong></div>

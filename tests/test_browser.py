@@ -31,7 +31,7 @@ def run(kind, payload):
     [
         ({}, 1.644087),
         ({"pore_pressure": {"mode": "ru", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.380155),
-        ({"pore_pressure": {"mode": "piezometric", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 0.953839),
+        ({"pore_pressure": {"mode": "piezometric", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.728234),
         ({"pore_pressure": {"mode": "piezometric", "water_profile": [[-10, 2], [20, 8]]}}, None),
         ({"layers": LAYERS}, None),
         ({"grid": {**GRID, "refine_border": True}}, 1.637535),

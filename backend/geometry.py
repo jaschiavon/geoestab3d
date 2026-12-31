@@ -69,6 +69,35 @@ def water_elevation(x: float, pore_pressure: Optional[PorePressureParams]) -> fl
     return pore_pressure.z_water
 
 
+def _external_water(
+    x: float,
+    z_base: float,
+    z_top: float,
+    dx: float,
+    area_plan: float,
+    slope: SlopeParams,
+    x0: float,
+    z0: float,
+    pore_pressure: Optional[PorePressureParams],
+) -> Tuple[float, float]:
+    """Ação da água acima do terreno: (peso sobre a coluna, parcela do empuxo horizontal) [kN].
+
+    A pressão p = gamma_w * (z_w - z_top) age normal ao terreno. A componente vertical soma-se
+    ao peso. A horizontal, na face inclinada, empurra contra o talude (+x) e tem braço
+    (z0 - z_top) em relação ao eixo; dividir por r a põe na mesma base de W * sin(alpha_x).
+    """
+    zw = water_elevation(x, pore_pressure)
+    if zw is None or zw <= z_top:
+        return 0.0, 0.0
+    load = pore_pressure.gamma_water * (zw - z_top) * area_plan
+    # Inclinação média do terreno na célula: trata as que cruzam o pé ou a crista
+    rise = slope_elevation(x + 0.5 * dx, slope) - slope_elevation(x - 0.5 * dx, slope)
+    if rise <= 0.0:
+        return load, 0.0
+    r = math.hypot(x - x0, z0 - z_base)
+    return load, load * (rise / dx) * (z0 - z_top) / r
+
+
 def _sorted_layers(soil: SoilParams, layers: Optional[Sequence[SoilLayer]]) -> List[SoilLayer]:
     """Retorna camadas ordenadas do topo para a base (z_top decrescente)."""
     if not layers:
@@ -176,6 +205,9 @@ def _eval_ellipsoid_column(
         fallback_soil=soil,
     )
     u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
+    water_load, water_resisting = _external_water(
+        x, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure
+    )
 
     # Gradiente de z_base(x, y) = z0 - rz * sqrt(1 - ux^2 - uy^2)
     dz_dx = (ellipsoid.rz / ellipsoid.rx) * (ux / uz)
@@ -214,6 +246,8 @@ def _eval_ellipsoid_column(
         phi_deg=phi_deg,
         pore_pressure=u,
         layer_name=layer_name,
+        water_load=water_load,
+        water_resisting=water_resisting,
     )
 
 
@@ -387,6 +421,9 @@ def discretize_cylinder(
             fallback_soil=soil,
         )
         u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
+        water_load, water_resisting = _external_water(
+            x, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure
+        )
 
         cos_alpha = rz / radius
         if cos_alpha <= 1e-12:
@@ -417,6 +454,8 @@ def discretize_cylinder(
             phi_deg=phi_deg,
             pore_pressure=u,
             layer_name=layer_name,
+            water_load=water_load,
+            water_resisting=water_resisting,
         )
         columns.append(col)
         total_volume += volume
