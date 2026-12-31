@@ -8,14 +8,16 @@ O GeoLEM3D é publicado no **GitHub Pages** e calcula no navegador de quem acess
 * O nome do repositório precisa ser igual ao `base` de `frontend/vite.config.ts` (`/geolem3d/`); se forem diferentes, o site abre em branco.
 
 ## 2. Publicar
-Requer Node.js 20 ou mais recente e internet (o build baixa o Pyodide e o NumPy).
+**Automático:** cada alteração incorporada à `main` dispara o workflow `.github/workflows/deploy-pages.yml`, que gera o build e publica o site. Acompanhe na aba **Actions** do repositório.
+
+**Manual (se a fila do GitHub Actions travar):** requer Node.js 20 ou mais recente e internet.
 ```bash
 cd frontend
 npm install
 npm run build
 npx gh-pages -d dist -r https://github.com/jaschiavon/geolem3d.git
 ```
-Acesse `https://jaschiavon.github.io/geolem3d/`. A atualização pode levar alguns minutos.
+Endereço: `https://jaschiavon.github.io/geolem3d/`. A atualização pode levar alguns minutos.
 
 ## 3. Checklist de validação
 * O selo no topo mostra **`● Cálculo no navegador`** (verde).
