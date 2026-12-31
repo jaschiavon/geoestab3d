@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Oito roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Nove roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -89,7 +89,7 @@ O FS é maior que o do caso seco (Exemplo 1) porque o apoio da água supera a pe
 1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6217, 1.5874, 1.6097 e 1.7282.
 2. Faça o gráfico de FS em função de `z`. Por que o FS primeiro diminui e depois aumenta?
 3. Na aba **Didático**, clique em uma coluna próxima ao pé e veja `Pw` e `Hw`. Que efeito cada um tem sobre a parcela solicitante?
-4. Se o reservatório baixar depressa, a água externa some, mas parte da poropressão permanece. Mantendo a poropressão e limitando a água ao terreno, o núcleo calcula FS = 1.222. Por que o rebaixamento rápido é perigoso? (Esse caso usa um perfil de nível d'água, ainda não disponível no site.)
+4. Se o reservatório baixar depressa, a água externa some, mas parte da poropressão permanece. Mantendo a poropressão e limitando a água ao terreno, o núcleo calcula FS = 1.222. Por que o rebaixamento rápido é perigoso? (O Exemplo 9 trata desse caso.)
 
 ---
 
@@ -245,3 +245,50 @@ O caso parte do talude 2H:1V de Fredlund e Krahn (1977), com círculo de raio 80
 * Zhang, X. (1988). Three-dimensional stability analysis of concave slopes in plan view. *Journal of Geotechnical Engineering*, 114(6), 658–671.
 * Griffiths, D. V.; Marquez, R. M. (2007). Three-dimensional slope stability analysis by elasto-plastic finite elements. *Géotechnique*, 57(6), 537–546.
 * Os resultados de Zhang e de Griffiths e Marquez foram consultados em publicações que os citam ou em trechos dos artigos; confira os originais antes de citá-los.
+
+---
+
+## Exemplo 9 — Rebaixamento rápido (de z = 6 m para 0 m)
+
+**Objetivo:** comparar o FS antes e depois do rebaixamento rápido do reservatório do Exemplo 3.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Rebaixamento rápido: nível inicial = 6 m; nível final = 0 m; γw = 9.81 kN/m³ |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.2222** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+
+Antes do rebaixamento, FS = 1.7282 (Exemplo 3). O site mostra os dois valores.
+
+### Hipóteses
+* **Sem dissipação:** o reservatório baixa antes de o solo drenar. No trecho exposto da face, o nível d'água passa a acompanhar o terreno: `u = γw · (z_terreno − z_base da coluna)`.
+* **Água externa:** some acima do nível final. O apoio que ela dava à face desaparece.
+* **Tensões efetivas:** a análise usa `c'` e `φ'`. Ela não substitui a análise não drenada em estágios (Duncan, Wright e Wong, 1990), usada em projeto de barragens de solo pouco permeável.
+* **Nível inicial horizontal:** o solo abaixo dele está saturado, e a água, em equilíbrio com o reservatório.
+
+### Comparação com os ábacos de Morgenstern (1963)
+Talude 3H:1V, `c'/(γH) = 0.025`, `φ' = 30°`, `γ = 2γw`, totalmente submerso antes do rebaixamento de altura L. Valores 2D, do núcleo, para o círculo crítico tangente à cota indicada:
+
+| L/H | Círculo tangente a | Ábaco | GeoLEM3D |
+| :---: | :--- | :---: | :---: |
+| 1,0 | base | 1.20 | 1.200 |
+| 0,5 | base | 1.52 | 1.516 |
+| 0,5 | H/4 acima da base | 1.41 (interpolado) | 1.434 |
+| 0,5 | H/2 acima da base | 1.48 | 1.504 |
+
+### Atividade
+1. Mantenha o nível inicial em 6 m e calcule para nível final = 6, 4, 2 e 0 m. Os valores esperados são 1.7282, 1.4277, 1.2750 e 1.2222. Em que trecho o FS cai mais depressa?
+2. Com nível final de 0 m, calcule para nível inicial = 2, 4, 6, 8 e 10 m. Os valores esperados são 1.5244, 1.3824, 1.2222, 1.0663 e 0.9320. Compare com o FS antes de cada rebaixamento.
+3. Use **Buscar superfície crítica** com o rebaixamento e com o nível horizontal de 6 m. Os valores esperados são FS = 1.1248 e FS = 1.6267. A superfície crítica é a mesma?
+4. Na aba **Didático**, compare `u`, `Pw` e `Hw` de uma coluna próxima ao pé com os do Exemplo 3. O que mudou?
+
+### Referências
+* Morgenstern, N. R. (1963). Stability charts for earth slopes during rapid drawdown. *Géotechnique*, 13(2), 121–131.
+* Chart solutions for analysis of earth slopes (1971). *Highway Research Record*, 345. Os valores do ábaco vêm dos exemplos resolvidos desta publicação.
+* Duncan, J. M.; Wright, S. G.; Wong, K. S. (1990). Slope stability during rapid drawdown. *H. Bolton Seed Memorial Symposium Proceedings*, v. 2, 253–272.

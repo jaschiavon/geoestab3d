@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
+from backend.geometry import drawdown_pore_pressure
 from backend.models import (
     AutoSearchConfig,
     EllipsoidSurface,
@@ -25,7 +26,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.4.0",
+    version="0.5.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, Grid Search, "
@@ -70,9 +71,10 @@ class SoilLayerRequest(BaseModel):
 
 
 class PorePressureRequest(BaseModel):
-    mode: Literal["none", "ru", "piezometric"] = Field("none", description="Modelo de poropressão")
+    mode: Literal["none", "ru", "piezometric", "drawdown"] = Field("none", description="Modelo de poropressão")
     ru: float = Field(0.0, ge=0.0, lt=1.0, description="Coeficiente ru constante")
-    z_water: Optional[float] = Field(None, description="Cota constante do nível d'água [m]")
+    z_water: Optional[float] = Field(None, description="Cota do nível d'água [m]; em 'drawdown', antes do rebaixamento")
+    z_drawdown: Optional[float] = Field(None, description="Cota do nível d'água após o rebaixamento rápido [m]")
     water_profile: Optional[List[Tuple[float, float]]] = Field(
         None, description="Perfil piezométrico [(x1, zw1), (x2, zw2), ...]"
     )
@@ -219,17 +221,23 @@ class SearchResponse(BaseModel):
     bounds: Optional[Dict[str, Tuple[float, float]]] = None
 
 
-def _to_domain_pore_pressure(pp: Optional[PorePressureRequest]) -> Optional[PorePressureParams]:
+def _to_domain_pore_pressure(
+    pp: Optional[PorePressureRequest], slope: SlopeParams
+) -> Optional[PorePressureParams]:
     if pp is None:
         return None
-    profile = tuple((p[0], p[1]) for p in pp.water_profile) if pp.water_profile else None
-    return PorePressureParams(
-        mode=pp.mode,
-        ru=pp.ru,
-        z_water=pp.z_water,
-        water_profile=profile,
-        gamma_water=pp.gamma_water,
-    )
+    try:
+        if pp.mode == "drawdown":
+            return drawdown_pore_pressure(slope, pp.z_water, pp.z_drawdown, pp.gamma_water)
+        return PorePressureParams(
+            mode=pp.mode,
+            ru=pp.ru,
+            z_water=pp.z_water,
+            water_profile=tuple((p[0], p[1]) for p in pp.water_profile) if pp.water_profile else None,
+            gamma_water=pp.gamma_water,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List[SoilLayer]]:
@@ -253,7 +261,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.4.0"}
+    return {"status": "ok", "version": "0.5.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -263,7 +271,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     soil = SoilParams(**req.soil.model_dump())
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
-    pp = _to_domain_pore_pressure(req.pore_pressure)
+    pp = _to_domain_pore_pressure(req.pore_pressure, slope)
 
     try:
         if req.surface.type == "sphere":
@@ -338,7 +346,7 @@ def search(req: SearchRequest) -> SearchResponse:
     soil = SoilParams(**req.soil.model_dump())
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
-    pp = _to_domain_pore_pressure(req.pore_pressure)
+    pp = _to_domain_pore_pressure(req.pore_pressure, slope)
     config = GridSearchConfig(
         x0_values=tuple(req.x0_values),
         y0_values=tuple(req.y0_values),
@@ -369,13 +377,14 @@ def search(req: SearchRequest) -> SearchResponse:
 @app.post("/search/auto", response_model=SearchResponse, tags=["Busca Crítica"])
 def search_auto(req: AutoSearchRequest) -> SearchResponse:
     """Busca a superfície crítica com faixa proporcional ao talude e refino local."""
+    slope = SlopeParams(**req.slope.model_dump())
     try:
         res = auto_search_critical_surface(
-            slope=SlopeParams(**req.slope.model_dump()),
+            slope=slope,
             soil=SoilParams(**req.soil.model_dump()),
             config=AutoSearchConfig(**req.search.model_dump()),
             layers=_to_domain_layers(req.layers),
-            pore_pressure=_to_domain_pore_pressure(req.pore_pressure),
+            pore_pressure=_to_domain_pore_pressure(req.pore_pressure, slope),
             fs_init=req.fs_init,
             tol=req.tol,
             max_iter=req.max_iter,

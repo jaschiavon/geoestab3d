@@ -69,6 +69,30 @@ def water_elevation(x: float, pore_pressure: Optional[PorePressureParams]) -> fl
     return pore_pressure.z_water
 
 
+def drawdown_pore_pressure(
+    slope: SlopeParams, z_initial: Optional[float], z_final: Optional[float], gamma_water: float = 9.81
+) -> PorePressureParams:
+    """Nível d'água logo após o rebaixamento rápido de um reservatório, de z_initial para z_final.
+
+    Sem dissipação de poropressão: no trecho exposto da face, o nível acompanha o terreno, ou seja,
+    z_w = min(z_initial, max(terreno, z_final)). A água externa acima de z_final desaparece.
+    """
+    if z_initial is None or z_final is None:
+        raise ValueError("Para o rebaixamento rápido, informe os níveis inicial (z_water) e final (z_drawdown).")
+    if not (math.isfinite(z_initial) and math.isfinite(z_final)):
+        raise ValueError("Os níveis d'água inicial e final devem ser números finitos.")
+    if z_final > z_initial:
+        raise ValueError("No rebaixamento, o nível d'água final não pode ser maior que o inicial.")
+    tan_beta = math.tan(math.radians(slope.slope_angle_deg))
+    points = {}
+    for level in (z_final, z_initial):
+        z = min(max(level, slope.z_base), slope.z_base + slope.height)  # ponto da face nessa cota
+        points[slope.x_toe + (z - slope.z_base) / tan_beta] = min(z_initial, max(z, z_final))
+    if len(points) < 2:  # os dois níveis acima da crista ou abaixo do pé
+        return PorePressureParams("piezometric", z_water=next(iter(points.values())), gamma_water=gamma_water)
+    return PorePressureParams("piezometric", water_profile=tuple(points.items()), gamma_water=gamma_water)
+
+
 def _external_water(
     x: float,
     z_base: float,

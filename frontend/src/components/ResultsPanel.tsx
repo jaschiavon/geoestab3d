@@ -1,14 +1,16 @@
 import React from "react";
-import type { AnalyzeResponse, SearchResponse, SurfaceCandidate } from "../types/geolem";
+import type { AnalyzeResponse, DrawdownComparison, SearchResponse, SurfaceCandidate } from "../types/geolem";
 
 interface ResultsPanelProps {
   result: AnalyzeResponse | null;
+  drawdown: DrawdownComparison | null;
   searchResult: SearchResponse | null;
   onApplyCandidate: (candidate: SurfaceCandidate) => void;
 }
 
 export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   result,
+  drawdown,
   searchResult,
   onApplyCandidate,
 }) => {
@@ -106,6 +108,26 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           {result.surface_type}
         </div>
       </div>
+
+      {drawdown && (
+        <div className="card-block">
+          <h4>Rebaixamento rápido</h4>
+          <div className="metrics-grid">
+            <div className="metric-box">
+              <span>FS antes (água em z = {drawdown.z_initial} m)</span>
+              <strong>{drawdown.fs_initial.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>FS depois (água em z = {drawdown.z_final} m)</span>
+              <strong>{result.fs.toFixed(4)}</strong>
+            </div>
+          </div>
+          <p className="example-note">
+            Variação de {((result.fs / drawdown.fs_initial - 1) * 100).toFixed(1)}% na mesma superfície. A superfície
+            crítica pode ser outra: use a busca, que considera a condição após o rebaixamento.
+          </p>
+        </div>
+      )}
 
       <div className="metrics-grid">
         <div className="metric-box">
