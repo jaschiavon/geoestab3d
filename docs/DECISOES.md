@@ -159,3 +159,25 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `3`, em que a camada pode ter `top_profile` no lugar de `z_top`. Os formatos `1` e `2` continuam abrindo. A versão 0.10.0 recusa o formato `3`.
 * **Relatório:** camadas na ordem do cálculo, com os pontos do topo. Foi retirada a linha que dizia que o solo acima da primeira camada usava o peso do solo homogêneo, incorreta desde a `D023`.
 * **Testes:** `tests/fixtures/analises-0.10.0.json` guarda 13 análises geradas pelo código da tag `etapa-8`. Uma delas é afetada pela `D023` e confere o aviso de FS diferente.
+
+### D025 — Sobrecarga retangular, com comprimento finito em y
+* **Data:** 2026-12-31
+* **Motivo:** Representar sapata, edificação ou equipamento na crista, cujo efeito depende da análise 3D.
+* **Escopo (escolha do usuário):** uma carga vertical e uniforme, só na crista. Ficaram fora carga na face, várias cargas e carga inclinada.
+* **Como:** campos opcionais `length` e `y_center` na sobrecarga. Sem `length`, a carga continua ilimitada em y e os resultados não mudam. Colunas cortadas pela borda recebem só a parte coberta.
+* **Busca:** sem `y0` informado, a cunha é centrada na carga, porque nada mais varia em y. A busca automática calcula metade da cunha, por simetria; com `y0` informado fora do centro da carga, calcula a cunha inteira.
+* **Proporções do elipsoide:** opção `try_ry_ratios`, desligada por padrão, que repete a busca com `ry/rx` = 1, 2 e 4 e fica com o menor FS. Leva cerca de três vezes mais tempo. Se o mínimo cair em 1 ou 4, há um aviso.
+* **Validação:** Cheng, Li e Yang (2015, NHESS 15, 2227–2240), talude de 6 m a 45° com 100 kPa em 2 m de largura, a 1 m da crista. A busca usa a opção de proporções:
+
+| L/B | GeoLEM3D | Cheng et al. | FLAC3D |
+|---|---|---|---|
+| 10 | 1,315 | 1,278 | 1,26 |
+| 8 | 1,351 | 1,311 | 1,30 |
+| 6 | 1,356 | 1,368 | 1,33 |
+| 4 | 1,433 | 1,466 | 1,41 |
+| 2 | 1,629 | 1,706 | 1,60 |
+| 1 | 1,804 | 2,080 | 1,71 |
+
+* **Outras conferências:** integração numérica independente em 16 casos, com diferença de até 0,16%; carga mais longa que a cunha, igual à ilimitada.
+* **Limitação das proporções:** no caso de Cheng, com L/B = 8, a proporção 1,5 deu `1.322`, contra `1.351` na opção; com L/B = 2, a proporção 0,5 deu `1.599`, contra `1.629`.
+* **Carga ilimitada:** o elipsoide alongado não tende ao FS 2D (cerca de `1.15` no caso de Cheng; `1.27` com `ry/rx = 8`), porque as seções próximas das pontas são sempre menores que a central.

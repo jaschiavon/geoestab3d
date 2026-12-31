@@ -122,19 +122,28 @@ class PorePressureParams:
 
 @dataclass(frozen=True)
 class SurchargeParams:
-    """Sobrecarga vertical uniforme em uma faixa da crista, com comprimento ilimitado em y."""
+    """Sobrecarga vertical uniforme na crista.
+
+    Faixa de x_start a x_end, com comprimento ilimitado em y ou, se `length` for informado,
+    limitada a um retângulo centrado em y_center.
+    """
 
     q: float  # [kPa]
     x_start: float
     x_end: float
+    y_center: float = 0.0
+    length: Optional[float] = None  # comprimento em y [m]; None = ilimitado
 
     def __post_init__(self) -> None:
-        if not all(math.isfinite(v) for v in (self.q, self.x_start, self.x_end)):
+        values = (self.q, self.x_start, self.x_end, self.y_center, self.length or 0.0)
+        if not all(math.isfinite(v) for v in values):
             raise ValueError("Os dados da sobrecarga devem ser números finitos.")
         if self.q < 0:
             raise ValueError("A sobrecarga q não pode ser negativa.")
         if self.x_end <= self.x_start:
             raise ValueError("Na sobrecarga, o x final deve ser maior que o x inicial.")
+        if self.length is not None and self.length <= 0:
+            raise ValueError("O comprimento da sobrecarga em y deve ser positivo.")
 
 
 @dataclass(frozen=True)
@@ -333,7 +342,8 @@ class AutoSearchConfig:
     surface_type: Literal["sphere", "ellipsoid"] = "sphere"
     ry_ratio: float = 1.0  # ry / rx
     rz_ratio: float = 1.0  # rz / rx
-    y0: float = 0.0
+    try_ry_ratios: bool = False  # testa as proporções RY_RATIOS (search.py) no lugar de ry_ratio
+    y0: Optional[float] = None  # None: centro da sobrecarga de comprimento finito, ou 0
     x0_min: Optional[float] = None
     x0_max: Optional[float] = None
     z0_min: Optional[float] = None
@@ -344,6 +354,8 @@ class AutoSearchConfig:
     def __post_init__(self) -> None:
         if self.ry_ratio <= 0 or self.rz_ratio <= 0:
             raise ValueError("ry_ratio e rz_ratio devem ser positivos.")
+        if self.try_ry_ratios and self.surface_type != "ellipsoid":
+            raise ValueError("O teste de proporções ry/rx vale só para a superfície elipsoidal.")
         for name, lo, hi in (
             ("x0", self.x0_min, self.x0_max),
             ("z0", self.z0_min, self.z0_max),

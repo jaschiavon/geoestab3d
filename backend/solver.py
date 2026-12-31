@@ -32,7 +32,7 @@ def _driving_term(col: ColumnData) -> float:
 
 
 def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[SurchargeParams]) -> List[str]:
-    """Aviso quando a faixa carregada fica fora da cunha e, portanto, não muda o FS."""
+    """Aviso quando a área carregada fica fora da cunha e, portanto, não muda o FS."""
     if surcharge is None or surcharge.q == 0.0 or any(c.surcharge_load > 0.0 for c in columns):
         return []
     return ["A sobrecarga está fora da cunha de ruptura e não altera o FS desta superfície."]
@@ -51,7 +51,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
             "driving_term": "D_i = (W_i + Pw_i + Q_i) * sin(alpha_x_i) - Hw_i + S_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
             "external_water": "Pw_i = peso da água acima do terreno; Hw_i = empuxo horizontal dessa água (ambos zero sem água externa)",
-            "surcharge": "Q_i = sobrecarga da crista sobre a coluna (zero fora da faixa carregada)",
+            "surcharge": "Q_i = sobrecarga da crista sobre a coluna (zero fora da área carregada)",
             "seismic": "S_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)] / r_i, com r_i = distância do eixo à base da coluna (zero sem sismo)",
         },
         "summary": {

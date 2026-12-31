@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 9** — camadas inclinadas. As quatro subetapas estão implementadas; falta incorporar o PR das 9.3 e 9.4 e conferir o site em produção.
-* **Última etapa concluída:** Etapa 8 (tag `etapa-8`); site `0.10.0` conferido em produção, inclusive a cena 3D.
+* **Etapa atual:** **Etapa 10** — sobrecarga retangular na crista. As subetapas 10.1 e 10.2 (núcleo, buscas, API e cálculo no navegador) estão implementadas; faltam 10.3 e 10.4.
+* **Última etapa concluída:** Etapa 9 (tag `etapa-9`); site `0.11.0` conferido em produção.
 * **Última atualização:** 2026-12-31
-* **Versão:** frontend `0.11.0`, núcleo/API `0.7.0`.
+* **Versão:** frontend `0.11.0`, núcleo/API `0.8.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -13,6 +13,7 @@
 * **Rebaixamento rápido (`D018`):** níveis inicial e final, FS antes e depois lado a lado e busca na condição rebaixada. Nível d'água também por pontos `(x, cota)`.
 * **Sismo e sobrecarga (`D020`, `D021`):** `kh` e carga uniforme em faixa da crista, no cálculo, nas buscas, no site, no arquivo e no relatório, combináveis com camadas e água. FS com e sem sismo lado a lado.
 * **Camadas inclinadas (`D022`, `D023`, `D024`):** topo de cada camada por pontos `(x, z)`, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, combinável com água, sismo e sobrecarga.
+* **Sobrecarga retangular (`D025`), ainda sem campos no site:** comprimento e posição em y, no cálculo, nas buscas, na API e no cálculo do navegador. A busca pode testar as proporções `ry/rx` de 1, 2 e 4.
 * **Arquivo e relatório (`D019`, `D021`, `D024`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -21,7 +22,9 @@
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-31)
-* `pytest`: 193 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 230 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* Sobrecarga retangular, Cheng et al. (2015), L/B de 1 a 10: diferença de até 5,5% em relação ao FLAC3D. Integração numérica independente, com carga centrada e descentrada, sismo, camadas e água (16 casos): até 0,16%.
+* Sem comprimento em y: 32 análises, com valores por coluna, e 64 buscas idênticas às da tag `etapa-9`.
 * Sem sismo nem sobrecarga: FS, iterações, valores por coluna e buscas dos 7 exemplos anteriores idênticos aos da versão 0.9.0.
 * Camadas horizontais ou solo homogêneo: 74 casos (análises, buscas e valores por coluna) idênticos aos da `main` da Etapa 8.
 * Camadas inclinadas, ACADS 1(c) e 1(d) (Giam e Donald, 1989): 2D `FS = 1.403` e `1.014` (Slide: `1.405` e `1.014`); busca 3D `FS = 1.523` e `1.097` (Slide3: `1.519` e `1.093`; Scoops3D e CLARA-W: `1.51` e `1.09`).
@@ -50,9 +53,11 @@
 * Rebaixamento rápido: tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios.
 * Sismo: sem componente vertical, sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
 * Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
-* Sobrecarga: só na crista, uniforme e com comprimento ilimitado em y; não altera a poropressão.
+* Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão. No site, o comprimento em y ainda é ilimitado.
+* Carga descentrada em relação à cunha: o método considera só o equilíbrio na direção do deslizamento (x) e ignora a tendência de giro em planta.
+* Proporções do elipsoide: a busca testa só 1, 2 e 4. No caso de Cheng, proporções intermediárias ou menores deram FS até cerca de 2% mais baixo.
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 9.3 e 9.4, após aprovação do usuário, e conferir o site `0.11.0` em produção.
-* Criar a tag `etapa-9` e definir, em nova sessão, o escopo da Etapa 10.
+* Incorporar à `main` o PR das subetapas 10.1 e 10.2, após aprovação do usuário.
+* Implementar 10.3 (site, arquivo no formato 4 e relatório) e 10.4 (roteiro 14 e documentos) em um segundo PR.

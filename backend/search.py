@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from backend.geometry import discretize_ellipsoid, layer_warnings, slope_elevation, validate_loads
+from backend.geometry import discretize_ellipsoid, layer_warnings, loads_are_symmetric, slope_elevation, validate_loads
 from backend.models import (
     AutoSearchConfig,
     Bishop3DResult,
@@ -152,6 +153,8 @@ N_HALVINGS = 5
 SCAN_CELLS, REFINE_CELLS, FINAL_CELLS = 16, 30, 40  # colunas na largura da cunha, por fase
 
 Point = Tuple[float, float, float]  # (x0, z0, z_low)
+RY_RATIOS = (1.0, 2.0, 4.0)  # proporções ry/rx testadas com try_ry_ratios
+
 Evaluation = Tuple[SurfaceCandidateResult, Bishop3DResult]
 
 
@@ -273,6 +276,35 @@ def _minimize(
     return distinct
 
 
+def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
+    """Repete a busca com cada proporção de RY_RATIOS e fica com o menor FS."""
+    results = []
+    for ratio in RY_RATIOS:
+        try:
+            single = replace(config, ry_ratio=ratio, try_ry_ratios=False)
+            results.append((ratio, auto_search_critical_surface(config=single, **problem)))
+        except Bishop3DError:
+            continue
+    if not results:
+        raise Bishop3DError("Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites.")
+    ratio, best = min(results, key=lambda r: r[1].critical.fs)
+    warnings = list(best.warnings)
+    if ratio in (RY_RATIOS[0], RY_RATIOS[-1]):
+        side = "menor" if ratio == RY_RATIOS[0] else "maior"
+        warnings.append(
+            f"O menor FS ocorreu na {side} proporção ry/rx testada ({ratio:g}). "
+            f"Com uma proporção {side}, o FS pode ser menor."
+        )
+    return replace(
+        best,
+        candidates=sorted((c for _, r in results for c in r.candidates), key=lambda c: c.fs),
+        n_total=sum(r.n_total for _, r in results),
+        n_valid=sum(r.n_valid for _, r in results),
+        n_discarded=sum(r.n_discarded for _, r in results),
+        warnings=warnings,
+    )
+
+
 def auto_search_critical_surface(
     slope: SlopeParams,
     soil: SoilParams,
@@ -287,6 +319,16 @@ def auto_search_critical_surface(
 ) -> GridSearchResult:
     """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo."""
     validate_loads(slope, kh, surcharge)
+    if config.try_ry_ratios:
+        return _search_ry_ratios(
+            config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
+            fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge,
+        )
+    y0 = config.y0
+    if y0 is None:
+        # O talude não varia em y: só a carga de comprimento finito define onde a cunha se centra
+        y0 = 0.0 if surcharge is None or surcharge.length is None else surcharge.y_center
+    symmetric = loads_are_symmetric(surcharge, y0)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}
 
@@ -297,9 +339,9 @@ def auto_search_critical_surface(
             return None
         rx = rz / config.rz_ratio if config.surface_type == "ellipsoid" else rz
         ry = rx * config.ry_ratio if config.surface_type == "ellipsoid" else rz
-        surface = EllipsoidSurface(x0=x0, y0=config.y0, z0=z0, rx=rx, ry=ry, rz=rz)
+        surface = EllipsoidSurface(x0=x0, y0=y0, z0=z0, rx=rx, ry=ry, rz=rz)
         mesh = _divisions(slope, surface, cells)
-        half = cells != FINAL_CELLS
+        half = symmetric and cells != FINAL_CELLS
         if mesh is None:
             return None
         try:
@@ -319,7 +361,7 @@ def auto_search_critical_surface(
             return None
         res.surface_type = config.surface_type
         cand = SurfaceCandidateResult(
-            x0=x0, y0=config.y0, z0=z0, rx=rx, ry=ry, rz=rz,
+            x0=x0, y0=y0, z0=z0, rx=rx, ry=ry, rz=rz,
             surface_type=config.surface_type,
             fs=res.fs,
             converged=res.converged,

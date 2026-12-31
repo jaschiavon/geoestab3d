@@ -27,7 +27,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.7.0",
+    version="0.8.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -91,6 +91,8 @@ class SurchargeRequest(BaseModel):
     q: float = Field(..., ge=0, description="Sobrecarga vertical uniforme [kPa]")
     x_start: float = Field(..., description="Início da faixa carregada, na crista [m]")
     x_end: float = Field(..., description="Fim da faixa carregada [m]")
+    y_center: float = Field(0.0, description="Centro da área carregada em y (só com length) [m]")
+    length: Optional[float] = Field(None, gt=0, description="Comprimento em y [m]; omitido = ilimitado")
 
 
 KH_FIELD = Field(0.0, ge=0, lt=1, description="Coeficiente sísmico horizontal (análise pseudoestática)")
@@ -192,7 +194,8 @@ class AutoSearchOptions(BaseModel):
     surface_type: Literal["sphere", "ellipsoid"] = "sphere"
     ry_ratio: float = Field(1.0, gt=0, description="Razão ry/rx (elipsoide)")
     rz_ratio: float = Field(1.0, gt=0, description="Razão rz/rx (elipsoide)")
-    y0: float = Field(0.0, description="Coordenada y0 do centro [m]")
+    try_ry_ratios: bool = Field(False, description="Testa ry/rx = 1, 2 e 4 e fica com o menor FS (elipsoide)")
+    y0: Optional[float] = Field(None, description="Centro em y [m]; omitido = centro da sobrecarga finita, ou 0")
     x0_min: Optional[float] = Field(None, description="Limites omitidos são calculados pela geometria do talude")
     x0_max: Optional[float] = None
     z0_min: Optional[float] = None
@@ -297,7 +300,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.7.0"}
+    return {"status": "ok", "version": "0.8.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
