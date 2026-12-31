@@ -60,7 +60,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   const num = (e: React.ChangeEvent<HTMLInputElement>) => parseFloat(e.target.value) || 0;
 
   return (
-    <aside className="panel panel-left">
+    <aside id="painel-dados" className="panel panel-left">
       <div className="panel-section">
         <h3>Exemplos</h3>
         <label className="field">
