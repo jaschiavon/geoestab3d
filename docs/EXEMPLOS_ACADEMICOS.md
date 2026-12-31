@@ -1,135 +1,230 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Guia didático e roteiro de exemplos acadêmicos reproduzíveis para o **GeoLEM3D** (Método de Bishop 3D Simplificado, critério de Mohr-Coulomb).
+Oito roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
-> **Observação:** Todos os valores de referência abaixo foram validados na suíte automatizada (`pytest`) no Google Colab com backend Python (`v0.3.1`). Ao utilizar a versão web publicada, confirme que o selo no topo exibe **`● Cálculo no navegador`** (verde) antes de comparar os resultados.
+## Como usar
+1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
+2. Em **Exemplos → Carregar exemplo**, escolha o roteiro. O site preenche as entradas, calcula e mostra o FS esperado.
+3. Se alterar alguma entrada, o seletor passa a **Dados próprios**. Carregue o exemplo de novo para voltar ao ponto de partida.
 
----
+**Convenções:** o talude sobe no sentido +x; o pé fica em `x pé` e a cota do patamar inferior é `z base`. As coordenadas do centro seguem a ordem (x0; y0; z0).
 
-## Exemplo 1 — Talude homogêneo seco (Superfície esférica — Benchmark)
-
-**Objetivo didático:** Compreender a discretização em colunas 3D, a convenção geométrica do talude e a convergência iterativa do Fator de Segurança ($FS$).
-
-### Parâmetros de entrada
-* **Geometria do talude:** talude simples analítico padrão do sistema (`H = 10 m`, inclinação padrão).
-* **Solo (homogêneo):** parâmetros padrão do caso seco.
-* **Poropressão:** `none` (condição drenada/seca).
-* **Superfície de ruptura:** Esférica (`sphere`).
-* **Malha:** `50 × 50`.
-
-### Resultado esperado (Gabarito)
-* **`FS` (Bishop 3D):** **`1.644087`**
-* **Iterações até convergência:** `6`
-* **Colunas ativas:** `972`
-* **Volume da cunha:** `1380.91 m³`
-* **Status:** `converged`
-
-### Atividade sugerida em sala
-1. Execute o caso com malha `24 × 24` e depois com `50 × 50`. Compare o número de colunas ativas e a variação de `FS`.
-2. Ative a visualização **Colunas** e **Vetores** na cena 3D. Identifique onde ocorrem os maiores pesos ($W$) e os menores valores de $m_lpha$.
+> As entradas e os resultados vêm de `frontend/src/examples/roteiros.json`. O teste `tests/test_roteiros.py` confere esse arquivo com o núcleo e com este documento.
 
 ---
 
-## Exemplo 2 — Efeito da poropressão uniforme ($r_u = 0.20$)
+## Exemplo 1 — Talude homogêneo seco
 
-**Objetivo didático:** Avaliar a redução de tensão efetiva normal ($\sigma' = \sigma - u$) e seu impacto direto na resistência ao cisalhamento ao longo da base das colunas.
+**Objetivo:** entender a divisão em colunas 3D, a geometria do talude e a convergência iterativa do fator de segurança (FS).
 
-### Parâmetros de entrada
-* **Mesma geometria e superfície do Exemplo 1.**
-* **Poropressão:** `ru` com coeficiente `ru = 0.20`.
-* **Malha:** `50 × 50`.
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
 
-### Resultado esperado (Gabarito)
-* **`FS` (Bishop 3D):** **`1.380155`**
-* **Iterações:** `6`
-* **Redução relativa vs. caso seco:** aproximadamente **`-16.1%`** ($\Delta FS = -0.263932$).
+### Resultado esperado
+**FS = 1.6441** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
-### Verificação de consistência
-* Ao ajustar `ru = 0.00`, o resultado deve ser **exatamente idêntico** ao Exemplo 1 (`diff = 0.00e+00`).
-
----
-
-## Exemplo 3 — Nível d'água horizontal (`z = 6.0 m`)
-
-**Objetivo didático:** Diferenciar a parametrização por razão de poropressão ($r_u$) da poropressão hidrostática definida por elevação piezométrica ($u = \gamma_w \cdot h_w$).
-
-### Parâmetros de entrada
-* **Mesma geometria e superfície do Exemplo 1.**
-* **Poropressão:** `piezometric` com nível d'água horizontal `z = 6.0 m`.
-* **Malha:** `50 × 50`.
-
-### Resultado esperado (Gabarito)
-* **`FS` (Bishop 3D):** **`0.953839`** (condição crítica / ruptura iminente: `FS < 1.0`)
-* **Iterações:** `6`
-
-### Pergunta para discussão
-Por que o caso com nível d'água em `z = 6.0 m` apresenta `FS < 1.0`, enquanto o caso com `ru = 0.20` permanece estável (`FS = 1.38`)?
+### Atividade
+1. Mude a malha para `24 × 24` e clique em **Analisar**. O resultado deve ser FS = 1.6530, com 226 colunas.
+2. Compare os dois valores de FS. A diferença justifica usar a malha mais fina?
+3. Na cena 3D, ative **Colunas** e **Vetores**. Onde estão as colunas mais pesadas? E as de menor `m_α` (cores mais próximas do vermelho)?
 
 ---
 
-## Exemplo 4 — Talude estratificado em 2 camadas (Base de argila mole)
+## Exemplo 2 — Poropressão uniforme (ru = 0,20)
 
-**Objetivo didático:** Analisar a influência de um estrato inferior de baixa resistência sobre o fator de segurança global em um modelo tridimensional.
+**Objetivo:** avaliar como a poropressão reduz a tensão efetiva e, com ela, a resistência na base das colunas.
 
-### Parâmetros de entrada
-* **Solo:** 2 camadas horizontais (camada superior mais resistente e camada inferior de argila mole).
-* **Poropressão:** `none`.
-* **Malha:** `50 × 50`.
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Coeficiente ru = 0.2 |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
 
-### Resultado esperado (Gabarito)
-* **`FS` (Bishop 3D):** **`0.990223`**
-* **Iterações:** `4`
+### Resultado esperado
+**FS = 1.3802** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
-### Verificação de consistência
-* Se ambas as camadas receberem exatamente os mesmos parâmetros geotécnicos do solo homogêneo, o sistema deve reproduzir o Exemplo 1 (`diff = 0.00e+00`).
+A redução em relação ao Exemplo 1 é de cerca de 16%.
 
----
-
-## Exemplo 5 — Busca automática da superfície crítica (Grid Search)
-
-**Objetivo didático:** Ilustrar como a posição do centro $(x_0, z_0)$ e o raio $R$ governam o mínimo global de estabilidade.
-
-### Parâmetros de entrada
-* **Modo:** `/search` (Grid Search).
-* **Malha por superfície:** `20 × 20`.
-* **Espaço de busca padrão:** `27` superfícies candidatas.
-
-### Resultado esperado (Gabarito)
-* **`FS_crit`:** **`1.541109`**
-* **Superfície crítica:** `x0 = 0.0`, `z0 = 16.0`, `R = 15.0`
-* **Candidatas válidas:** `27 / 27`
-
-### Atividade sugerida em sala
-1. Clique em **Buscar Crítica (/search)**.
-2. No ranking exibido em **Resultados**, clique em **Aplicar** na primeira candidata para atualizar a cena 3D.
-3. Compare visualmente a posição da superfície crítica com a superfície inicial do Exemplo 1.
+### Atividade
+1. Calcule o FS para `ru` = 0, 0.1, 0.2 e 0.3. Os valores esperados são 1.6441, 1.5119, 1.3802 e 1.2490.
+2. Faça o gráfico de FS em função de `ru`. A relação é aproximadamente linear? Por quê?
+3. Com `ru = 0`, o resultado é igual ao do Exemplo 1? Explique.
 
 ---
 
-## Exemplo 6 — Reconstrução didática passo a passo do $FS$
+## Exemplo 3 — Nível d'água horizontal (z = 6 m)
 
-**Objetivo didático:** Conectar a teoria do método de Bishop 3D Simplificado à implementação numérica.
+**Objetivo:** diferenciar a poropressão proporcional ao peso (`ru`) da poropressão hidrostática, `u = γw · (z_água − z_base da coluna)`.
 
-### Procedimento
-1. Execute o Exemplo 1 (`50 × 50`).
-2. Abra a aba **Didático**.
-3. Clique em uma coluna **central** na cena 3D (evite colunas muito próximas da borda, onde a altura $h pprox 0$).
-4. Verifique os valores exibidos para:
-   * Peso da coluna ($W$) e força de poropressão ($u \cdot A_{	ext{planta}}$)
-   * Fator geométrico $m_lpha$
-   * Parcela resistente da coluna no numerador de Bishop 3D
-   * Somatórios globais do numerador e do denominador
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Nível d'água z = 6 m; γw = 9.81 kN/m³ |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
 
-### Gabarito de consistência numérica
-* No backend, a reconstrução do `FS` a partir do payload didático resulta em **`rebuilt_fs = 1.644087`**, com diferença numérica de apenas **`2.44e-15`** (precisão de ponto flutuante IEEE 754).
+### Resultado esperado
+**FS = 0.9538** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+
+> **Atenção à interpretação.** Neste modelo o nível d'água é um plano horizontal que passa **acima do terreno** no pé do talude, mas o programa não considera o peso nem o empuxo dessa água externa. Em 238 das 972 colunas, a força de poropressão supera o peso, e o FS fica subestimado. Com o nível d'água limitado à superfície do terreno, o núcleo calcula FS = 1.222. O valor acima serve para conferir o programa e discutir o modelo, não para concluir que o talude romperia.
+
+### Atividade
+1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6217, 1.4832, 1.2582 e 0.9538.
+2. Na aba **Didático**, clique em uma coluna próxima ao pé e compare `u · A_p` com o peso `W`. O que significa `u · A_p > W`?
+3. Que forças faltam no modelo quando há água acima do terreno?
 
 ---
 
-## Comparação adicional — Superfície elipsoidal anisotrópica
+## Exemplo 4 — Duas camadas, base de argila mole
 
-| Caso (malha 50×50) | FS | Volume | Observação |
-| :--- | :---: | :---: | :--- |
-| Esfera padrão | `1.644087` | `1380.91 m³` | Referência |
-| Elipsoide isotrópico (`rx = ry = rz`) | `1.644087` | `1380.91 m³` | `diff = 0.00e+00` |
-| Esfera com refino de borda | `1.637535` | `1382.45 m³` | `1176` colunas |
-| Elipsoide anisotrópico (`ry = 10`) | `1.775291` | `920.61 m³` | Efeito 3D de estreitamento |
+**Objetivo:** analisar a influência de uma camada inferior de baixa resistência no FS.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Camada: Areia compacta | z_top = 10 m; c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Camada: Argila mole | z_top = 4 m; c' = 5 kPa; φ' = 15°; γ = 17 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 0.9902** (4 iterações; 972 colunas ativas; volume 1380.9 m³)
+
+A opção **Multicamadas** precisa estar marcada; o seletor de exemplos já faz isso.
+
+### Atividade
+1. Iguale os parâmetros da camada inferior aos da superior. O FS deve voltar ao do Exemplo 1.
+2. Volte ao exemplo e mude o topo da argila mole de 4 m para 2 m. O que acontece com o FS?
+3. Na aba **Didático**, clique em colunas diferentes e veja a **Camada na base**. Que parte da superfície passa pela argila mole?
+
+---
+
+## Exemplo 5 — Busca da superfície crítica
+
+**Objetivo:** ver como a posição do centro e o raio controlam o menor FS.
+
+### Entradas
+As mesmas do Exemplo 1. O botão **Buscar superfície crítica** testa 27 esferas, com malha `16 × 16`:
+
+| Parâmetro | Valores testados |
+| :--- | :--- |
+| x0 | 0; 2; 4 m |
+| y0 | 0 m |
+| z0 | 13; 15; 17 m |
+| R | 14; 15; 16 m |
+
+### Resultado esperado
+**FS = 1.5212** para x0 = 0, z0 = 15 m e R = 15 m, com 27 de 27 superfícies válidas.
+
+### Atividade
+1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar** na primeira linha da tabela.
+2. O site recalcula a superfície com a malha do Exemplo 1 e mostra FS = 1.5049. Por que o valor mudou?
+3. O melhor `x0` está no limite da faixa testada. O que isso indica sobre o mínimo encontrado? Teste manualmente centros com `x0` negativo.
+
+> A faixa de busca é fixa e foi pensada para o talude deste exemplo. Ela não serve para o Exemplo 8.
+
+---
+
+## Exemplo 6 — Cálculo manual do FS
+
+**Objetivo:** ligar as equações de Bishop 3D Simplificado aos números do programa.
+
+### Entradas
+As mesmas do Exemplo 1.
+
+### Equações
+* Parcela resistente: `R = [c' · A_p + (W − u · A_p) · tan φ'] / m_α`
+* Fator geométrico: `m_α = cos θ + (sen α_x · tan φ') / FS`
+* Parcela solicitante: `D = W · sen α_x`
+* Fator de segurança: `FS = Σ R / Σ D`
+
+### Atividade
+1. Carregue o Exemplo 1 e abra a aba **Didático**.
+2. Clique em uma coluna central na cena 3D e anote `W`, `u`, `A_p`, `α_x` e `cos θ`.
+3. Calcule `m_α`, `R` e `D` e compare com os valores do painel.
+4. Confira `FS = Σ R / Σ D` no quadro **Somatórios**.
+
+### Resultado esperado
+* Somatórios: `Σ R = 18979.23 kN`, `Σ D = 11543.93 kN` e FS = 1.6441.
+* Exemplo resolvido, coluna em (4.70; 0.30) m, com `W = 35.33 kN`, `u = 0`, `A_p = 0.36 m²`, `sen α_x = 0.1800` e `cos θ = 0.9835`:
+  * `m_α = 0.9835 + (0.1800 × tan 25°) / 1.6441 = 1.0345`
+  * `R = (15 × 0.36 + 35.33 × tan 25°) / 1.0345 = 21.14 kN`
+  * `D = 35.33 × 0.1800 = 6.36 kN`
+
+---
+
+## Exemplo 7 — Elipsoide estreito (ry = 10 m)
+
+**Objetivo:** ver o efeito 3D quando a superfície fica mais estreita na direção transversal.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Elipsoide: centro (2; 0; 14) m; rx = 15 m; ry = 10 m; rz = 15 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.7753** (7 iterações; 972 colunas ativas; volume 920.6 m³)
+
+### Atividade
+1. Mude `ry` para 15 m. O FS deve ser igual ao do Exemplo 1. Por quê?
+2. Compare o volume e o FS com `ry` = 10 e 15 m. Por que a superfície estreita resulta em FS maior?
+3. Aumente `ry` para 30 e depois 60 m. O FS diminui e tende a um limite. Que análise ele representa?
+
+---
+
+## Exemplo 8 — Caso publicado: elipsoide de Zhang (1988)
+
+**Objetivo:** comparar o programa com um resultado 3D da literatura.
+
+O caso parte do talude 2H:1V de Fredlund e Krahn (1977), com círculo de raio 80 ft. Zhang (1988) o estendeu para 3D com um elipsoide de semieixo transversal de 66,9 m. As coordenadas foram convertidas para a origem no pé do talude.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 12.2 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 28.7 kPa; φ' = 20°; γ = 18.85 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Elipsoide: centro (6.1; 0; 21.3) m; rx = 24.4 m; ry = 66.9 m; rz = 24.4 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 2.1740** (5 iterações; 1004 colunas ativas; volume 12098.4 m³)
+
+### Comparação
+
+| Análise | Referência | GeoLEM3D | Diferença |
+| :--- | :---: | :---: | :---: |
+| 2D, Bishop (Fredlund e Krahn, 1977) | 2.080 | 2.081 | menor que 0,1% |
+| 3D, equilíbrio limite (Zhang, 1988) | 2.122 | 2.174 | +2,4% |
+| 3D, elementos finitos (Griffiths e Marquez, 2007) | 2.17 | 2.174 | +0,2% |
+
+* O valor 2D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
+* O método de Zhang não é o de Bishop, portanto alguma diferença é esperada.
+* A resistência e o peso específico variam um pouco entre as publicações, por causa da conversão de unidades (`c'` de 28,7 a 29,3 kPa e `γ` de 18,8 a 19,2 kN/m³).
+
+### Atividade
+1. Calcule com malhas `24 × 24`, `50 × 50` e `80 × 80`. O FS estabiliza?
+2. Compare os valores 2D e 3D. Por que o FS 3D é maior? Por que aqui a diferença é menor que a do Exemplo 7?
+
+### Referências
+* Fredlund, D. G.; Krahn, J. (1977). Comparison of slope stability methods of analysis. *Canadian Geotechnical Journal*, 14(3), 429–439.
+* Zhang, X. (1988). Three-dimensional stability analysis of concave slopes in plan view. *Journal of Geotechnical Engineering*, 114(6), 658–671.
+* Griffiths, D. V.; Marquez, R. M. (2007). Three-dimensional slope stability analysis by elasto-plastic finite elements. *Géotechnique*, 57(6), 537–546.
+* Os resultados de Zhang e de Griffiths e Marquez foram consultados em publicações que os citam ou em trechos dos artigos; confira os originais antes de citá-los.

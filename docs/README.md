@@ -22,9 +22,9 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D014)
+  * `DECISOES.md` — registro de decisões técnicas (D001–D015)
   * `DEPLOY_WEB.md` — guia passo a passo de publicação no GitHub Pages
-  * `EXEMPLOS_ACADEMICOS.md` — 6 roteiros didáticos com gabarito numérico
+  * `EXEMPLOS_ACADEMICOS.md` — 8 roteiros de aula com entradas completas e gabarito
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração opcional da API em servidor
 * `LICENSE` — licença MIT
 
@@ -51,7 +51,8 @@ Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.3.
 * **Poropressão (`ru = 0.20`):** `FS = 1.380155` | 6 iterações
 * **Nível d'água (`z = 6.0 m`):** `FS = 0.953839` | 6 iterações
 * **2 camadas (base argila mole):** `FS = 0.990223` | 4 iterações
-* **Grid Search (`20×20`):** `FS_crit = 1.541109` (`x0=0.0, z0=16.0, R=15.0`)
+* **Busca da superfície crítica (faixa do site, `16×16`):** `FS_crit = 1.521219` (`x0=0, z0=15, R=15`)
+* **Elipsoide de Zhang (1988):** `FS = 2.173961` (referência: `2.122`)
 * **Payload didático:** `rebuilt_fs = 1.644087` (`diff = 2.44e-15`)
 
 ## Como citar

@@ -25,3 +25,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 * **Etapa 3 (`etapa-3`) — Concluída:** Recursos essenciais ao uso real e didático (poropressão / nível d'água, múltiplas camadas geotécnicas, busca da superfície crítica via Grid Search e payload didático passo a passo).
 * **Etapa 4 (`etapa-4`) — Concluída:** MVP Web interativo (React + TypeScript + Vite + Three.js), validado visualmente em `http://localhost:5173/`.
 * **Etapa 5 (`etapa-5`) — Concluída:** Publicação na Web (GitHub Pages, com cálculo no navegador, conforme `D012` e `D014`), validação ponta a ponta em produção, documentação final (`README.md`, `LICENSE` MIT) e exemplos acadêmicos (`EXEMPLOS_ACADEMICOS.md`).
+* **Etapa 6 (`etapa-6`) — Em andamento:** Uso em sala de aula.
+  * **6.1** Roteiros acadêmicos completos, com testes e um caso 3D publicado.
+  * **6.2** Seletor de exemplos no site.
+  * **6.3** Layout para telas menores: uso completo a partir de 768 px e, abaixo disso, consulta e cálculo básico.

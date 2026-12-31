@@ -1,0 +1,119 @@
+"""Garante que os roteiros acadêmicos (site, documento e núcleo) mostram os mesmos dados e resultados."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from backend.browser import run_json
+from backend.geometry import discretize_cylinder
+from backend.models import SlopeParams, SoilParams
+from backend.solver import solve_bishop_3d_columns
+
+ROOT = Path(__file__).resolve().parent.parent
+ROTEIROS = json.loads((ROOT / "frontend/src/examples/roteiros.json").read_text(encoding="utf-8"))
+DOC = (ROOT / "docs/EXEMPLOS_ACADEMICOS.md").read_text(encoding="utf-8")
+EXEMPLOS = {ex["id"]: ex for ex in ROTEIROS["exemplos"]}
+
+
+def run(kind, payload):
+    out = json.loads(run_json(kind, json.dumps(payload)))
+    assert "error" not in out, out
+    return out["result"]
+
+
+def tabela_entradas(ex) -> str:
+    """Tabela de entradas exatamente como deve aparecer no documento."""
+    e = ex["entradas"]
+    t, s, g = e["slope"], e["surface"], e["grid"]
+
+    def solo(c):
+        return f"c' = {c['cohesion']} kPa; φ' = {c['phi_deg']}°; γ = {c['unit_weight']} kN/m³"
+
+    linhas = [
+        ("Talude", f"H = {t['height']} m; β = {t['slope_angle_deg']}°; x pé = {t['x_toe']} m; z base = {t['z_base']} m")
+    ]
+    if e.get("layers"):
+        linhas += [(f"Camada: {c['name']}", f"z_top = {c['z_top']} m; {solo(c)}") for c in e["layers"]]
+    else:
+        linhas.append(("Solo", solo(e["soil"])))
+    p = e.get("pore_pressure")
+    if p is None:
+        linhas.append(("Poropressão", "Seco"))
+    elif p["mode"] == "ru":
+        linhas.append(("Poropressão", f"Coeficiente ru = {p['ru']}"))
+    else:
+        linhas.append(("Poropressão", f"Nível d'água z = {p['z_water']} m; γw = {p['gamma_water']} kN/m³"))
+    centro = f"centro ({s['x0']}; {s['y0']}; {s['z0']}) m"
+    if s["type"] == "sphere":
+        linhas.append(("Superfície", f"Esfera: {centro}; R = {s['radius']} m"))
+    else:
+        linhas.append(("Superfície", f"Elipsoide: {centro}; rx = {s['rx']} m; ry = {s['ry']} m; rz = {s['rz']} m"))
+    linhas.append(("Malha", f"{g['nx']} × {g['ny']}, {'com' if g['refine_border'] else 'sem'} refino de borda"))
+    return "\n".join(["| Entrada | Valor |", "| :--- | :--- |"] + [f"| {a} | {b} |" for a, b in linhas])
+
+
+def secao(n: int) -> str:
+    m = re.search(rf"^## Exemplo {n} — .*?(?=^## |\Z)", DOC, re.S | re.M)
+    assert m, f"Exemplo {n} não encontrado no documento"
+    return m.group(0)
+
+
+@pytest.mark.parametrize("n", EXEMPLOS)
+def test_gabarito_confere_com_o_nucleo(n):
+    ex = EXEMPLOS[n]
+    res = run("analyze", ex["entradas"])
+    gab = ex["gabarito"]
+    assert res["converged"]
+    assert res["fs"] == pytest.approx(gab["fs"], abs=1e-6)
+    assert res["iterations"] == gab["iterations"]
+    assert res["n_active_columns"] == gab["n_active_columns"]
+    assert res["total_volume"] == pytest.approx(gab["total_volume"], abs=0.01)
+
+
+@pytest.mark.parametrize("n", EXEMPLOS)
+def test_documento_confere_com_o_site(n):
+    ex, texto = EXEMPLOS[n], secao(n)
+    gab = ex["gabarito"]
+    assert ex["titulo"] in texto
+    assert tabela_entradas(ex) in texto
+    assert f"**FS = {gab['fs']:.4f}**" in texto
+    assert (
+        f"{gab['iterations']} iterações; {gab['n_active_columns']} colunas ativas; "
+        f"volume {gab['total_volume']:.1f} m³"
+    ) in texto
+
+
+def test_exemplo_5_busca():
+    base = EXEMPLOS[1]["entradas"]
+    busca, gab = ROTEIROS["busca"]["config"], ROTEIROS["busca"]["gabarito"]
+    res = run("search", {**base, "surface_type": "sphere", **busca})
+    c = res["critical"]
+    assert c["fs"] == pytest.approx(gab["fs"], abs=1e-6)
+    assert (c["x0"], c["z0"], c["rx"]) == (gab["x0"], gab["z0"], gab["radius"])
+    assert (res["n_valid"], res["n_total"]) == (gab["n_valid"], gab["n_total"])
+
+    aplicada = run("analyze", {**base, "surface": {"type": "sphere", "x0": c["x0"], "y0": 0, "z0": c["z0"], "radius": c["rx"]}})
+    assert f"**FS = {gab['fs']:.4f}**" in secao(5)
+    assert f"FS = {aplicada['fs']:.4f}" in secao(5)
+
+
+def test_exemplo_3_aviso_do_nivel_dagua():
+    """O documento informa o FS com a água limitada à superfície do terreno."""
+    e = EXEMPLOS[3]["entradas"]
+    pore = {"mode": "piezometric", "water_profile": [[0, 0], [6, 6], [40, 6]]}
+    assert f"FS = {run('analyze', {**e, 'pore_pressure': pore})['fs']:.3f}" in secao(3)
+
+
+def test_exemplo_8_confere_com_a_literatura():
+    """2D: Fredlund e Krahn (1977), Bishop = 2,080. 3D: Zhang (1988), FS = 2,122."""
+    e = EXEMPLOS[8]["entradas"]
+    s, soil = e["surface"], SoilParams(**e["soil"])
+    cols, vol, wt = discretize_cylinder(SlopeParams(**e["slope"]), soil, s["x0"], s["z0"], s["rx"], nx=400)
+    fs_2d = solve_bishop_3d_columns(cols, soil, vol, wt, tol=1e-6).fs
+    assert fs_2d == pytest.approx(2.080, rel=0.005)
+
+    fs_3d = run("analyze", e)["fs"]
+    assert fs_3d == pytest.approx(2.122, rel=0.03)
+    assert fs_3d > fs_2d
