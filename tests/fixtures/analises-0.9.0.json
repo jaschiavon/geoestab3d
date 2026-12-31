@@ -1,0 +1,399 @@
+[
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude homogêneo seco",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6440874790663105
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Poropressão uniforme (ru = 0,20)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "ru",
+    "gamma_water": 9.81,
+    "ru": 0.2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.3801553643374163
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Nível d'água horizontal (z = 6 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "z_water": 6
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7282338681375329
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Duas camadas, base de argila mole",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Areia compacta",
+     "z_top": 10,
+     "cohesion": 15,
+     "phi_deg": 25,
+     "unit_weight": 18
+    },
+    {
+     "name": "Argila mole",
+     "z_top": 4,
+     "cohesion": 5,
+     "phi_deg": 15,
+     "unit_weight": 17
+    }
+   ]
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 0.990222675838456
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Elipsoide estreito (ry = 10 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "rx": 15,
+    "ry": 10,
+    "rz": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7752908048664648
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: elipsoide de Zhang (1988)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 12.2,
+    "slope_angle_deg": 26.565,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 28.7,
+    "phi_deg": 20,
+    "unit_weight": 18.85
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 6.1,
+    "y0": 0,
+    "z0": 21.3,
+    "rx": 24.4,
+    "ry": 66.9,
+    "rz": 24.4
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 2.173961229123405
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Rebaixamento rápido (de z = 6 m para 0 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown",
+    "gamma_water": 9.81,
+    "z_water": 6,
+    "z_drawdown": 0
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.2222263923668697,
+   "fs_antes": 1.7282338681375329
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 1,
+  "versao_programa": "0.9.0",
+  "salvo_em": "2026-12-31T15:00:00.000Z",
+  "identificacao": {
+   "titulo": "Nível d'água por pontos, com limites",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Areia compacta",
+     "z_top": 10,
+     "cohesion": 15,
+     "phi_deg": 25,
+     "unit_weight": 18
+    },
+    {
+     "name": "Argila mole",
+     "z_top": 4,
+     "cohesion": 5,
+     "phi_deg": 15,
+     "unit_weight": 17
+    }
+   ],
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "water_profile": [
+     [
+      0,
+      2
+     ],
+     [
+      20,
+      7.5
+     ]
+    ]
+   }
+  },
+  "limites_busca": {
+   "z_low_min": -2
+  },
+  "resultado": {
+   "fs": 0.8589482013867126
+  }
+ }
+]

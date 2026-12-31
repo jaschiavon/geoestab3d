@@ -9,12 +9,13 @@ import {
   parseAnalysisFile,
   sameCase,
 } from "../src/analysis/file.ts";
+import { assumptions, inputRows } from "../src/analysis/report.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.9.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.10.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -54,7 +55,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 2)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 3)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -70,16 +71,54 @@ test("recusa arquivos inválidos com mensagem clara", () => {
       edited((f) => (f.entradas.pore_pressure = { mode: "piezometric", gamma_water: 9.81, water_profile: [[0, 1], [2]] })),
       /ponto 2/,
     ],
+    [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
+    [edited((f) => (f.entradas.surcharge = { q: 20, x_start: 10 })), /"entradas\.surcharge\.x_end"/],
     [edited((f) => (f.limites_busca = { x0_min: "a" })), /limites_busca\.x0_min/],
     [edited((f) => (f.resultado = { fs: null })), /resultado\.fs/],
   ];
   for (const [content, message] of cases) assert.throws(() => parseAnalysisFile(content), message);
 });
 
+test("abre os arquivos salvos na versão 0.9.0", () => {
+  const files = JSON.parse(readFileSync(new URL("../../tests/fixtures/analises-0.9.0.json", import.meta.url), "utf8"));
+  assert.equal(files.length, 8);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+    assert.deepEqual(file.limites_busca, old.limites_busca);
+    assert.equal(file.entradas.kh, undefined);
+    assert.equal(file.entradas.surcharge, undefined);
+  }
+});
+
+test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
+  const surcharge = { q: 30, x_start: 10, x_end: 15 };
+  const inputs = { ...exemplos[3].entradas, kh: 0.15, surcharge, pore_pressure: { mode: "ru", ru: 0.2, gamma_water: 9.81 } };
+  const file = parseAnalysisFile(save(inputs, {}, { fs: 1, fs_sem_sismo: 1.3 }));
+  assert.equal(file.entradas.kh, 0.15);
+  assert.deepEqual(file.entradas.surcharge, surcharge);
+  assert.equal(file.entradas.layers?.length, 2);
+  assert.match(compareResult(file, { fs: 1, fs_sem_sismo: 1.2 })!, /FS sem sismo/);
+  assert.ok(!sameCase(inputs, { ...inputs, kh: undefined }));
+  assert.ok(!sameCase(inputs, { ...inputs, surcharge: { ...surcharge, x_end: 16 } }));
+  // desligado e zerado são a mesma análise
+  const base = exemplos[0].entradas;
+  assert.ok(sameCase(base, { ...base, kh: 0, surcharge: { ...surcharge, q: 0 } }));
+
+  const rows = Object.fromEntries(inputRows(inputs));
+  assert.match(rows["Sismo"], /0\.15/);
+  assert.match(rows["Sobrecarga"], /30 kPa.*10 m.*15 m/);
+  assert.equal(inputRows(base).length, 5);
+  assert.ok(assumptions(inputs, false).some((a) => a.includes("kh·Q")));
+  assert.ok(!assumptions(base, false).some((a) => /sismo|Sobrecarga/i.test(a)));
+});
+
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.9\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.10\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });

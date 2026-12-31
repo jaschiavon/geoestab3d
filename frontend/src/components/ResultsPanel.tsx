@@ -1,9 +1,16 @@
 import React from "react";
-import type { AnalyzeResponse, DrawdownComparison, SearchResponse, SurfaceCandidate } from "../types/geolem";
+import type {
+  AnalyzeResponse,
+  DrawdownComparison,
+  SearchResponse,
+  SeismicComparison,
+  SurfaceCandidate,
+} from "../types/geolem";
 
 interface ResultsPanelProps {
   result: AnalyzeResponse | null;
   drawdown: DrawdownComparison | null;
+  seismic: SeismicComparison | null;
   searchResult: SearchResponse | null;
   onApplyCandidate: (candidate: SurfaceCandidate) => void;
 }
@@ -11,6 +18,7 @@ interface ResultsPanelProps {
 export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   result,
   drawdown,
+  seismic,
   searchResult,
   onApplyCandidate,
 }) => {
@@ -111,7 +119,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
 
       {drawdown && (
         <div className="card-block">
-          <h4>Rebaixamento rápido</h4>
+          <h4>Rebaixamento rápido{seismic && `, com kh = ${seismic.kh}`}</h4>
           <div className="metrics-grid">
             <div className="metric-box">
               <span>FS antes (água em z = {drawdown.z_initial} m)</span>
@@ -125,6 +133,26 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           <p className="example-note">
             Variação de {((result.fs / drawdown.fs_initial - 1) * 100).toFixed(1)}% na mesma superfície. A superfície
             crítica pode ser outra: use a busca, que considera a condição após o rebaixamento.
+          </p>
+        </div>
+      )}
+
+      {seismic && (
+        <div className="card-block">
+          <h4>Sismo pseudoestático</h4>
+          <div className="metrics-grid">
+            <div className="metric-box">
+              <span>FS sem sismo{drawdown && " (após o rebaixamento)"}</span>
+              <strong>{seismic.fs_static.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>FS com kh = {seismic.kh}</span>
+              <strong>{result.fs.toFixed(4)}</strong>
+            </div>
+          </div>
+          <p className="example-note">
+            Variação de {((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície. Com sismo, a
+            superfície crítica pode ser outra: use a busca, que considera o kh informado.
           </p>
         </div>
       )}

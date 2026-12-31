@@ -34,6 +34,14 @@ export interface PorePressureParams {
   gamma_water: number;
 }
 
+/** Sobrecarga vertical uniforme em uma faixa da crista. */
+export interface SurchargeParams {
+  /** [kPa] */
+  q: number;
+  x_start: number;
+  x_end: number;
+}
+
 export interface GridParams {
   nx: number;
   ny: number;
@@ -61,6 +69,9 @@ export interface AnalyzeRequest {
   grid: GridParams;
   layers?: SoilLayer[];
   pore_pressure?: PorePressureParams;
+  /** Coeficiente sísmico horizontal. */
+  kh?: number;
+  surcharge?: SurchargeParams;
   include_didactic: boolean;
   fs_init?: number;
   tol?: number;
@@ -103,6 +114,10 @@ export interface DidacticColumn {
   pore_pressure?: number;
   water_load?: number;
   water_resisting?: number;
+  surcharge_load?: number;
+  seismic_driving?: number;
+  /** Só vem preenchida na análise com sismo. */
+  z_cg?: number | null;
   u?: number;
   cohesion?: number;
   phi_deg?: number;
@@ -143,6 +158,12 @@ export interface DrawdownComparison {
   fs_initial: number;
 }
 
+/** FS sem o sismo, para a mesma superfície e malha do resultado. */
+export interface SeismicComparison {
+  kh: number;
+  fs_static: number;
+}
+
 /** Limites opcionais da busca; os omitidos são calculados pela geometria do talude. */
 export interface SearchLimits {
   x0_min?: number;
@@ -165,6 +186,8 @@ export interface SearchRequest {
   };
   layers?: SoilLayer[];
   pore_pressure?: PorePressureParams;
+  kh?: number;
+  surcharge?: SurchargeParams;
 }
 
 export interface SurfaceCandidate {
@@ -203,4 +226,5 @@ export interface SceneVisibility {
   surface: boolean;
   columns: boolean;
   forceVectors: boolean;
+  loads: boolean;
 }

@@ -5,6 +5,7 @@ import type {
   SlopeParams,
   SoilLayer,
   SoilParams,
+  SurchargeParams,
   SurfaceParams,
 } from "../types/geolem";
 
@@ -14,6 +15,9 @@ export interface CaseInputs {
   soil: SoilParams;
   layers?: SoilLayer[];
   pore_pressure?: PorePressureParams;
+  /** Coeficiente sísmico horizontal; ausente ou 0 = sem sismo. */
+  kh?: number;
+  surcharge?: SurchargeParams;
   surface: SurfaceParams;
   grid: GridParams;
 }
@@ -30,7 +34,7 @@ export interface Example {
 export const EXAMPLES = data.exemplos as Example[];
 
 /** Só o que influencia o FS, para reconhecer se a tela ainda corresponde a um exemplo. */
-function fingerprint({ slope, soil, layers, pore_pressure: pore, surface, grid }: CaseInputs): string {
+function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, surcharge: q, surface, grid }: CaseInputs): string {
   const { x0, y0, z0 } = surface;
   return JSON.stringify([
     [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
@@ -43,6 +47,8 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, surface, grid }
         : pore.mode === "drawdown"
           ? ["drawdown", pore.z_water, pore.z_drawdown, pore.gamma_water]
           : ["piezometric", pore.water_profile ?? pore.z_water, pore.gamma_water],
+    kh || 0,
+    q?.q ? [q.q, q.x_start, q.x_end] : null,
     surface.type === "sphere"
       ? [x0, y0, z0, surface.radius]
       : [x0, y0, z0, surface.rx, surface.ry, surface.rz],

@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Nove roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Onze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -163,11 +163,11 @@ Problema 1(a) da ACADS (Giam e Donald, 1989): H = 10 m, talude 2H:1V, `c' = 3 kP
 As mesmas do Exemplo 1.
 
 ### Equações
-* Parcela resistente: `R = [c' · A_p + (W + Pw − u · A_p) · tan φ'] / m_α`
+* Parcela resistente: `R = [c' · A_p + (W + Pw + Q − u · A_p) · tan φ'] / m_α`
 * Fator geométrico: `m_α = cos θ + (sen α_x · tan φ') / FS`
-* Parcela solicitante: `D = (W + Pw) · sen α_x − Hw`
+* Parcela solicitante: `D = (W + Pw + Q) · sen α_x − Hw + S`
 * Fator de segurança: `FS = Σ R / Σ D`
-* `Pw` e `Hw` representam a água acima do terreno e são zero neste exemplo.
+* `Pw` e `Hw` representam a água acima do terreno; `Q`, a sobrecarga (Exemplo 11); `S`, o sismo (Exemplo 10). Todos são zero neste exemplo.
 
 ### Atividade
 1. Carregue o Exemplo 1 e abra a aba **Didático**.
@@ -293,3 +293,85 @@ Talude 3H:1V, `c'/(γH) = 0.025`, `φ' = 30°`, `γ = 2γw`, totalmente submerso
 * Morgenstern, N. R. (1963). Stability charts for earth slopes during rapid drawdown. *Géotechnique*, 13(2), 121–131.
 * Chart solutions for analysis of earth slopes (1971). *Highway Research Record*, 345. Os valores do ábaco vêm dos exemplos resolvidos desta publicação.
 * Duncan, J. M.; Wright, S. G.; Wong, K. S. (1990). Slope stability during rapid drawdown. *H. Bolton Seed Memorial Symposium Proceedings*, v. 2, 253–272.
+
+---
+
+## Exemplo 10 — Sismo pseudoestático (kh = 0,10)
+
+**Objetivo:** ver como uma força horizontal, proporcional ao peso, reduz o FS do talude do Exemplo 1.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.1 |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.4062** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+
+Sem sismo, FS = 1.6441 (Exemplo 1). O site mostra os dois valores.
+
+### Hipóteses
+* **Força sísmica:** `kh · W` em cada coluna, horizontal, no sentido do deslizamento e aplicada no centro de gravidade (`z_cg`).
+* **Parcela do sismo:** `S = kh · W · (z0 − z_cg) / r`, em que `r` é a distância do eixo à base da coluna. Ela aumenta só a parcela solicitante, porque o método de Bishop obtém a força normal pelo equilíbrio vertical.
+* **Simplificações:** sem componente vertical, sem aumento de poropressão e sem perda de resistência. O método não serve para avaliar liquefação.
+* **Com água:** a força usa o peso total do solo, e a pressão hidrodinâmica do reservatório não é considerada.
+
+### Comparação com a literatura
+Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 25 kPa`, `φ' = 30°` e `γ = 20 kN/m³`. Com o coeficiente sísmico crítico dos autores, o FS deve ficar perto de 1. Valores 2D, para o círculo crítico que passa pelo pé:
+
+| Condição | kh | Bishop, Slide | Bishop, GeoLEM3D |
+| :--- | :---: | :---: | :---: |
+| Seco | 0.432 | 0.991 | 0.991 |
+| ru = 0,5 | 0.132 | 0.987 | 0.986 |
+
+* Os valores do Slide vêm do manual de verificação da Rocscience (*Slide Verification Manual*, Parte 2, problema 62).
+* Os valores 2D do GeoLEM3D vêm do núcleo, com superfície cilíndrica; essa opção não existe no site.
+
+### Atividade
+1. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.6441, 1.5172, 1.4062, 1.3081 e 1.2210. A relação é linear?
+2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.358.
+3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2892. Compare com a busca do Exemplo 5 (1.4896): o raio aumentou ou diminuiu?
+4. Acrescente o nível d'água horizontal do Exemplo 3 (z = 6 m). O FS deve ser 1.4065, quase igual ao do talude seco, embora sem sismo os valores sejam 1.7282 e 1.6441. Por que o sismo reduz mais o FS do talude com água?
+5. Na aba **Didático**, escolha uma coluna e confira `S` com a equação acima.
+
+### Referências
+* Loukidis, D.; Bandini, P.; Salgado, R. (2003). Stability of seismically loaded slopes using limit analysis. *Géotechnique*, 53(5), 463–479. O artigo foi consultado por meio do manual do Slide; confira o original antes de citá-lo.
+
+---
+
+## Exemplo 11 — Sobrecarga na crista (20 kPa)
+
+**Objetivo:** ver o efeito de uma carga uniforme na crista, da sua posição e da combinação com o sismo.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Sobrecarga | q = 20 kPa; faixa de x = 10 m a 20 m |
+| Superfície | Esfera: centro (2; 0; 14) m; R = 15 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.5134** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
+
+### Hipóteses
+* **Carga:** `Q = q · área carregada da coluna`, vertical. Soma-se ao peso na força normal e na parcela solicitante.
+* **Faixa:** só na crista (aqui, a partir de x = 10 m), com comprimento ilimitado na direção y.
+* **Poropressão:** a carga não a altera (condição drenada). Em argila saturada carregada depressa, a poropressão aumentaria.
+* **Com sismo:** a sobrecarga também recebe a força horizontal `kh · Q`, no nível da crista.
+
+### Atividade
+1. Calcule o FS para `q` = 0, 10, 20 e 50 kPa. Os valores esperados são 1.6441, 1.5746, 1.5134 e 1.3663.
+2. Com `q = 20 kPa`, use uma faixa de 3 m que começa em x = 10, 12, 14 e 17 m. Os valores esperados são 1.5709, 1.5720, 1.6020 e 1.6441. Por que a última posição não altera o FS? Veja o aviso.
+3. Volte à faixa de 10 m a 20 m e use **Buscar superfície crítica**. O resultado deve ser FS = 1.3650. Para que lado a superfície se deslocou em relação à do Exemplo 5?
+4. Acrescente `kh = 0.1`. O FS desta superfície deve ser 1.3078, e o da busca, 1.1869. Compare com o Exemplo 10.
+
+### Conferência
+Em argila com `φ = 0` e sem peso próprio, uma faixa carregada rompe por um círculo com centro sobre a sua borda quando `q = 5,52 · c` (Fellenius, 1927). O núcleo, com superfície cilíndrica, reproduz esse valor.

@@ -7,6 +7,7 @@ import type {
   SlopeParams,
   SoilLayer,
   SoilParams,
+  SurchargeParams,
   SurfaceParams,
 } from "../types/geolem";
 
@@ -25,6 +26,12 @@ interface ParameterPanelProps {
   onUseLayersChange: (val: boolean) => void;
   porePressure: PorePressureParams;
   onPorePressureChange: (val: PorePressureParams) => void;
+  /** null = sem sismo. */
+  kh: number | null;
+  onKhChange: (val: number | null) => void;
+  /** null = sem sobrecarga. */
+  surcharge: SurchargeParams | null;
+  onSurchargeChange: (val: SurchargeParams | null) => void;
   surface: SurfaceParams;
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
@@ -62,6 +69,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onUseLayersChange,
   porePressure,
   onPorePressureChange,
+  kh,
+  onKhChange,
+  surcharge,
+  onSurchargeChange,
   surface,
   onSurfaceChange,
   grid,
@@ -75,6 +86,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onSearch,
 }) => {
   const num = (e: React.ChangeEvent<HTMLInputElement>) => parseFloat(e.target.value) || 0;
+
+  // arredondado para cima: o núcleo recusa carga fora da crista
+  const xCrest =
+    Math.ceil((slope.x_toe + slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180)) * 100 - 1e-6) / 100;
 
   const profile = porePressure.water_profile ?? [];
   const poreOption =
@@ -360,6 +375,51 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               + Adicionar ponto
             </button>
             <p className="example-note">Entre os pontos, a cota é interpolada; fora deles, permanece constante.</p>
+          </>
+        )}
+      </div>
+
+      <div className="panel-section">
+        <h3>Sismo e sobrecarga</h3>
+        <label className="toggle-inline">
+          <input type="checkbox" checked={kh != null} onChange={(e) => onKhChange(e.target.checked ? 0.1 : null)} />
+          <span>Sismo pseudoestático</span>
+        </label>
+        {kh != null && (
+          <label className="field mt-6">
+            <span>Coeficiente horizontal kh</span>
+            <input type="number" step="0.05" min="0" max="0.95" value={kh} onChange={(e) => onKhChange(num(e))} />
+          </label>
+        )}
+        <label className="toggle-inline mt-6">
+          <input
+            type="checkbox"
+            checked={surcharge != null}
+            onChange={(e) =>
+              onSurchargeChange(e.target.checked ? { q: 20, x_start: xCrest, x_end: xCrest + slope.height } : null)
+            }
+          />
+          <span>Sobrecarga na crista</span>
+        </label>
+        {surcharge && (
+          <>
+            <div className="grid-3 mt-6">
+              <label className="field">
+                <span>q (kPa)</span>
+                <input type="number" step="5" min="0" value={surcharge.q} onChange={(e) => onSurchargeChange({ ...surcharge, q: num(e) })} />
+              </label>
+              <label className="field">
+                <span>x inicial (m)</span>
+                <input type="number" step="0.5" value={surcharge.x_start} onChange={(e) => onSurchargeChange({ ...surcharge, x_start: num(e) })} />
+              </label>
+              <label className="field">
+                <span>x final (m)</span>
+                <input type="number" step="0.5" value={surcharge.x_end} onChange={(e) => onSurchargeChange({ ...surcharge, x_end: num(e) })} />
+              </label>
+            </div>
+            <p className="example-note">
+              A crista começa em x = {xCrest} m. A faixa tem comprimento ilimitado na direção y.
+            </p>
           </>
         )}
       </div>

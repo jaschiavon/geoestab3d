@@ -7,6 +7,7 @@ import type {
   SceneVisibility,
   SlopeParams,
   SoilLayer,
+  SurchargeParams,
   SurfaceParams,
 } from "../types/geolem";
 
@@ -15,6 +16,8 @@ interface SlopeScene3DProps {
   surface: SurfaceParams;
   layers: SoilLayer[];
   porePressure: PorePressureParams;
+  kh: number | null;
+  surcharge: SurchargeParams | null;
   columns: DidacticColumn[];
   selectedColumnIndex: number | null;
   onSelectColumn: (index: number | null) => void;
@@ -54,6 +57,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   surface,
   layers,
   porePressure,
+  kh,
+  surcharge,
   columns,
   selectedColumnIndex,
   onSelectColumn,
@@ -309,6 +314,35 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       }
     }
 
+    // Sobrecarga (faixa e setas para baixo) e sentido do sismo
+    if (visibility.loads && surcharge && surcharge.q > 0) {
+      const x1 = Math.max(surcharge.x_start, slope.x_toe + run);
+      const x2 = Math.min(surcharge.x_end, xRight);
+      if (x2 > x1) {
+        const height = 1.4;
+        const box = new THREE.BoxGeometry(x2 - x1, height, yHalfWidth * 2);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.18, depthWrite: false });
+        const mesh = new THREE.Mesh(box, mat);
+        mesh.position.set((x1 + x2) / 2, zCrest + height / 2 + 0.03, 0);
+        group.add(mesh);
+        const nx = Math.min(8, Math.max(1, Math.round((x2 - x1) / 1.5)));
+        for (let i = 0; i < nx; i++) {
+          for (let j = 0; j < 7; j++) {
+            const origin = new THREE.Vector3(
+              x1 + ((i + 0.5) * (x2 - x1)) / nx,
+              zCrest + height,
+              yHalfWidth * ((2 * j + 1) / 7 - 1)
+            );
+            group.add(new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), origin, height, 0xf97316, 0.35, 0.2));
+          }
+        }
+      }
+    }
+    if (visibility.loads && kh) {
+      const origin = new THREE.Vector3(slope.x_toe + run, zCrest + 3.5, 0);
+      group.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), origin, 5, 0xc084fc, 1, 0.6));
+    }
+
     // 4. Failure surface (sphere / ellipsoid wireframe)
     if (visibility.surface) {
       const rx = surface.type === "sphere" ? surface.radius ?? 15 : surface.rx ?? 15;
@@ -386,7 +420,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, columns, selectedColumnIndex, visibility, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, surcharge, columns, selectedColumnIndex, visibility, yHalfWidth]);
 
   if (noWebGL) {
     return (
@@ -412,6 +446,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         {porePressure.mode === "drawdown" && (
           <span><i style={{ background: "#0ea5e9" }} /> Água (faixa clara: nível inicial)</span>
         )}
+        {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
+        {visibility.loads && !!kh && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
         <span className="legend-hint">Clique em uma coluna para inspecionar</span>
       </div>

@@ -1,5 +1,11 @@
 import type { CaseInputs } from "../examples";
-import type { AnalyzeResponse, DrawdownComparison, SearchLimits, SearchResponse } from "../types/geolem";
+import type {
+  AnalyzeResponse,
+  DrawdownComparison,
+  SearchLimits,
+  SearchResponse,
+  SeismicComparison,
+} from "../types/geolem";
 import type { Identification } from "./file";
 
 /** Cópia congelada da análise no momento em que o relatório foi pedido. */
@@ -12,6 +18,7 @@ export interface ReportData {
   inputs: CaseInputs;
   result: AnalyzeResponse;
   drawdown: DrawdownComparison | null;
+  seismic: SeismicComparison | null;
   /** Só quando a busca foi feita com as entradas atuais. */
   search: SearchResponse | null;
   limits: SearchLimits;
@@ -27,7 +34,8 @@ const solo = (c: { cohesion: number; phi_deg: number; unit_weight: number }) =>
 /** Arredonda sem deixar zeros à direita (superfícies vindas da busca têm muitas casas). */
 const n = (v: number | null | undefined) => (v == null ? "—" : String(Number(v.toFixed(3))));
 
-export function inputRows({ slope, soil, layers, pore_pressure: p, surface: s, grid }: CaseInputs): Row[] {
+export function inputRows(inputs: CaseInputs): Row[] {
+  const { slope, soil, layers, pore_pressure: p, kh, surcharge: q, surface: s, grid } = inputs;
   const rows: Row[] = [
     ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
   ];
@@ -54,6 +62,9 @@ export function inputRows({ slope, soil, layers, pore_pressure: p, surface: s, g
   } else {
     rows.push(["Poropressão", `Nível d'água horizontal em z = ${p.z_water} m; γw = ${p.gamma_water} kN/m³`]);
   }
+
+  if (kh) rows.push(["Sismo", `Pseudoestático: kh = ${kh}`]);
+  if (q?.q) rows.push(["Sobrecarga", `q = ${q.q} kPa na crista, de x = ${q.x_start} m a x = ${q.x_end} m`]);
 
   const center = `centro (${n(s.x0)}; ${n(s.y0)}; ${n(s.z0)}) m`;
   rows.push([
@@ -84,7 +95,8 @@ export function limitsText(limits: SearchLimits): string {
 }
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
-export function assumptions({ layers, pore_pressure: p, surface }: CaseInputs, searched: boolean): string[] {
+export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
+  const { layers, pore_pressure: p, kh, surcharge, surface } = inputs;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
     "Talude de face plana, com seção constante na direção y, e deslizamento na direção x.",
@@ -102,6 +114,17 @@ export function assumptions({ layers, pore_pressure: p, surface }: CaseInputs, s
     out.push(
       "Rebaixamento rápido em tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios."
     );
+  }
+  if (kh) {
+    out.push(
+      `Sismo pseudoestático: força horizontal kh·W no centro de gravidade de cada coluna${surcharge?.q ? " e kh·Q na sobrecarga" : ""}, no sentido do deslizamento. Sem componente vertical, sem variação da poropressão e sem perda de resistência do solo.`
+    );
+    if (p?.mode === "piezometric" || p?.mode === "drawdown") {
+      out.push("O sismo age no peso total do solo. A pressão hidrodinâmica da água externa não é considerada.");
+    }
+  }
+  if (surcharge?.q) {
+    out.push("Sobrecarga vertical uniforme, com comprimento ilimitado na direção y e sem efeito na poropressão.");
   }
   if (searched) {
     out.push(

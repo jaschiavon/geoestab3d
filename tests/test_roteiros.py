@@ -51,6 +51,10 @@ def tabela_entradas(ex) -> str:
         ))
     else:
         linhas.append(("Poropressão", f"Nível d'água z = {p['z_water']} m; γw = {p['gamma_water']} kN/m³"))
+    if e.get("kh"):
+        linhas.append(("Sismo", f"kh = {e['kh']}"))
+    if q := e.get("surcharge"):
+        linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m"))
     centro = f"centro ({s['x0']}; {s['y0']}; {s['z0']}) m"
     if s["type"] == "sphere":
         linhas.append(("Superfície", f"Esfera: {centro}; R = {s['radius']} m"))
@@ -137,6 +141,52 @@ def test_exemplo_9_antes_e_depois():
     for p in (pore, {**pore, "mode": "piezometric"}):
         critica = run("search_auto", {**e, "pore_pressure": p})["critical"]["fs"]
         assert f"FS = {critica:.4f}" in texto
+
+
+def lista(valores) -> str:
+    v = [f"{x:.4f}" for x in valores]
+    return f"{', '.join(v[:-1])} e {v[-1]}"
+
+
+def test_exemplo_10_sismo():
+    e, texto = EXEMPLOS[10]["entradas"], secao(10)
+
+    def fs(**mudancas):
+        return run("analyze", {**e, **mudancas})["fs"]
+
+    assert lista(fs(kh=k) for k in (0, 0.05, 0.1, 0.15, 0.2)) in texto
+    assert "cerca de 0.358" in texto and fs(kh=0.357) > 1 > fs(kh=0.359)
+    assert f"FS = {run('search_auto', e)['critical']['fs']:.4f}" in texto
+    assert f"{fs(pore_pressure=EXEMPLOS[3]['entradas']['pore_pressure']):.4f}" in texto
+
+
+def test_exemplo_11_sobrecarga():
+    e, texto = EXEMPLOS[11]["entradas"], secao(11)
+
+    def carga(q=20, x=10, fim=20):
+        return {"surcharge": {"q": q, "x_start": x, "x_end": fim}}
+
+    def fs(**mudancas):
+        return run("analyze", {**e, **mudancas})["fs"]
+
+    assert lista(fs(**carga(q)) for q in (0, 10, 20, 50)) in texto
+    assert lista(fs(**carga(x=x, fim=x + 3)) for x in (10, 12, 14, 17)) in texto
+    assert run("analyze", {**e, **carga(x=17, fim=20)})["warnings"]
+    assert f"FS = {run('search_auto', e)['critical']['fs']:.4f}" in texto
+    assert f"{fs(kh=0.1):.4f}" in texto
+    assert f"{run('search_auto', {**e, 'kh': 0.1})['critical']['fs']:.4f}" in texto
+
+
+def test_arquivos_da_versao_0_9_0_mantem_o_fs():
+    """Análises salvas pela versão 0.9.0: o FS recalculado é o que está no arquivo."""
+    arquivos = json.loads((ROOT / "tests/fixtures/analises-0.9.0.json").read_text(encoding="utf-8"))
+    assert len(arquivos) == 8
+    for a in arquivos:
+        e, salvo = a["entradas"], a["resultado"]
+        assert run("analyze", e)["fs"] == pytest.approx(salvo["fs"], abs=1e-9)
+        if "fs_antes" in salvo:
+            antes = {**e, "pore_pressure": {**e["pore_pressure"], "mode": "piezometric"}}
+            assert run("analyze", antes)["fs"] == pytest.approx(salvo["fs_antes"], abs=1e-9)
 
 
 def test_exemplo_8_confere_com_a_literatura():

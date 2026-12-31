@@ -39,6 +39,16 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic.equations.driving_term}</code>
           </div>
         )}
+        {columns.some((c) => (c.surcharge_load ?? 0) > 0) && (
+          <div className="eq-box">
+            <code>{didactic?.equations?.surcharge}</code>
+          </div>
+        )}
+        {columns.some((c) => c.z_cg != null) && (
+          <div className="eq-box">
+            <code>{didactic?.equations?.seismic}</code>
+          </div>
+        )}
         <div className="eq-box">
           <code>
             {didactic?.equations?.m_alpha ?? "m_α,i = cosγ + (sinα_x,i · tanφ') / FS"}
@@ -60,6 +70,16 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
               <>
                 <div><span>Água externa: peso Pw</span><strong>{selected.water_load!.toFixed(2)} kN</strong></div>
                 <div><span>Água externa: empuxo Hw</span><strong>{(selected.water_resisting ?? 0).toFixed(2)} kN</strong></div>
+              </>
+            )}
+            {(selected.surcharge_load ?? 0) > 0 && (
+              <div><span>Sobrecarga Q</span><strong>{selected.surcharge_load!.toFixed(2)} kN</strong></div>
+            )}
+            {selected.z_cg != null && (
+              <>
+                <div><span>Cota do centro de gravidade z_cg</span><strong>{selected.z_cg.toFixed(2)} m</strong></div>
+                <div><span>Cotas do topo e da base</span><strong>{(selected.z_top ?? 0).toFixed(2)} e {(selected.z_base ?? 0).toFixed(2)} m</strong></div>
+                <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
               </>
             )}
             <div><span>Altura h</span><strong>{(selected.height ?? 0).toFixed(2)} m</strong></div>
