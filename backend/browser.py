@@ -1,6 +1,6 @@
 """Ponte entre o frontend e o núcleo numérico quando o Python roda no navegador (Pyodide).
 
-Recebe e devolve JSON com o mesmo formato de /analyze e /search da API FastAPI,
+Recebe e devolve JSON com o mesmo formato de /analyze, /search e /search/auto da API FastAPI,
 sem depender de FastAPI ou Pydantic. As validações ficam nas dataclasses de models.py.
 """
 
@@ -11,16 +11,18 @@ from dataclasses import fields
 from typing import Any, Optional
 
 from backend.models import (
+    AutoSearchConfig,
     EllipsoidSurface,
     GridParams,
     GridSearchConfig,
+    GridSearchResult,
     PorePressureParams,
     SlopeParams,
     SoilLayer,
     SoilParams,
     SphereSurface,
 )
-from backend.search import grid_search_critical_surface
+from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
 
 _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
@@ -98,6 +100,29 @@ def analyze(req: dict) -> dict:
     }
 
 
+def _search_response(res: GridSearchResult) -> dict:
+    return {
+        "critical": vars(res.critical),
+        "n_total": res.n_total,
+        "n_valid": res.n_valid,
+        "n_discarded": res.n_discarded,
+        "candidates": [vars(c) for c in res.candidates],
+        "warnings": res.warnings,
+        "bounds": res.bounds,
+    }
+
+
+def search_auto(req: dict) -> dict:
+    """Equivalente a POST /search/auto."""
+    return _search_response(
+        auto_search_critical_surface(
+            config=_build(AutoSearchConfig, req.get("search") or {}),
+            **_common(req),
+            **_options(req, _SEARCH_OPTIONS),
+        )
+    )
+
+
 def search(req: dict) -> dict:
     """Equivalente a POST /search."""
     config = GridSearchConfig(
@@ -115,18 +140,12 @@ def search(req: dict) -> dict:
         **_common(req),
         **_options(req, _SEARCH_OPTIONS),
     )
-    return {
-        "critical": vars(res.critical),
-        "n_total": res.n_total,
-        "n_valid": res.n_valid,
-        "n_discarded": res.n_discarded,
-        "candidates": [vars(c) for c in res.candidates],
-    }
+    return _search_response(res)
 
 
 def run_json(kind: str, payload: str) -> str:
     """Ponto de entrada usado pelo Web Worker. Erros de cálculo voltam em {"error": ...}."""
-    handlers = {"analyze": analyze, "search": search}
+    handlers = {"analyze": analyze, "search": search, "search_auto": search_auto}
     try:
         return json.dumps({"result": handlers[kind](json.loads(payload))})
     except (Bishop3DError, ValueError) as exc:

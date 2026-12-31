@@ -12,10 +12,64 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   searchResult,
   onApplyCandidate,
 }) => {
+  const range = ([lo, hi]: [number, number]) => `${lo.toFixed(1)} a ${hi.toFixed(1)} m`;
+  const searchCard = searchResult && (
+    <div className="card-block">
+      <h4>Superfície crítica: FS = {searchResult.critical.fs.toFixed(4)}</h4>
+      {searchResult.warnings.length > 0 && (
+        <div className="warning-box">
+          {searchResult.warnings.map((w, i) => (
+            <div key={i}>⚠ {w}</div>
+          ))}
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>FS</th>
+              <th>x0</th>
+              <th>z0</th>
+              <th>R/rx</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {searchResult.candidates.map((c, idx) => (
+              <tr key={idx}>
+                <td><strong>{c.fs.toFixed(4)}</strong></td>
+                <td>{c.x0.toFixed(2)}</td>
+                <td>{c.z0.toFixed(2)}</td>
+                <td>{c.rx.toFixed(2)}</td>
+                <td>
+                  <button className="btn-link" onClick={() => onApplyCandidate(c)}>
+                    Aplicar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="example-note">
+        Mínimos locais encontrados em {searchResult.n_total} cálculos.
+        {searchResult.bounds && (
+          <>
+            {" "}Faixa inicial: x0 de {range(searchResult.bounds.x0)}; z0 de {range(searchResult.bounds.z0)}; cota
+            mais baixa de {range(searchResult.bounds.z_low)}.
+          </>
+        )}
+      </p>
+    </div>
+  );
+
   if (!result) {
     return (
-      <div className="empty-state">
-        Execute uma análise para visualizar o Fator de Segurança (FS), convergência e estatísticas da cunha.
+      <div className="results-content">
+        <div className="empty-state">
+          Execute uma análise para visualizar o Fator de Segurança (FS), convergência e estatísticas da cunha.
+        </div>
+        {searchCard}
       </div>
     );
   }
@@ -30,12 +84,12 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   const vals = history.map((h) => h.fs_new);
   const minVal = vals.length ? Math.min(...vals) * 0.96 : 0.8;
   const maxVal = vals.length ? Math.max(...vals) * 1.04 : 2.0;
-  const range = Math.max(maxVal - minVal, 0.05);
+  const span = Math.max(maxVal - minVal, 0.05);
 
   const points = history
     .map((h, i) => {
       const x = history.length === 1 ? svgW / 2 : pad + (i / (history.length - 1)) * (svgW - pad * 2);
-      const y = svgH - pad - ((h.fs_new - minVal) / range) * (svgH - pad * 2);
+      const y = svgH - pad - ((h.fs_new - minVal) / span) * (svgH - pad * 2);
       return `${x},${y}`;
     })
     .join(" ");
@@ -89,7 +143,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
             <polyline fill="none" stroke="#38bdf8" strokeWidth="2.2" points={points} />
             {history.map((h, i) => {
               const x = history.length === 1 ? svgW / 2 : pad + (i / (history.length - 1)) * (svgW - pad * 2);
-              const y = svgH - pad - ((h.fs_new - minVal) / range) * (svgH - pad * 2);
+              const y = svgH - pad - ((h.fs_new - minVal) / span) * (svgH - pad * 2);
               return <circle key={i} cx={x} cy={y} r="3" fill="#facc15" />;
             })}
             <text x={pad} y={14} fill="#94a3b8" fontSize="10">
@@ -102,41 +156,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         </div>
       )}
 
-      {searchResult && (
-        <div className="card-block">
-          <h4>
-            Grid Search ({searchResult.n_valid}/{searchResult.n_total} válidas)
-          </h4>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>FS</th>
-                  <th>x0</th>
-                  <th>z0</th>
-                  <th>R/rx</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {searchResult.candidates.slice(0, 6).map((c, idx) => (
-                  <tr key={idx}>
-                    <td><strong>{c.fs.toFixed(4)}</strong></td>
-                    <td>{c.x0.toFixed(1)}</td>
-                    <td>{c.z0.toFixed(1)}</td>
-                    <td>{c.rx.toFixed(1)}</td>
-                    <td>
-                      <button className="btn-link" onClick={() => onApplyCandidate(c)}>
-                        Aplicar
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {searchCard}
     </div>
   );
 };

@@ -86,17 +86,27 @@ def test_documento_confere_com_o_site(n):
 
 
 def test_exemplo_5_busca():
-    base = EXEMPLOS[1]["entradas"]
-    busca, gab = ROTEIROS["busca"]["config"], ROTEIROS["busca"]["gabarito"]
-    res = run("search", {**base, "surface_type": "sphere", **busca})
-    c = res["critical"]
+    base, gab, texto = EXEMPLOS[1]["entradas"], ROTEIROS["busca"]["gabarito"], secao(5)
+    c = run("search_auto", base)["critical"]
     assert c["fs"] == pytest.approx(gab["fs"], abs=1e-6)
-    assert (c["x0"], c["z0"], c["rx"]) == (gab["x0"], gab["z0"], gab["radius"])
-    assert (res["n_valid"], res["n_total"]) == (gab["n_valid"], gab["n_total"])
+    assert (c["x0"], c["z0"], c["rx"], c["nx"], c["ny"]) == (
+        gab["x0"], gab["z0"], gab["radius"], gab["nx"], gab["ny"]
+    )
+    assert f"**FS = {gab['fs']:.4f}** para x0 = {gab['x0']} m, z0 = {gab['z0']} m e R = {gab['radius']} m" in texto
 
-    aplicada = run("analyze", {**base, "surface": {"type": "sphere", "x0": c["x0"], "y0": 0, "z0": c["z0"], "radius": c["rx"]}})
-    assert f"**FS = {gab['fs']:.4f}**" in secao(5)
-    assert f"FS = {aplicada['fs']:.4f}" in secao(5)
+    # "Aplicar" repete a superfície com a mesma malha: o FS tem de ser o mesmo
+    superficie = {"type": "sphere", "x0": c["x0"], "y0": 0, "z0": c["z0"], "radius": c["rx"]}
+    aplicada = run("analyze", {**base, "surface": superficie, "grid": {"nx": c["nx"], "ny": c["ny"]}})
+    assert aplicada["fs"] == c["fs"]
+
+    alto = {**base, "slope": {**base["slope"], "height": 20}}
+    fs_alto = run("search_auto", alto)["critical"]["fs"]
+    fs_semelhante = run("search_auto", {**alto, "soil": {**base["soil"], "cohesion": 30}})["critical"]["fs"]
+    limitada = run("search_auto", {**base, "search": {"x0_min": 2}})
+    assert f"FS = {fs_alto:.4f}" in texto
+    assert fs_semelhante == pytest.approx(gab["fs"], abs=5e-5)
+    assert f"FS = {limitada['critical']['fs']:.4f}" in texto
+    assert limitada["warnings"]
 
 
 def test_exemplo_3_agua_limitada_ao_terreno():

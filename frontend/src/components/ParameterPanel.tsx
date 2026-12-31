@@ -3,6 +3,7 @@ import { EXAMPLES, type Example } from "../examples";
 import type {
   GridParams,
   PorePressureParams,
+  SearchLimits,
   SlopeParams,
   SoilLayer,
   SoilParams,
@@ -26,6 +27,8 @@ interface ParameterPanelProps {
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
   onGridChange: (val: GridParams) => void;
+  searchLimits: SearchLimits;
+  onSearchLimitsChange: (val: SearchLimits) => void;
   loading: boolean;
   /** Exemplo que corresponde às entradas atuais, se houver. */
   example: Example | undefined;
@@ -33,6 +36,15 @@ interface ParameterPanelProps {
   onAnalyze: () => void;
   onSearch: () => void;
 }
+
+const LIMIT_FIELDS: Array<[keyof SearchLimits, string]> = [
+  ["x0_min", "x0 mín. (m)"],
+  ["x0_max", "x0 máx. (m)"],
+  ["z0_min", "z0 mín. (m)"],
+  ["z0_max", "z0 máx. (m)"],
+  ["z_low_min", "Cota mais baixa, mín. (m)"],
+  ["z_low_max", "Cota mais baixa, máx. (m)"],
+];
 
 export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   apiUrl,
@@ -51,6 +63,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onSurfaceChange,
   grid,
   onGridChange,
+  searchLimits,
+  onSearchLimitsChange,
   loading,
   example,
   onLoadExample,
@@ -331,6 +345,35 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           <input type="checkbox" checked={grid.refine_border} onChange={(e) => onGridChange({ ...grid, refine_border: e.target.checked })} />
           <span>Refino adaptativo de borda</span>
         </label>
+      </div>
+
+      <div className="panel-section">
+        <h3>Busca da Superfície Crítica</h3>
+        <details>
+          <summary>Limites da busca (opcional)</summary>
+          <p className="example-note">
+            Em branco: calculado pela geometria do talude. A cota mais baixa mínima pode representar o topo rochoso.
+          </p>
+          <div className="grid-2">
+            {LIMIT_FIELDS.map(([key, label]) => (
+              <label key={key} className="field">
+                <span>{label}</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  placeholder="Automático"
+                  value={searchLimits[key] ?? ""}
+                  onChange={(e) =>
+                    onSearchLimitsChange({
+                      ...searchLimits,
+                      [key]: e.target.value === "" ? undefined : Number(e.target.value),
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </details>
       </div>
 
       <div className="panel-actions">

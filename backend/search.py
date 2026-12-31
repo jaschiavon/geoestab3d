@@ -1,10 +1,14 @@
-"""Busca automática da superfície crítica via Grid Search (GeoLEM3D Etapa 3)."""
+"""Busca da superfície crítica: grade fixa (Etapa 3) e faixa adaptada ao talude (Etapa 7)."""
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+import itertools
+import math
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from backend.geometry import discretize_ellipsoid, slope_elevation
 from backend.models import (
+    AutoSearchConfig,
     Bishop3DResult,
     EllipsoidSurface,
     GridParams,
@@ -17,7 +21,12 @@ from backend.models import (
     SphereSurface,
     SurfaceCandidateResult,
 )
-from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
+from backend.solver import (
+    Bishop3DError,
+    solve_bishop_3d,
+    solve_bishop_3d_columns,
+    solve_bishop_3d_ellipsoid,
+)
 
 
 def grid_search_critical_surface(
@@ -121,4 +130,248 @@ def grid_search_critical_surface(
         n_valid=len(candidates),
         n_discarded=n_discarded,
         critical_result=best_result,
+    )
+
+
+# --- Busca com faixa adaptada ao talude ---------------------------------------------------------
+
+MIN_DEPTH_RATIO = 0.1  # espessura mínima da cunha, em fração de H: evita deslizamentos "de casca"
+MIN_COLUMNS = 40  # com menos colunas, o FS depende mais da malha que da superfície
+MAX_DIVISIONS = 80
+N_STARTS = 3  # refinos locais a partir das melhores regiões da varredura
+N_HALVINGS = 5
+SCAN_CELLS, REFINE_CELLS, FINAL_CELLS = 16, 30, 40  # colunas na largura da cunha, por fase
+
+Point = Tuple[float, float, float]  # (x0, z0, z_low)
+Evaluation = Tuple[SurfaceCandidateResult, Bishop3DResult]
+
+
+def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[Tuple[int, int]]:
+    """Malha (nx, ny) que dá cerca de `cells` colunas na largura da cunha; None se não houver cunha.
+
+    A malha do núcleo cobre a projeção inteira da superfície. Quando a cunha ocupa só uma parte
+    dela, uma malha fixa deixaria poucas colunas ativas.
+    """
+    n = 80
+    xs = []
+    half_y = 0.0
+    for k in range(n):
+        ux = 2 * (k + 0.5) / n - 1
+        x = s.x0 + s.rx * ux
+        uz = max(0.0, (s.z0 - slope_elevation(x, slope)) / s.rz)
+        rem = 1.0 - ux * ux - uz * uz
+        if rem > 0.0:
+            xs.append(x)
+            half_y = max(half_y, s.ry * math.sqrt(rem))
+    crest = slope.x_toe + slope.height / math.tan(math.radians(slope.slope_angle_deg))
+    if len(xs) < 2 or xs[-1] <= slope.x_toe or xs[0] >= crest:  # não corta a face do talude
+        return None
+
+    def divisions(full: float, part: float) -> int:
+        return min(MAX_DIVISIONS, max(cells, 2 * math.ceil(0.5 * cells * full / part)))
+
+    return divisions(2 * s.rx, xs[-1] - xs[0]), divisions(s.ry, half_y)
+
+
+def _auto_bounds(slope: SlopeParams, cfg: AutoSearchConfig) -> Tuple[List[Point], List[Point]]:
+    """Faixa da varredura e limites do refino, ambos como [mínimos, máximos]."""
+    h = slope.height
+    width = h / math.tan(math.radians(slope.slope_angle_deg))
+    face = math.hypot(h, width)
+    toe, crest = slope.x_toe, slope.x_toe + width
+    base, top = slope.z_base, slope.z_base + h
+
+    def pick(user: Optional[float], auto: float) -> float:
+        return auto if user is None else user
+
+    # Centro abaixo da crista criaria uma parede vertical no topo da cunha: não é ampliado.
+    scan = [
+        (pick(cfg.x0_min, toe - 0.5 * face), pick(cfg.z0_min, top), pick(cfg.z_low_min, base - h)),
+        (pick(cfg.x0_max, crest), pick(cfg.z0_max, top + 2.0 * face), pick(cfg.z_low_max, base + 0.6 * h)),
+    ]
+    limits = [
+        (pick(cfg.x0_min, toe - 3.0 * face), scan[0][1], pick(cfg.z_low_min, base - 3.0 * h)),
+        (pick(cfg.x0_max, crest + 3.0 * face), pick(cfg.z0_max, top + 8.0 * face), pick(cfg.z_low_max, base + 0.9 * h)),
+    ]
+    for lo, hi, name in zip(scan[0], scan[1], ("x0", "z0", "cota mais baixa")):
+        if lo > hi:
+            raise ValueError(f"Faixa de busca em {name} incompatível com a geometria do talude.")
+    return scan, limits
+
+
+def _minimize(
+    evaluate: Callable[[Point, bool], Optional[float]],
+    scan: List[Point],
+    limits: List[Point],
+    divisions: Tuple[int, int, int] = (6, 6, 7),
+) -> List[Point]:
+    """Varredura da faixa e refino local por vizinhança, que pode sair da faixa até `limits`.
+
+    `evaluate(ponto, fino)` devolve o FS, ou None se a superfície for inválida.
+    Retorna os mínimos locais encontrados, sem repetição, do menor para o maior FS.
+    """
+    axes = []
+    steps = []
+    for lo, hi, n in zip(scan[0], scan[1], divisions):
+        step = (hi - lo) / (n - 1)
+        steps.append(step)
+        axes.append([lo + k * step for k in range(n)] if step > 0 else [lo])
+
+    scanned = []
+    for idx in itertools.product(*(range(len(a)) for a in axes)):
+        point = tuple(axis[i] for axis, i in zip(axes, idx))
+        fs = evaluate(point, False)
+        if fs is not None:
+            scanned.append((fs, idx, point))
+    scanned.sort()
+
+    # Partidas em regiões diferentes: nenhuma é vizinha de outra na grade
+    starts: List[Tuple[Tuple[int, ...], Point]] = []
+    for _, idx, point in scanned:
+        if all(max(abs(a - b) for a, b in zip(idx, other)) > 1 for other, _ in starts):
+            starts.append((idx, point))
+        if len(starts) == N_STARTS:
+            break
+
+    moves = [m for m in itertools.product((-1, 0, 1), repeat=3) if any(m)]
+    minima: List[Tuple[float, Point]] = []
+    for _, point in starts:
+        fs = evaluate(point, True)
+        fs = math.inf if fs is None else fs
+        scale = 1.0
+        for _ in range(N_HALVINGS):
+            for _ in range(20):
+                around = []
+                for move in moves:
+                    q = tuple(
+                        min(max(p + m * scale * s, lo), hi)
+                        for p, m, s, lo, hi in zip(point, move, steps, limits[0], limits[1])
+                    )
+                    value = evaluate(q, True)
+                    if value is not None:
+                        around.append((value, q))
+                if not around or min(around)[0] >= fs:
+                    break
+                fs, point = min(around)
+            scale *= 0.5
+        if math.isfinite(fs):
+            minima.append((fs, point))
+
+    distinct: List[Point] = []
+    for _, point in sorted(minima):
+        if all(any(abs(a - b) > 0.25 * s for a, b, s in zip(point, q, steps)) for q in distinct):
+            distinct.append(point)
+    return distinct
+
+
+def auto_search_critical_surface(
+    slope: SlopeParams,
+    soil: SoilParams,
+    config: AutoSearchConfig = AutoSearchConfig(),
+    layers: Optional[Sequence[SoilLayer]] = None,
+    pore_pressure: Optional[PorePressureParams] = None,
+    fs_init: float = 1.0,
+    tol: float = 1e-4,
+    max_iter: int = 100,
+) -> GridSearchResult:
+    """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo."""
+    scan, limits = _auto_bounds(slope, config)
+    cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}
+
+    def solve(point: Point, cells: int) -> Optional[Evaluation]:
+        x0, z0, z_low = point
+        rz = round(z0 - z_low, 6)
+        if rz <= 0.0:
+            return None
+        rx = rz / config.rz_ratio if config.surface_type == "ellipsoid" else rz
+        ry = rx * config.ry_ratio if config.surface_type == "ellipsoid" else rz
+        surface = EllipsoidSurface(x0=x0, y0=config.y0, z0=z0, rx=rx, ry=ry, rz=rz)
+        mesh = _divisions(slope, surface, cells)
+        half = cells != FINAL_CELLS
+        if mesh is None:
+            return None
+        try:
+            columns, volume, weight = discretize_ellipsoid(
+                slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
+                layers=layers, pore_pressure=pore_pressure, half=half,
+            )
+            n_active = len(columns) * (2 if half else 1)
+            if n_active < MIN_COLUMNS or max(c.height for c in columns) < MIN_DEPTH_RATIO * slope.height:
+                return None
+            res = solve_bishop_3d_columns(
+                columns, soil, volume, weight, fs_init=fs_init, tol=tol, max_iter=max_iter
+            )
+        except Bishop3DError:
+            return None
+        if not res.converged:
+            return None
+        res.surface_type = config.surface_type
+        cand = SurfaceCandidateResult(
+            x0=x0, y0=config.y0, z0=z0, rx=rx, ry=ry, rz=rz,
+            surface_type=config.surface_type,
+            fs=res.fs,
+            converged=res.converged,
+            status=res.status,
+            iterations=res.iterations,
+            n_active_columns=res.n_active_columns,
+            total_volume=res.total_volume,
+            nx=mesh[0],
+            ny=mesh[1],
+        )
+        return cand, res
+
+    def cached(point: Point, cells: int) -> Optional[Evaluation]:
+        key = (point, cells)
+        if key not in cache:
+            cache[key] = solve(point, cells)
+        return cache[key]
+
+    def evaluate(point: Point, fine: bool) -> Optional[float]:
+        found = cached(point, REFINE_CELLS if fine else SCAN_CELLS)
+        return None if found is None else found[0].fs
+
+    # Os mínimos locais são recalculados com malha mais fina antes da comparação final
+    finals = []
+    for point in _minimize(evaluate, scan, limits):
+        # arredonda ao milímetro para o usuário poder repetir a superfície à mão
+        found = cached(tuple(round(v, 3) for v in point), FINAL_CELLS)
+        if found is not None:
+            finals.append((found, point))
+    if not finals:
+        raise Bishop3DError("Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites.")
+    finals.sort(key=lambda f: f[0][0].fs)
+    found, best = finals[0]
+
+    warnings = []
+    eps = 1e-6 * slope.height
+    names = ("x0", "z0", "cota mais baixa da superfície")
+    for k, name in enumerate(names):
+        at_min = best[k] - limits[0][k] <= eps
+        at_max = limits[1][k] - best[k] <= eps
+        if k == 1 and config.z0_min is None:
+            at_min = False  # limite físico (cota da crista), não da faixa
+        if at_min or at_max:
+            side = "inferior" if at_min else "superior"
+            warnings.append(
+                f"O mínimo está no limite {side} da busca em {name} ({best[k]:.2f} m). "
+                "Sem esse limite, o FS pode ser menor."
+            )
+    if max(c.height for c in found[1].columns) < 1.2 * MIN_DEPTH_RATIO * slope.height:
+        warnings.append(
+            "O mínimo é uma ruptura superficial, limitada pela espessura mínima da busca "
+            f"({MIN_DEPTH_RATIO:g}·H)."
+        )
+
+    n_valid = sum(v is not None for v in cache.values())
+    return GridSearchResult(
+        critical=found[0],
+        candidates=[f[0][0] for f in finals],
+        n_total=len(cache),
+        n_valid=n_valid,
+        n_discarded=len(cache) - n_valid,
+        critical_result=found[1],
+        warnings=warnings,
+        bounds={
+            name: [scan[0][k], scan[1][k]] for k, name in enumerate(("x0", "z0", "z_low"))
+        },
     )

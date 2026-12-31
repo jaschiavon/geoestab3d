@@ -29,3 +29,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **6.1** Roteiros acadêmicos completos, com testes e um caso 3D publicado.
   * **6.2** Seletor de exemplos no site.
   * **6.3** Layout para telas menores: uso completo a partir de 768 px e, abaixo disso, consulta e cálculo básico.
+* **Etapa 7 (`etapa-7`) — Em andamento:** Análise de taludes quaisquer.
+  * **7.1** Busca da superfície crítica adaptável ao talude (implementada).
+  * **7.2** Rebaixamento rápido no site, com `water_profile` e novo roteiro.
+  * **7.3** Salvar e abrir a análise em JSON e gerar relatório para impressão.

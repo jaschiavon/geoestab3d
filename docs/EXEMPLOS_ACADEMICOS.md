@@ -124,24 +124,33 @@ A opção **Multicamadas** precisa estar marcada; o seletor de exemplos já faz 
 **Objetivo:** ver como a posição do centro e o raio controlam o menor FS.
 
 ### Entradas
-As mesmas do Exemplo 1. O botão **Buscar superfície crítica** testa 27 esferas, com malha `16 × 16`:
+As mesmas do Exemplo 1. O botão **Buscar superfície crítica** faz a busca em três fases:
 
-| Parâmetro | Valores testados |
-| :--- | :--- |
-| x0 | 0; 2; 4 m |
-| y0 | 0 m |
-| z0 | 13; 15; 17 m |
-| R | 14; 15; 16 m |
+1. **Varredura:** testa centros (x0; z0) e cotas do ponto mais baixo da esfera, em uma faixa proporcional ao talude.
+2. **Refino:** a partir das melhores regiões, desloca a superfície em passos cada vez menores. O refino pode sair da faixa inicial.
+3. **Conferência:** recalcula cada mínimo encontrado com malha mais fina.
+
+O raio é a distância vertical entre o centro e o ponto mais baixo: `R = z0 − cota mais baixa`.
 
 ### Resultado esperado
-**FS = 1.5212** para x0 = 0, z0 = 15 m e R = 15 m, com 27 de 27 superfícies válidas.
+**FS = 1.4896** para x0 = -0.883 m, z0 = 15.657 m e R = 15.657 m. O ponto mais baixo da esfera fica na cota do pé.
 
 ### Atividade
-1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar** na primeira linha da tabela.
-2. O site recalcula a superfície com a malha do Exemplo 1 e mostra FS = 1.5049. Por que o valor mudou?
-3. O melhor `x0` está no limite da faixa testada. O que isso indica sobre o mínimo encontrado? Teste manualmente centros com `x0` negativo.
+1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar**. O site usa a malha da busca, e o FS da análise é igual ao da tabela.
+2. Compare com o FS do Exemplo 1 (1.6441). O que mudou na posição da superfície?
+3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0925. Depois mude `c'` para 30 kPa: o FS volta a 1.4896. Que grandeza adimensional explica isso?
+4. Volte ao Exemplo 1 e, em **Limites da busca**, preencha `x0 mín.` com 2 m. O resultado deve ser FS = 1.5678, com um aviso. O que o aviso indica?
 
-> A faixa de busca é fixa e foi pensada para o talude deste exemplo. Ela não serve para o Exemplo 8.
+### Comparação com a literatura
+Problema 1(a) da ACADS (Giam e Donald, 1989): H = 10 m, talude 2H:1V, `c' = 3 kPa`, `φ' = 19,6°` e `γ = 20 kN/m³`.
+
+| Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
+| :--- | :---: | :---: |
+| 2D, circular | 0.987 (Slide 7.0); valor de referência: 1.00 | 0.985 |
+| 3D, esférica | 1.045 (Slide3) | 1.042 |
+
+* Os valores do Slide e do Slide3 vêm do manual de verificação da Rocscience (*Slope Stability Verification 2D Extruded*, problema 1).
+* O valor 2D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
 
 ---
 
