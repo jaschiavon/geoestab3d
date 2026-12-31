@@ -105,3 +105,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Perfil por pontos:** opção separada no site. Pontos com o mesmo `x` passam a ser recusados, porque a cota seria ambígua.
 * **Validação:** sem rebaixamento, igual ao nível horizontal; rebaixamento total, igual a `ru = γw/γ`; ábacos de Morgenstern (1963), em 2D, com diferença de até 2%.
 * **Alternativa descartada:** análise não drenada em estágios (Duncan, Wright e Wong, 1990), que exige parâmetros de resistência não drenada e outro procedimento de cálculo.
+
+### D019 — Arquivo JSON da análise e relatório pelo navegador
+* **Data:** 2026-12-31
+* **Motivo:** Permitir retomar, entregar e compartilhar uma análise sem servidor nem conta.
+* **Arquivo:** guarda as entradas em uso, os limites da busca, a identificação e o FS. Os resultados são recalculados ao abrir, e o site avisa se o FS diferir do salvo em mais de `0.0001`. O campo `versao_formato` (atual: `1`) permite mudar o formato sem perder arquivos antigos.
+* **Validação:** a estrutura é conferida em `frontend/src/analysis/file.ts`, antes de alterar a tela; os limites físicos continuam só no núcleo Python. A malha do arquivo é limitada a 500 × 500, para não travar o cálculo.
+* **Relatório:** página de impressão do navegador ("Salvar como PDF"), com um resumo, sem a tabela de colunas. Só é gerado quando o resultado corresponde às entradas na tela; a busca entra apenas se tiver sido feita com esses mesmos dados.
+* **Testes:** `npm test` usa o executor do próprio Node, sem nova dependência, e requer Node 22.18 ou mais recente. O build continua funcionando no Node 20.
+* **Alternativas descartadas:** guardar os resultados completos (arquivo grande e sujeito a ficar incoerente com as entradas) e biblioteca para gerar PDF (mais uma dependência, com aumento do site).

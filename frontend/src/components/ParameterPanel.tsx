@@ -11,6 +11,8 @@ import type {
 } from "../types/geolem";
 
 interface ParameterPanelProps {
+  /** Seção de arquivo e relatório, logo depois dos exemplos. */
+  filePanel: React.ReactNode;
   apiUrl: string;
   onApiUrlChange: (url: string) => void;
   slope: SlopeParams;
@@ -47,6 +49,7 @@ const LIMIT_FIELDS: Array<[keyof SearchLimits, string]> = [
 ];
 
 export const ParameterPanel: React.FC<ParameterPanelProps> = ({
+  filePanel,
   apiUrl,
   onApiUrlChange,
   slope,
@@ -111,6 +114,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           </p>
         )}
       </div>
+
+      {filePanel}
 
       <div className="panel-section">
         <h3>Cálculo</h3>

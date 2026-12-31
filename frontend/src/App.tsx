@@ -1,11 +1,26 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { version } from "../package.json";
+import {
+  buildAnalysisFile,
+  compareResult,
+  fileName,
+  MAX_FILE_BYTES,
+  normalizeCase,
+  parseAnalysisFile,
+  sameCase,
+  type AnalysisFile,
+  type Identification,
+} from "./analysis/file";
+import type { ReportData } from "./analysis/report";
 import {
   analyzeSlope,
   DEFAULT_API_BASE_URL,
   searchCriticalSurface,
 } from "./api/client";
 import { DidacticPanel } from "./components/DidacticPanel";
+import { FilePanel, type FileNotice } from "./components/FilePanel";
 import { ParameterPanel } from "./components/ParameterPanel";
+import { ReportView } from "./components/ReportView";
 import { ResultsPanel } from "./components/ResultsPanel";
 import { SlopeScene3D } from "./components/SlopeScene3D";
 import { analyzeInBrowser, searchInBrowser } from "./engine";
@@ -18,6 +33,7 @@ import type {
   PorePressureParams,
   SceneVisibility,
   SearchLimits,
+  SearchRequest,
   SearchResponse,
   SlopeParams,
   SoilLayer,
@@ -29,6 +45,10 @@ import type {
 /** Abaixo desta largura cabe só um painel ao lado da cena; abaixo de 768 px (CSS), ele cobre a cena. */
 const NARROW = window.matchMedia("(max-width: 1099px)");
 const PHONE = window.matchMedia("(max-width: 767px)");
+
+/** Identifica a busca; o arredondamento absorve a diferença de rx·(ry/rx) ao aplicar uma superfície. */
+const searchKey = (req: SearchRequest) =>
+  JSON.stringify(req, (_, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v));
 
 export const App: React.FC = () => {
   const [leftOpen, setLeftOpen] = useState(!NARROW.matches);
@@ -120,9 +140,17 @@ export const App: React.FC = () => {
   });
 
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  /** Entradas que geraram o resultado na tela. */
+  const [resultInputs, setResultInputs] = useState<CaseInputs | null>(null);
   const [drawdown, setDrawdown] = useState<DrawdownComparison | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
+  const [searchResultKey, setSearchResultKey] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
+
+  const [identification, setIdentification] = useState<Identification>({ titulo: "", autor: "", observacoes: "" });
+  const [notice, setNotice] = useState<FileNotice | null>(null);
+  const [report, setReport] = useState<ReportData | null>(null);
+  const captureRef = useRef<(() => string) | null>(null);
 
   const inputs: CaseInputs = {
     slope,
@@ -132,6 +160,9 @@ export const App: React.FC = () => {
     layers: useLayers ? layers : undefined,
     pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
   };
+  const example = findExample(inputs);
+  /** O resultado na tela corresponde às entradas atuais? */
+  const upToDate = result != null && resultInputs != null && sameCase(inputs, resultInputs);
 
   const runAnalyze = useCallback(
     async (caseInputs: CaseInputs) => {
@@ -153,14 +184,18 @@ export const App: React.FC = () => {
         }
         if (!useApi) setEngineReady(true);
         setResult(res);
+        setResultInputs(caseInputs);
         setDrawdown(comparison);
         setSelectedColumnIndex(null);
+        return { fs: res.fs, fs_antes: comparison?.fs_initial };
       } catch (err) {
         // sem resultado antigo na tela: ele não corresponde aos parâmetros atuais
         setResult(null);
+        setResultInputs(null);
         setDrawdown(null);
         setSelectedColumnIndex(null);
         setError(err instanceof Error ? err.message : String(err));
+        return null;
       } finally {
         setLoading(false);
       }
@@ -168,33 +203,33 @@ export const App: React.FC = () => {
     [apiUrl, useApi]
   );
 
-  const runSearch = useCallback(async () => {
+  const { surface: _surface, grid: _grid, ...ground } = normalizeCase(inputs);
+  const searchPayload: SearchRequest = {
+    ...ground,
+    search: {
+      ...searchLimits,
+      surface_type: surface.type,
+      ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
+      rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
+      y0: surface.y0,
+    },
+  };
+
+  const runSearch = async (payload: SearchRequest) => {
     setLoading(true);
     setError(null);
-    const payload = {
-      slope,
-      soil,
-      search: {
-        ...searchLimits,
-        surface_type: surface.type,
-        ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
-        rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
-        y0: surface.y0,
-      },
-      layers: useLayers ? layers : undefined,
-      pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
-    };
     try {
       const res = useApi ? await searchCriticalSurface(payload, apiUrl) : await searchInBrowser(payload);
       if (!useApi) setEngineReady(true);
       setSearchResult(res);
+      setSearchResultKey(searchKey(payload));
     } catch (err) {
       setSearchResult(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, layers, porePressure, searchLimits, slope, soil, surface, useApi, useLayers]);
+  };
 
   const handleApplyCandidate = (c: SurfaceCandidate) => {
     const nextSurface: SurfaceParams =
@@ -209,7 +244,7 @@ export const App: React.FC = () => {
     void runAnalyze({ ...inputs, surface: nextSurface, grid: nextGrid });
   };
 
-  const handleLoadExample = ({ entradas }: Example) => {
+  const loadCase = (entradas: CaseInputs, limits: SearchLimits) => {
     setSlope(entradas.slope);
     setSoil(entradas.soil);
     setUseLayers(entradas.layers != null);
@@ -217,11 +252,94 @@ export const App: React.FC = () => {
     setPorePressure((prev) => ({ ...prev, water_profile: null, ...(entradas.pore_pressure ?? { mode: "none" }) }));
     setSurface(entradas.surface);
     setGrid(entradas.grid);
-    setSearchLimits({});
+    setSearchLimits(limits);
     setSearchResult(null); // o ranking anterior era de outro talude
     setRightTab("results");
-    void runAnalyze(entradas);
+    return runAnalyze(entradas);
   };
+
+  const handleLoadExample = ({ entradas }: Example) => {
+    setNotice(null);
+    // o título e as observações eram do caso anterior
+    setIdentification((prev) => ({ ...prev, titulo: "", observacoes: "" }));
+    void loadCase(entradas, {});
+  };
+
+  const handleSave = () => {
+    const file = buildAnalysisFile({
+      version,
+      date: new Date(),
+      identification,
+      inputs,
+      limits: searchLimits,
+      result: upToDate ? { fs: result.fs, fs_antes: drawdown?.fs_initial } : null,
+    });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName(identification.titulo);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setNotice({
+      kind: "ok",
+      text: upToDate
+        ? `Análise salva em ${link.download}.`
+        : `Entradas salvas em ${link.download}, sem o FS: elas ainda não foram calculadas.`,
+    });
+  };
+
+  const handleOpen = async (file: File) => {
+    setNotice(null);
+    let data: AnalysisFile;
+    try {
+      if (file.size > MAX_FILE_BYTES) throw new Error("O arquivo é grande demais para ser uma análise do GeoLEM3D.");
+      data = parseAnalysisFile(await file.text());
+    } catch (err) {
+      // as entradas na tela não mudam
+      setNotice({ kind: "error", text: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+    setIdentification(data.identificacao);
+    const now = await loadCase(data.entradas, data.limites_busca);
+    if (!now) {
+      setNotice({ kind: "error", text: `${file.name} foi aberto, mas o cálculo falhou. Veja a mensagem em Resultados.` });
+      return;
+    }
+    const difference = compareResult(data, now);
+    setNotice(
+      difference
+        ? { kind: "warn", text: `⚠ ${difference}` }
+        : {
+            kind: "ok",
+            text: `${file.name} aberto e recalculado${data.resultado ? ": o FS confere com o salvo" : ""}.`,
+          }
+    );
+  };
+
+  const handleReport = () => {
+    if (!upToDate) return;
+    setReport({
+      version,
+      date: new Date(),
+      identification,
+      exampleTitle: example?.titulo,
+      inputs: normalizeCase(inputs),
+      result,
+      drawdown,
+      search: searchResult && searchResultKey === searchKey(searchPayload) ? searchResult : null,
+      limits: searchLimits,
+      image: captureRef.current?.() ?? null,
+    });
+  };
+  const closeReport = useCallback(() => setReport(null), []);
+
+  const reportBlocked = loading
+    ? "Aguarde o fim do cálculo."
+    : upToDate
+      ? null
+      : result
+        ? "As entradas mudaram depois do último cálculo. Clique em Analisar para atualizar o resultado."
+        : "O relatório precisa de um cálculo concluído.";
 
   useEffect(() => {
     void runAnalyze(inputs);
@@ -260,6 +378,18 @@ export const App: React.FC = () => {
 
       <main className={`workspace${leftOpen ? " left-open" : ""}${rightOpen ? " right-open" : ""}`}>
         <ParameterPanel
+          filePanel={
+            <FilePanel
+              identification={identification}
+              onIdentificationChange={setIdentification}
+              loading={loading}
+              reportBlocked={reportBlocked}
+              notice={notice}
+              onSave={handleSave}
+              onOpen={(file) => void handleOpen(file)}
+              onReport={handleReport}
+            />
+          }
           apiUrl={apiUrl}
           onApiUrlChange={setApiUrl}
           slope={slope}
@@ -279,10 +409,10 @@ export const App: React.FC = () => {
           searchLimits={searchLimits}
           onSearchLimitsChange={setSearchLimits}
           loading={loading}
-          example={findExample(inputs)}
+          example={example}
           onLoadExample={handleLoadExample}
           onAnalyze={() => void runAnalyze(inputs)}
-          onSearch={() => void runSearch()}
+          onSearch={() => void runSearch(searchPayload)}
         />
 
         <section className="viewport-col">
@@ -323,6 +453,7 @@ export const App: React.FC = () => {
               }
             }}
             visibility={visibility}
+            captureRef={captureRef}
           />
         </section>
 
@@ -357,6 +488,7 @@ export const App: React.FC = () => {
           )}
         </aside>
       </main>
+      {report && <ReportView data={report} onClose={closeReport} />}
     </div>
   );
 };

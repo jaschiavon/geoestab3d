@@ -13,7 +13,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 1. Abrir uma sessão nova (para economizar tokens) e ler `PIPELINE.md`, `ESTADO.md` e `DECISOES.md` em `docs/`, na `main` atualizada.
 2. Apresentar um plano sucinto e aguardar a confirmação do usuário.
 3. Implementar em uma branch, com testes, e comparar com referência independente.
-4. Rodar `pytest` e o build do frontend.
+4. Rodar `pytest`, `npm test` e o build do frontend.
 5. Atualizar os documentos em `docs/` na mesma branch e abrir o PR.
 6. Incorporar à `main` apenas com aprovação do usuário.
 7. Registrar a versão/tag e o próximo passo no `ESTADO.md` e encerrar a sessão.
@@ -29,7 +29,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **6.1** Roteiros acadêmicos completos, com testes e um caso 3D publicado.
   * **6.2** Seletor de exemplos no site.
   * **6.3** Layout para telas menores: uso completo a partir de 768 px e, abaixo disso, consulta e cálculo básico.
-* **Etapa 7 (`etapa-7`) — Em andamento:** Análise de taludes quaisquer.
+* **Etapa 7 (`etapa-7`) — Implementada:** Análise de taludes quaisquer.
   * **7.1** Busca da superfície crítica adaptável ao talude (implementada).
   * **7.2** Rebaixamento rápido no site, nível d'água por pontos e novo roteiro (implementada).
-  * **7.3** Salvar e abrir a análise em JSON e gerar relatório para impressão.
+  * **7.3** Salvar e abrir a análise em JSON e gerar relatório para impressão (implementada).
