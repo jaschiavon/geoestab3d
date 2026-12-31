@@ -79,12 +79,15 @@ export interface IterationRecord {
 export interface DidacticColumn {
   i?: number;
   j?: number;
+  dx?: number;
+  dy?: number;
   x: number;
   y: number;
   z_top?: number;
   z_base?: number;
   height?: number;
   area_plan?: number;
+  cos_theta?: number;
   area_base?: number;
   volume?: number;
   weight: number;

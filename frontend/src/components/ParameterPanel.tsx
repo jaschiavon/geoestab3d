@@ -1,4 +1,5 @@
 import React from "react";
+import { EXAMPLES, type Example } from "../examples";
 import type {
   GridParams,
   PorePressureParams,
@@ -26,6 +27,9 @@ interface ParameterPanelProps {
   grid: GridParams;
   onGridChange: (val: GridParams) => void;
   loading: boolean;
+  /** Exemplo que corresponde às entradas atuais, se houver. */
+  example: Example | undefined;
+  onLoadExample: (example: Example) => void;
   onAnalyze: () => void;
   onSearch: () => void;
 }
@@ -48,6 +52,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   grid,
   onGridChange,
   loading,
+  example,
+  onLoadExample,
   onAnalyze,
   onSearch,
 }) => {
@@ -55,6 +61,35 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
   return (
     <aside className="panel panel-left">
+      <div className="panel-section">
+        <h3>Exemplos</h3>
+        <label className="field">
+          <span>Carregar exemplo</span>
+          <select
+            value={example?.id ?? ""}
+            disabled={loading}
+            onChange={(e) => {
+              const next = EXAMPLES.find((ex) => ex.id === Number(e.target.value));
+              if (next) onLoadExample(next);
+            }}
+          >
+            <option value="" disabled>
+              Dados próprios
+            </option>
+            {EXAMPLES.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {ex.id}. {ex.titulo}
+              </option>
+            ))}
+          </select>
+        </label>
+        {example && (
+          <p className="example-note">
+            {example.objetivo} <strong>FS esperado: {example.gabarito.fs.toFixed(4)}</strong>
+          </p>
+        )}
+      </div>
+
       <div className="panel-section">
         <h3>Cálculo</h3>
         <label className="field">

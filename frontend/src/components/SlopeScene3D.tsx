@@ -32,6 +32,10 @@ function colorFromMAlpha(mAlpha?: number): THREE.Color {
   return color;
 }
 
+const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
+const CAMERA_TARGET = new THREE.Vector3(6, 5, 0);
+const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
+
 export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   slope,
   surface,
@@ -47,6 +51,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   const sceneGroupRef = useRef<THREE.Group | null>(null);
   const onSelectRef = useRef(onSelectColumn);
   onSelectRef.current = onSelectColumn;
+  const viewRef = useRef<{ camera: THREE.PerspectiveCamera; controls: OrbitControls } | null>(null);
+
+  // O terreno e o enquadramento crescem quando a cunha é mais larga que o padrão.
+  const yHalfWidth = columns.reduce((w, c) => Math.max(w, Math.abs(c.y) + 1), HALF_WIDTH);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -58,7 +66,6 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 520;
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400);
-    camera.position.set(22, 26, 36);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -76,8 +83,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.target.set(6, 5, 0);
-    controls.update();
+    viewRef.current = { camera, controls };
 
     // Lighting
     scene.add(new THREE.AmbientLight(0xffffff, 0.65));
@@ -142,8 +148,17 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       renderer.domElement.removeEventListener("click", handleClick);
       controls.dispose();
       renderer.dispose();
+      viewRef.current = null;
     };
   }, [slope.z_base]);
+
+  useEffect(() => {
+    if (!viewRef.current) return;
+    const { camera, controls } = viewRef.current;
+    controls.target.copy(CAMERA_TARGET);
+    camera.position.copy(CAMERA_OFFSET).multiplyScalar(yHalfWidth / HALF_WIDTH).add(CAMERA_TARGET);
+    controls.update();
+  }, [slope.z_base, yHalfWidth]);
 
   useEffect(() => {
     const group = sceneGroupRef.current;
@@ -159,7 +174,6 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     const xRight = slope.x_toe + run + 16;
     const zBottom = slope.z_base - 6;
     const zCrest = slope.z_base + slope.height;
-    const yHalfWidth = 14;
 
     // 1. Slope solid mesh (extruded in Three.js Z, representing geo Y)
     if (visibility.slope) {
@@ -260,12 +274,13 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
         const h = col.height ?? 1.0;
         const area = col.area_plan ?? 1.0;
-        const side = Math.max(Math.sqrt(area) * 0.88, 0.25);
+        const sideX = Math.max((col.dx ?? Math.sqrt(area)) * 0.88, 0.25);
+        const sideY = Math.max((col.dy ?? Math.sqrt(area)) * 0.88, 0.25);
         const zBase = col.z_base ?? (col.z_top ?? slope.z_base) - h;
         const isSelected = idx === selectedColumnIndex;
 
         if (visibility.columns) {
-          const boxGeo = new THREE.BoxGeometry(side, Math.max(h, 0.1), side);
+          const boxGeo = new THREE.BoxGeometry(sideX, Math.max(h, 0.1), sideY);
           const mat = new THREE.MeshStandardMaterial({
             color: isSelected ? 0xfacc15 : colorFromMAlpha(col.m_alpha),
             transparent: true,
@@ -307,7 +322,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, columns, selectedColumnIndex, visibility]);
+  }, [slope, surface, layers, porePressure, columns, selectedColumnIndex, visibility, yHalfWidth]);
 
   return (
     <div className="scene-wrapper">

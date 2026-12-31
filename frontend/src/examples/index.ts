@@ -1,0 +1,55 @@
+import data from "./roteiros.json";
+import type {
+  GridParams,
+  PorePressureParams,
+  SlopeParams,
+  SoilLayer,
+  SoilParams,
+  SurfaceParams,
+} from "../types/geolem";
+
+/** Entradas de um cálculo, no mesmo formato enviado ao núcleo Python. */
+export interface CaseInputs {
+  slope: SlopeParams;
+  soil: SoilParams;
+  layers?: SoilLayer[];
+  pore_pressure?: PorePressureParams;
+  surface: SurfaceParams;
+  grid: GridParams;
+}
+
+export interface Example {
+  id: number;
+  titulo: string;
+  objetivo: string;
+  entradas: CaseInputs;
+  gabarito: { fs: number; iterations: number; n_active_columns: number; total_volume: number };
+}
+
+// roteiros.json é a fonte única: alimenta o site, os testes e docs/EXEMPLOS_ACADEMICOS.md.
+export const EXAMPLES = data.exemplos as Example[];
+export const SEARCH_CONFIG = data.busca.config;
+
+/** Só o que influencia o FS, para reconhecer se a tela ainda corresponde a um exemplo. */
+function fingerprint({ slope, soil, layers, pore_pressure: pore, surface, grid }: CaseInputs): string {
+  const { x0, y0, z0 } = surface;
+  return JSON.stringify([
+    [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
+    [soil.cohesion, soil.phi_deg, soil.unit_weight],
+    layers?.map((l) => [l.z_top, l.cohesion, l.phi_deg, l.unit_weight]) ?? null,
+    !pore || pore.mode === "none"
+      ? null
+      : pore.mode === "ru"
+        ? ["ru", pore.ru]
+        : ["piezometric", pore.z_water, pore.gamma_water],
+    surface.type === "sphere"
+      ? [x0, y0, z0, surface.radius]
+      : [x0, y0, z0, surface.rx, surface.ry, surface.rz],
+    [grid.nx, grid.ny, grid.refine_border],
+  ]);
+}
+
+export function findExample(inputs: CaseInputs): Example | undefined {
+  const key = fingerprint(inputs);
+  return EXAMPLES.find((ex) => fingerprint(ex.entradas) === key);
+}

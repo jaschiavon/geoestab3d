@@ -1,6 +1,6 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 5 (`etapa-5`) concluída** — site publicado, com cálculo no navegador.
+* **Etapa atual:** **Etapa 6 em andamento** — 6.1 (roteiros) e 6.2 (seletor de exemplos) implementadas; falta a 6.3 (telas menores).
 * **Última atualização:** 2026-12-30
 * **Versão:** frontend `0.5.0`, núcleo/API `0.3.1`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
@@ -11,17 +11,21 @@
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
 * **API FastAPI (`backend/api.py`):** opcional, para uso local ou em servidor próprio.
+* **Roteiros e exemplos (`D015`):** 8 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-30)
-* `pytest`: 43 testes, incluindo a igualdade entre o cálculo do navegador e o da API.
+* `pytest`: 58 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.174` (Zhang, 1988: `2.122`).
+* Chrome (build local): os 6 exemplos do seletor retornam o FS esperado.
 * Site em produção: caso seco `50×50` com `FS = 1.6441` e 972 colunas; Grid Search funcionando.
 * Chrome (build local): `Aplicar` superfície, aba Didático e mensagens de erro.
 
 ## Limitações conhecidas
 * Em janelas estreitas (testado com cerca de 620 px), os painéis laterais comprimem a cena 3D.
 * Sem WebGL, a cena 3D não aparece; o cálculo continua.
-* `EXEMPLOS_ACADEMICOS.md` não traz todos os parâmetros de entrada (ex.: centro e raio da esfera e propriedades das camadas).
+* **Nível d'água acima do terreno:** o núcleo não considera o peso nem o empuxo da água externa, e o FS fica subestimado. No Exemplo 3, `0.954` contra `1.222` com a água limitada ao terreno. Correção a decidir com o usuário.
+* A busca da superfície crítica usa uma faixa fixa de centros e raios, pensada para o talude padrão de 10 m.
 
 ## Próximo passo
-* Abrir uma sessão nova e definir com o usuário o escopo da próxima etapa.
+* Após a aprovação do PR de 6.1 e 6.2, implementar a 6.3 em nova branch, atualizar a versão do frontend e criar a tag `etapa-6`.

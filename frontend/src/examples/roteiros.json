@@ -1,0 +1,92 @@
+{
+  "exemplos": [
+    {
+      "id": 1,
+      "titulo": "Talude homogêneo seco",
+      "objetivo": "Entender a divisão em colunas e a convergência do FS.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.644087, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 2,
+      "titulo": "Poropressão uniforme (ru = 0,20)",
+      "objetivo": "Ver o efeito da poropressão na resistência.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "pore_pressure": {"mode": "ru", "ru": 0.2, "gamma_water": 9.81}
+      },
+      "gabarito": {"fs": 1.380155, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 3,
+      "titulo": "Nível d'água horizontal (z = 6 m)",
+      "objetivo": "Comparar ru com a poropressão hidrostática.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "pore_pressure": {"mode": "piezometric", "z_water": 6, "gamma_water": 9.81}
+      },
+      "gabarito": {"fs": 0.953839, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 4,
+      "titulo": "Duas camadas, base de argila mole",
+      "objetivo": "Ver o efeito de uma camada fraca na base.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "layers": [
+          {"name": "Areia compacta", "z_top": 10, "cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+          {"name": "Argila mole", "z_top": 4, "cohesion": 5, "phi_deg": 15, "unit_weight": 17}
+        ]
+      },
+      "gabarito": {"fs": 0.990223, "iterations": 4, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 7,
+      "titulo": "Elipsoide estreito (ry = 10 m)",
+      "objetivo": "Ver o efeito 3D ao estreitar a superfície.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "ellipsoid", "x0": 2, "y0": 0, "z0": 14, "rx": 15, "ry": 10, "rz": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.775291, "iterations": 7, "n_active_columns": 972, "total_volume": 920.61}
+    },
+    {
+      "id": 8,
+      "titulo": "Caso publicado: elipsoide de Zhang (1988)",
+      "objetivo": "Comparar o programa com um resultado da literatura.",
+      "entradas": {
+        "slope": {"height": 12.2, "slope_angle_deg": 26.565, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 28.7, "phi_deg": 20, "unit_weight": 18.85},
+        "surface": {"type": "ellipsoid", "x0": 6.1, "y0": 0, "z0": 21.3, "rx": 24.4, "ry": 66.9, "rz": 24.4},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 2.173961, "iterations": 5, "n_active_columns": 1004, "total_volume": 12098.43}
+    }
+  ],
+  "busca": {
+    "config": {
+      "x0_values": [0, 2, 4],
+      "y0_values": [0],
+      "z0_values": [13, 15, 17],
+      "radius_values": [14, 15, 16],
+      "grid": {"nx": 16, "ny": 16, "refine_border": false, "refine_subdiv": 2}
+    },
+    "gabarito": {"fs": 1.521219, "x0": 0, "z0": 15, "radius": 15, "n_valid": 27, "n_total": 27}
+  }
+}

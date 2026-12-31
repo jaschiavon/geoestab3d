@@ -16,6 +16,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
       ? columns[selectedColumnIndex]
       : columns[0] ?? null;
 
+  const summary = didactic?.summary;
   const resisting = selected?.shear_resistance ?? selected?.resisting_term;
 
   return (
@@ -56,13 +57,26 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <div><span>Peso W</span><strong>{(selected.weight ?? 0).toFixed(2)} kN</strong></div>
             <div><span>Poropressão u</span><strong>{(selected.pore_pressure ?? selected.u ?? 0).toFixed(2)} kPa</strong></div>
             <div><span>Altura h</span><strong>{(selected.height ?? 0).toFixed(2)} m</strong></div>
+            <div><span>Área em planta A_p</span><strong>{selected.area_plan != null ? `${selected.area_plan.toFixed(4)} m²` : "—"}</strong></div>
             <div><span>Inclinação α_x</span><strong>{selected.alpha_x_deg != null ? `${selected.alpha_x_deg.toFixed(2)}°` : "—"}</strong></div>
+            <div><span>cos θ</span><strong>{selected.cos_theta != null ? selected.cos_theta.toFixed(4) : "—"}</strong></div>
             <div><span>m_α</span><strong>{selected.m_alpha != null ? selected.m_alpha.toFixed(4) : "—"}</strong></div>
             <div><span>Parcela resistente</span><strong>{resisting != null ? `${resisting.toFixed(2)} kN` : "—"}</strong></div>
             <div><span>Parcela solicitante</span><strong>{selected.driving_term != null ? `${selected.driving_term.toFixed(2)} kN` : "—"}</strong></div>
           </div>
         )}
       </div>
+
+      {summary && (
+        <div className="card-block">
+          <h4>Somatórios (todas as colunas)</h4>
+          <div className="kv-list">
+            <div><span>Σ parcelas resistentes</span><strong>{Number(summary.resisting_sum).toFixed(2)} kN</strong></div>
+            <div><span>Σ parcelas solicitantes</span><strong>{Number(summary.driving_sum).toFixed(2)} kN</strong></div>
+            <div><span>FS = Σ R / Σ D</span><strong>{Number(summary.rebuilt_fs).toFixed(4)}</strong></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

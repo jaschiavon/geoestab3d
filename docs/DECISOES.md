@@ -74,3 +74,9 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Como:** `backend/browser.py` faz a ponte em JSON, com o mesmo formato da API; um Web Worker carrega o Python; Pyodide e NumPy são servidos pelo próprio site. A simulação simplificada em TypeScript (`converged_mock`) foi removida.
 * **Consequência:** O primeiro acesso baixa cerca de 19 MB (menos com compressão). A API FastAPI continua no repositório para uso local ou em servidor próprio.
 * **Alternativas descartadas:** Render (conta adicional e até cerca de 1 min para reativar) e reescrever o solver em TypeScript (duas implementações para manter).
+
+### D015 — Fonte única dos exemplos acadêmicos
+* **Data:** 2026-12-30
+* **Motivo:** As entradas dos roteiros estavam incompletas no documento e diferiam do que o site fazia (ex.: faixa da busca automática). Agora ficam em `frontend/src/examples/roteiros.json`, usado pelo seletor do site, e `tests/test_roteiros.py` confere esse arquivo com o núcleo e com `EXEMPLOS_ACADEMICOS.md`.
+* **Caso 3D publicado:** elipsoide de Zhang (1988), sobre o talude de Fredlund e Krahn (1977).
+* **Alternativas descartadas:** esfera em argila de Hungr et al. (1989), porque a geometria completa não foi encontrada em fonte aberta e o valor de referência (1.402) foi contestado por Silvestri (2006).

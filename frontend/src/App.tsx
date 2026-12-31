@@ -9,6 +9,7 @@ import { ParameterPanel } from "./components/ParameterPanel";
 import { ResultsPanel } from "./components/ResultsPanel";
 import { SlopeScene3D } from "./components/SlopeScene3D";
 import { analyzeInBrowser, searchInBrowser } from "./engine";
+import { findExample, SEARCH_CONFIG, type CaseInputs, type Example } from "./examples";
 import type {
   AnalyzeResponse,
   GridParams,
@@ -87,20 +88,20 @@ export const App: React.FC = () => {
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
 
+  const inputs: CaseInputs = {
+    slope,
+    soil,
+    surface,
+    grid,
+    layers: useLayers ? layers : undefined,
+    pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
+  };
+
   const runAnalyze = useCallback(
-    async (overrideSurface?: SurfaceParams) => {
+    async (caseInputs: CaseInputs) => {
       setLoading(true);
       setError(null);
-      const activeSurface = overrideSurface ?? surface;
-      const payload = {
-        slope,
-        soil,
-        surface: activeSurface,
-        grid,
-        layers: useLayers ? layers : undefined,
-        pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
-        include_didactic: true,
-      };
+      const payload = { ...caseInputs, include_didactic: true };
       try {
         const res = useApi ? await analyzeSlope(payload, apiUrl) : await analyzeInBrowser(payload);
         if (!useApi) setEngineReady(true);
@@ -115,7 +116,7 @@ export const App: React.FC = () => {
         setLoading(false);
       }
     },
-    [apiUrl, grid, layers, porePressure, slope, soil, surface, useApi, useLayers]
+    [apiUrl, useApi]
   );
 
   const runSearch = useCallback(async () => {
@@ -124,14 +125,10 @@ export const App: React.FC = () => {
     const payload = {
       slope,
       soil,
-      x0_values: [0, 2, 4],
-      y0_values: [0],
-      z0_values: [13, 15, 17],
-      radius_values: [14, 15, 16],
+      ...SEARCH_CONFIG,
       ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
       rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
       surface_type: surface.type,
-      grid: { nx: 16, ny: 16, refine_border: false, refine_subdiv: 2 },
       layers: useLayers ? layers : undefined,
       pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     };
@@ -153,11 +150,24 @@ export const App: React.FC = () => {
         ? { type: "sphere", x0: c.x0, y0: c.y0, z0: c.z0, radius: c.rx }
         : { type: "ellipsoid", x0: c.x0, y0: c.y0, z0: c.z0, rx: c.rx, ry: c.ry, rz: c.rz };
     setSurface(nextSurface);
-    void runAnalyze(nextSurface);
+    void runAnalyze({ ...inputs, surface: nextSurface });
+  };
+
+  const handleLoadExample = ({ entradas }: Example) => {
+    setSlope(entradas.slope);
+    setSoil(entradas.soil);
+    setUseLayers(entradas.layers != null);
+    if (entradas.layers) setLayers(entradas.layers);
+    setPorePressure((prev) => ({ ...prev, ...(entradas.pore_pressure ?? { mode: "none" }) }));
+    setSurface(entradas.surface);
+    setGrid(entradas.grid);
+    setSearchResult(null); // o ranking anterior era de outro talude
+    setRightTab("results");
+    void runAnalyze(entradas);
   };
 
   useEffect(() => {
-    void runAnalyze();
+    void runAnalyze(inputs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -198,7 +208,9 @@ export const App: React.FC = () => {
           grid={grid}
           onGridChange={setGrid}
           loading={loading}
-          onAnalyze={() => void runAnalyze()}
+          example={findExample(inputs)}
+          onLoadExample={handleLoadExample}
+          onAnalyze={() => void runAnalyze(inputs)}
           onSearch={() => void runSearch()}
         />
 
