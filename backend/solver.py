@@ -17,6 +17,7 @@ from backend.models import (
     SoilLayer,
     SoilParams,
     SphereSurface,
+    SurchargeParams,
 )
 
 
@@ -25,8 +26,16 @@ class Bishop3DError(ValueError):
 
 
 def _driving_term(col: ColumnData) -> float:
-    """Parcela solicitante da coluna, incluindo a água acima do terreno."""
-    return (col.weight + col.water_load) * col.sin_alpha_x - col.water_resisting
+    """Parcela solicitante da coluna, incluindo água acima do terreno, sobrecarga e sismo."""
+    vertical = col.weight + col.water_load + col.surcharge_load
+    return vertical * col.sin_alpha_x - col.water_resisting + col.seismic_driving
+
+
+def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[SurchargeParams]) -> List[str]:
+    """Aviso quando a faixa carregada fica fora da cunha e, portanto, não muda o FS."""
+    if surcharge is None or surcharge.q == 0.0 or any(c.surcharge_load > 0.0 for c in columns):
+        return []
+    return ["A sobrecarga está fora da cunha de ruptura e não altera o FS desta superfície."]
 
 
 def build_didactic_payload(result: Bishop3DResult) -> dict:
@@ -38,10 +47,12 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
     return {
         "equations": {
             "fs_formula": "FS = sum(R_i) / sum(D_i)",
-            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
-            "driving_term": "D_i = (W_i + Pw_i) * sin(alpha_x_i) - Hw_i",
+            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
+            "driving_term": "D_i = (W_i + Pw_i + Q_i) * sin(alpha_x_i) - Hw_i + S_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
             "external_water": "Pw_i = peso da água acima do terreno; Hw_i = empuxo horizontal dessa água (ambos zero sem água externa)",
+            "surcharge": "Q_i = sobrecarga da crista sobre a coluna (zero fora da faixa carregada)",
+            "seismic": "S_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)] / r_i, com r_i = distância do eixo à base da coluna (zero sem sismo)",
         },
         "summary": {
             "fs": result.fs,
@@ -77,6 +88,9 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "pore_pressure": c.pore_pressure,
                 "water_load": c.water_load,
                 "water_resisting": c.water_resisting,
+                "surcharge_load": c.surcharge_load,
+                "seismic_driving": c.seismic_driving,
+                "z_cg": c.z_cg,
                 "base_area": c.base_area,
                 "alpha_x_deg": c.alpha_x_deg,
                 "alpha_y_deg": c.alpha_y_deg,
@@ -153,7 +167,8 @@ def solve_bishop_3d_columns(
 
             # Área projetada em planta: A * cos(theta) = dx * dy (Hungr, 1987)
             area_plan = col.base_area * col.cos_theta
-            effective_normal_load = col.weight + col.water_load - col.pore_pressure * area_plan
+            vertical = col.weight + col.water_load + col.surcharge_load
+            effective_normal_load = vertical - col.pore_pressure * area_plan
             num = c_val * area_plan + effective_normal_load * tan_phi
             contrib = num / m_alpha
 
@@ -260,12 +275,14 @@ def solve_bishop_3d(
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
     include_didactic: bool = False,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
     columns, total_volume, total_weight = discretize_sphere(
-        slope, soil, sphere, grid, layers=layers, pore_pressure=pore_pressure
+        slope, soil, sphere, grid, layers=layers, pore_pressure=pore_pressure, kh=kh, surcharge=surcharge
     )
-    return solve_bishop_3d_columns(
+    result = solve_bishop_3d_columns(
         columns=columns,
         soil=soil,
         total_volume=total_volume,
@@ -280,6 +297,8 @@ def solve_bishop_3d(
         surface_type="sphere",
         include_didactic=include_didactic,
     )
+    result.warnings += surcharge_warnings(columns, surcharge)
+    return result
 
 
 def solve_bishop_3d_ellipsoid(
@@ -297,12 +316,14 @@ def solve_bishop_3d_ellipsoid(
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
     include_didactic: bool = False,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
     columns, total_volume, total_weight = discretize_ellipsoid(
-        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure
+        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=kh, surcharge=surcharge
     )
-    return solve_bishop_3d_columns(
+    result = solve_bishop_3d_columns(
         columns=columns,
         soil=soil,
         total_volume=total_volume,
@@ -317,3 +338,5 @@ def solve_bishop_3d_ellipsoid(
         surface_type="ellipsoid",
         include_didactic=include_didactic,
     )
+    result.warnings += surcharge_warnings(columns, surcharge)
+    return result

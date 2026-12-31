@@ -22,6 +22,7 @@ from backend.models import (
     SoilLayer,
     SoilParams,
     SphereSurface,
+    SurchargeParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
@@ -59,6 +60,8 @@ def _common(req: dict) -> dict:
         "soil": _build(SoilParams, req["soil"]),
         "layers": layers or None,
         "pore_pressure": pore,
+        "kh": 0.0 if req.get("kh") is None else req["kh"],
+        "surcharge": _build(SurchargeParams, req["surcharge"]) if req.get("surcharge") else None,
     }
 
 
