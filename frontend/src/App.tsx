@@ -22,7 +22,7 @@ import type {
   SoilParams,
   SurfaceCandidate,
   SurfaceParams,
-} from "./types/geoestab";
+} from "./types/geolem";
 
 export const App: React.FC = () => {
   const [apiUrl, setApiUrl] = useState(DEFAULT_API_BASE_URL);
@@ -164,7 +164,7 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <strong>GEOEstab3D</strong>
+          <strong>GeoLEM3D</strong>
           <span>Etapa 4 • MVP Web (Bishop 3D Simplificado)</span>
         </div>
         <div className={`status-pill ${apiMode}`}>

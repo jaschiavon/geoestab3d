@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: geoestab3d-api
+    name: geolem3d-api
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

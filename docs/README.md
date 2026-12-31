@@ -1,16 +1,16 @@
-# GEOEstab3D
+# GeoLEM3D
 
 Software didático e modular de código aberto para análise de estabilidade de taludes em 3D pelo método de **Bishop 3D Simplificado** (critério de **Mohr-Coulomb**), com suporte a superfícies esféricas e elipsoidais, múltiplas camadas horizontais, poropressão, busca da superfície crítica (*Grid Search*) e visualização interativa em Three.js.
 
 ## Status do projeto
-* **Etapa atual:** **Etapa 5 (`etapa-5`) — Publicação na Web em andamento** (documentação final, licença MIT e exemplos acadêmicos concluídos; aguardando deploy no Render + Vercel e validação ponta a ponta da URL pública).
+* **Etapa atual:** **Etapa 5 (`etapa-5`) — Publicação na Web em andamento** (documentação final, licença MIT e exemplos acadêmicos concluídos; aguardando deploy do backend no Render e validação ponta a ponta da URL pública).
 * **Versão do backend:** `0.3.1` (FastAPI + NumPy + SciPy + `CORSMiddleware`).
 * **Versão do frontend:** `0.4.0` (React + TypeScript + Vite + Three.js).
 * **Licença:** MIT (`LICENSE`).
 
-## Arquitetura de publicação (Decisão D010)
+## Arquitetura de publicação (Decisões D010 e D012)
 * **Backend (API REST FastAPI):** Render (usando `Dockerfile` / `render.yaml` e `requirements.txt`).
-* **Frontend (Web App estático):** Vercel (usando `vercel.json` e variável `VITE_API_URL` apontando para o backend).
+* **Frontend (Web App estático):** GitHub Pages (branch `gh-pages`, com `VITE_API_URL` apontando para o backend no build).
 * **Guia completo de publicação:** consulte `docs/DEPLOY_WEB.md`.
 
 ## Estrutura do repositório
@@ -20,8 +20,8 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D010)
-  * `DEPLOY_WEB.md` — guia passo a passo para deploy no Render e Vercel
+  * `DECISOES.md` — registro de decisões técnicas (D001–D013)
+  * `DEPLOY_WEB.md` — guia passo a passo para deploy no Render e GitHub Pages
   * `EXEMPLOS_ACADEMICOS.md` — 6 roteiros didáticos com gabarito numérico
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração de backend em nuvem
 * `LICENSE` — licença MIT
@@ -51,4 +51,4 @@ Acesse: `http://localhost:5173`. (Sem o backend ativo, o frontend entra automati
 * **Payload didático:** `rebuilt_fs = 1.644087` (`diff = 2.44e-15`)
 
 ## Como citar
-> GEOEstab3D (2026). *Software didático open-source para análise de estabilidade de taludes em 3D pelo método de Bishop 3D Simplificado*. Licença MIT.
+> GeoLEM3D (2026). *Software didático open-source para análise de estabilidade de taludes em 3D pelo método de Bishop 3D Simplificado*. Licença MIT.

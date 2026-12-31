@@ -1,4 +1,4 @@
-# DECISOES.md — GEOEstab3D
+# DECISOES.md — GeoLEM3D
 
 Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 
@@ -23,7 +23,7 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Motivo:** Máxima liberdade para uso, adaptação, publicação acadêmica e reutilização em projetos educacionais sem barreiras jurídicas.
 * **Alternativas descartadas:** GPLv3 (copyleft forte poderia dificultar integrações acadêmicas futuras).
 
-### D005 — Nome do projeto: GEOEstab3D
+### D005 — Nome do projeto: GEOEstab3D *(substituída por D011)*
 * **Data:** 2026-12-30
 * **Motivo:** Nome claro e direto em português para identificação do software.
 
@@ -36,12 +36,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Data:** 2026-12-30
 * **Motivo:** Salvar sempre as versões atualizadas de `ESTADO.md`, `README.md`, `PIPELINE.md` e `DECISOES.md` em `GEOEstab3D/docs/` no Google Drive como backup versionado, além das instruções para atualização manual no Notebook GeoLEM3D.
 
-### D008 — `GEOEstab3D/docs/` no Google Drive como fonte única de verdade da pipeline
+### D008 — `GEOEstab3D/docs/` no Google Drive como fonte única de verdade da pipeline *(substituída por D013)*
 * **Data:** 2026-12-30
 * **Substitui:** D007 (e atualiza a parte de gestão documental da D006).
 * **Motivo:** Eliminar o trabalho manual de copiar e atualizar os arquivos `.md` no Notebook GeoLEM3D a cada etapa. Os arquivos `PIPELINE.md`, `ESTADO.md`, `DECISOES.md` e `README.md` passam a ser lidos e gravados diretamente em `GEOEstab3D/docs/` no Google Drive (sempre considerando a versão mais recente por `modifiedTime`). O Notebook fica opcional apenas para histórico ou referências fixas.
 
-### D009 — Autonomia de gravação no Google Drive e mínima dependência do usuário
+### D009 — Autonomia de gravação no Google Drive e mínima dependência do usuário *(substituída por D013)*
 * **Data:** 2026-12-30
 * **Complementa:** D008.
 * **Motivo:** Acelerar o desenvolvimento eliminando interrupções para tarefas operacionais manuais. O Gemini deve gravar/enviar autonomamente todos os arquivos criados ou atualizados do projeto diretamente nas pastas correspondentes em `GEOEstab3D/` no Google Drive, sem pedir que o usuário salve manualmente. A interação com o usuário deve se restringir ao mínimo necessário: **decisões** (aprovações, escolhas técnicas/de escopo) e ações que o Gemini não consegue executar diretamente (como rodar notebooks no Google Colab).
@@ -50,3 +50,19 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Data:** 2026-12-30
 * **Motivo:** Eliminar a necessidade de o usuário final baixar, instalar ou configurar Python, Node.js ou pacotes locais. A versão final será publicada diretamente na web — frontend estático (build de produção Vite/React/Three.js, ex.: Vercel, Netlify ou GitHub Pages) conectado à API REST FastAPI hospedada em nuvem (ex.: Render ou Railway).
 * **Alternativas descartadas:** Instalador local Windows (`.exe` com PyInstaller/Inno Setup) e scripts de instalação automática de dependências (`.bat`/PowerShell), que ainda exigiriam download, execução local e permissões de administrador.
+
+### D011 — Novo nome do projeto: GeoLEM3D
+* **Data:** 2026-12-30
+* **Substitui:** D005.
+* **Motivo:** Decisão do autor do projeto. O nome passa a valer na interface, na API, no serviço do Render (`geolem3d-api`), no repositório GitHub (`geolem3d`) e no endereço do site (`/geolem3d/`).
+* **Exceção:** a pasta `GEOEstab3D/` e os arquivos `GEOEstab3D_*` do Google Drive mantêm o nome antigo, assim como os registros D001 a D010.
+
+### D012 — Frontend no GitHub Pages
+* **Data:** 2026-12-30
+* **Complementa:** D010 (substitui a Vercel como hospedagem do frontend).
+* **Motivo:** O frontend já está publicado no GitHub Pages pela branch `gh-pages`, porque a fila gratuita do GitHub Actions ficou travada. O backend segue previsto para o Render.
+
+### D013 — Repositório GitHub como fonte oficial do projeto
+* **Data:** 2026-12-30
+* **Substitui:** D008 e D009.
+* **Motivo:** O Google Drive acumulou várias versões do mesmo arquivo, sem histórico claro. Código e documentos passam a ser mantidos no repositório `jaschiavon/geolem3d`, com alterações em branch e PR aprovado pelo usuário. A pasta `GEOEstab3D/` do Drive fica apenas como arquivo histórico, incluindo os notebooks de teste das Etapas 0 a 3.

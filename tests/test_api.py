@@ -1,4 +1,4 @@
-"""Testes da API REST FastAPI (GEOEstab3D Etapa 3)."""
+"""Testes da API REST FastAPI (GeoLEM3D Etapa 3)."""
 
 import pytest
 

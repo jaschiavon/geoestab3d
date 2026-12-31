@@ -8,7 +8,7 @@ import type {
   SlopeParams,
   SoilLayer,
   SurfaceParams,
-} from "../types/geoestab";
+} from "../types/geolem";
 
 interface SlopeScene3DProps {
   slope: SlopeParams;

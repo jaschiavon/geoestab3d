@@ -1,4 +1,4 @@
-# GEOEstab3D — Frontend Web (Etapa 4)
+# GeoLEM3D — Frontend Web (Etapa 4)
 
 MVP Web interativo construído em **React + TypeScript + Vite + Three.js** para visualização 3D e análise didática pelo método de **Bishop 3D Simplificado**.
 

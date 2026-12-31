@@ -1,5 +1,5 @@
 import React from "react";
-import type { DidacticColumn, DidacticPayload } from "../types/geoestab";
+import type { DidacticColumn, DidacticPayload } from "../types/geolem";
 
 interface DidacticPanelProps {
   didactic: DidacticPayload | null | undefined;
