@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence
 
-from backend.geometry import discretize_ellipsoid, discretize_sphere
+from backend.geometry import discretize_ellipsoid, discretize_sphere, layer_warnings
 from backend.models import (
     Bishop3DResult,
     ColumnData,
@@ -297,7 +297,7 @@ def solve_bishop_3d(
         surface_type="sphere",
         include_didactic=include_didactic,
     )
-    result.warnings += surcharge_warnings(columns, surcharge)
+    result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     return result
 
 
@@ -338,5 +338,5 @@ def solve_bishop_3d_ellipsoid(
         surface_type="ellipsoid",
         include_didactic=include_didactic,
     )
-    result.warnings += surcharge_warnings(columns, surcharge)
+    result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     return result

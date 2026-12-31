@@ -45,19 +45,39 @@ class SoilParams:
             raise ValueError("O peso específico gamma deve ser positivo.")
 
 
+def _check_profile(points: Tuple[Tuple[float, float], ...], what: str) -> None:
+    """Confere um perfil (x, cota) dado por trechos retos. `what` completa as mensagens."""
+    if not all(math.isfinite(v) for p in points for v in p):
+        raise ValueError(f"Os pontos do {what} devem ser números finitos.")
+    if len({p[0] for p in points}) < len(points):
+        raise ValueError(f"O {what} tem pontos com o mesmo x. Use valores de x diferentes.")
+
+
 @dataclass(frozen=True)
 class SoilLayer:
-    """Camada horizontal de solo com topo em z_top (estende-se para baixo até a próxima camada)."""
+    """Camada de solo, que se estende para baixo até o topo da próxima.
+
+    O topo é horizontal (`z_top`) ou dado por pontos (x, z) em `top_profile`, com trechos retos
+    entre eles, cota constante além dos extremos e sem variação em y. Se os dois forem informados,
+    vale `top_profile`.
+    """
 
     name: str
-    z_top: float
+    z_top: Optional[float]
     cohesion: float
     phi_deg: float
     unit_weight: float
+    top_profile: Optional[Tuple[Tuple[float, float], ...]] = None
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("O nome da camada não pode ser vazio.")
+        if self.top_profile is not None:
+            if len(self.top_profile) < 2:
+                raise ValueError(f"O topo da camada '{self.name}' deve ter ao menos 2 pontos (x, z).")
+            _check_profile(self.top_profile, f"topo da camada '{self.name}'")
+        elif self.z_top is None or math.isnan(self.z_top):
+            raise ValueError(f"Informe a cota do topo da camada '{self.name}' ou os pontos do topo.")
         if self.cohesion < 0:
             raise ValueError(f"A coesão c' da camada '{self.name}' não pode ser negativa.")
         if not (0.0 <= self.phi_deg < 90.0):
@@ -97,10 +117,7 @@ class PorePressureParams:
             if self.water_profile is not None and len(self.water_profile) < 2:
                 raise ValueError("water_profile deve conter ao menos 2 pontos (x, z_w).")
             if self.water_profile is not None:
-                if not all(math.isfinite(v) for p in self.water_profile for v in p):
-                    raise ValueError("Os pontos do perfil do nível d'água devem ser números finitos.")
-                if len({p[0] for p in self.water_profile}) < len(self.water_profile):
-                    raise ValueError("O perfil do nível d'água tem pontos com o mesmo x. Use valores de x diferentes.")
+                _check_profile(self.water_profile, "perfil do nível d'água")
 
 
 @dataclass(frozen=True)

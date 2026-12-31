@@ -31,18 +31,28 @@ _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "aut
 _SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
 
 
-def _build(cls: type, data: dict) -> Any:
-    """Cria a dataclass ignorando campos extras e campos nulos."""
+def _build(cls: type, data: dict, **required: Any) -> Any:
+    """Cria a dataclass ignorando campos extras e nulos. `required` entra mesmo se for nulo."""
     names = {f.name for f in fields(cls)}
-    return cls(**{k: v for k, v in data.items() if k in names and v is not None})
+    return cls(**{k: v for k, v in data.items() if k in names and v is not None} | required)
 
 
 def _options(req: dict, names: tuple) -> dict:
     return {k: req[k] for k in names if req.get(k) is not None}
 
 
+def _layer(data: dict) -> SoilLayer:
+    """Camada com topo horizontal (z_top) ou por pontos (top_profile)."""
+    profile = data.get("top_profile")
+    return _build(
+        SoilLayer,
+        {**data, "top_profile": None if profile is None else tuple(tuple(p) for p in profile)},
+        z_top=data.get("z_top"),
+    )
+
+
 def _common(req: dict) -> dict:
-    layers = [_build(SoilLayer, lyr) for lyr in req.get("layers") or []]
+    layers = [_layer(lyr) for lyr in req.get("layers") or []]
     slope = _build(SlopeParams, req["slope"])
     pore: Optional[PorePressureParams] = None
     if (req.get("pore_pressure") or {}).get("mode") == "drawdown":

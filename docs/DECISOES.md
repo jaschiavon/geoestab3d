@@ -132,3 +132,22 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Site:** seção **Sismo e sobrecarga**, desligada por padrão. Com sismo, o site calcula também o FS sem sismo, com a mesma superfície e malha, e mostra os dois valores. No rebaixamento, sismo e sobrecarga valem antes e depois.
 * **Arquivo:** formato `2`, com os campos opcionais `kh`, `surcharge` e `fs_sem_sismo`. Os arquivos do formato `1` (até a versão 0.9.0) continuam abrindo. A versão 0.9.0 recusa arquivos do formato `2`, em vez de ignorar as cargas e mostrar outro FS.
 * **Testes:** `tests/fixtures/analises-0.9.0.json` guarda 8 análises geradas pelo código da versão 0.9.0, conferidas no site e no núcleo.
+
+### D022 — Camadas com topo por pontos
+* **Data:** 2026-12-31
+* **Motivo:** Analisar taludes com camadas inclinadas, em cunha ou que afloram na face.
+* **Como:** campo opcional `top_profile` na camada, com pontos `(x, z)`, trechos retos e sem variação em y. Além dos extremos, a cota é constante, como no nível d'água (`D018`). `z_top` continua valendo para topos horizontais.
+* **Ordem:** só com topos horizontais, a das cotas, como antes. Com algum topo por pontos, vale a ordem da lista, de cima para baixo.
+* **Camadas que se cruzam (escolha do usuário):** a de cima prevalece e corta a de baixo, com aviso se isso ocorrer dentro da cunha. Topos coincidentes dão espessura zero: é assim que uma camada termina dentro do talude.
+* **Colunas:** as cotas são lidas no centro da coluna. Peso e centro de gravidade somam os trechos de cada camada; a resistência é a da camada na base. Água, sismo e sobrecarga não mudam de formulação.
+* **Validação:** problemas 1(c) e 1(d) da ACADS (Giam e Donald, 1989), em 2D (Slide) e em 3D (Slide3, Scoops3D e CLARA-W), com diferença de até 0,3% em 2D e 0,9% em 3D; `xslope` 1.2.2, em 2D, e integração numérica independente, em 3D, com diferença de até 0,04%.
+* **Superfície do Scoops3D:** o manual (USGS, TM 14-A1) não informa centro nem raio. A faixa da busca (centro entre as cotas 40 e 55 m, volume de 500 a 5000 m³) foi obtida dos arquivos de entrada dos exemplos, em uma cópia não oficial (GitHub, `Doug1500/scoops3d`). Um cálculo à parte, com essa faixa, deu `1.520` e `1.093`.
+* **Lacuna da D020:** o caso 1(d) passa a ser a comparação 3D publicada com sismo, mas com camadas inclinadas. Com camadas horizontais, continua sem caso publicado.
+* **Alternativa descartada:** recusar camadas que se cruzam, o que obrigaria o usuário a calcular os pontos de interseção.
+
+### D023 — A primeira camada vai até o terreno
+* **Data:** 2026-12-31
+* **Erro corrigido:** com o topo da primeira camada abaixo do terreno, o trecho acima dele recebia o peso do solo homogêneo, que o painel esconde quando há camadas. Se a base da coluna ficasse nesse trecho, a resistência era a da camada **mais profunda**.
+* **Como:** a primeira camada passa a ir até o terreno, em peso e resistência, com aviso. Vale também para camadas horizontais (escolha do usuário).
+* **Consequência:** o FS muda só nas análises em que isso ocorria. Exemplo de teste: de `0.4193` para `0.4521`. Ao abrir um arquivo antigo afetado, o site avisa que o FS recalculado difere do salvo (`D019`).
+* **Alternativa descartada:** corrigir só com camadas inclinadas, mantendo o erro nas horizontais.

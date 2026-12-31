@@ -6,7 +6,7 @@ import itertools
 import math
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from backend.geometry import discretize_ellipsoid, slope_elevation, validate_loads
+from backend.geometry import discretize_ellipsoid, layer_warnings, slope_elevation, validate_loads
 from backend.models import (
     AutoSearchConfig,
     Bishop3DResult,
@@ -374,6 +374,7 @@ def auto_search_critical_surface(
             f"({MIN_DEPTH_RATIO:g}·H)."
         )
 
+    warnings += layer_warnings(found[1].columns, soil, layers)
     warnings += surcharge_warnings(found[1].columns, surcharge)
 
     n_valid = sum(v is not None for v in cache.values())
