@@ -80,13 +80,6 @@
     }
   ],
   "busca": {
-    "config": {
-      "x0_values": [0, 2, 4],
-      "y0_values": [0],
-      "z0_values": [13, 15, 17],
-      "radius_values": [14, 15, 16],
-      "grid": {"nx": 16, "ny": 16, "refine_border": false, "refine_subdiv": 2}
-    },
-    "gabarito": {"fs": 1.521219, "x0": 0, "z0": 15, "radius": 15, "n_valid": 27, "n_total": 27}
+    "gabarito": {"fs": 1.489642, "x0": -0.883, "z0": 15.657, "radius": 15.657, "nx": 80, "ny": 62}
   }
 }

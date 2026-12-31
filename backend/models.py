@@ -261,6 +261,8 @@ class SurfaceCandidateResult:
     iterations: int
     n_active_columns: int
     total_volume: float
+    nx: Optional[int] = None  # malha usada (preenchida pela busca automática)
+    ny: Optional[int] = None
 
 
 @dataclass
@@ -273,3 +275,36 @@ class GridSearchResult:
     n_valid: int
     n_discarded: int
     critical_result: Bishop3DResult
+    warnings: List[str] = field(default_factory=list)
+    bounds: Optional[dict] = None  # faixa inicial da busca automática
+
+
+@dataclass(frozen=True)
+class AutoSearchConfig:
+    """Busca da superfície crítica com faixa proporcional ao talude.
+
+    A superfície é definida pelo centro (x0, z0) e por z_low, a cota do seu ponto mais baixo
+    (rz = z0 - z_low; na esfera, R = rz). Um limite None é calculado pela geometria do talude.
+    """
+
+    surface_type: Literal["sphere", "ellipsoid"] = "sphere"
+    ry_ratio: float = 1.0  # ry / rx
+    rz_ratio: float = 1.0  # rz / rx
+    y0: float = 0.0
+    x0_min: Optional[float] = None
+    x0_max: Optional[float] = None
+    z0_min: Optional[float] = None
+    z0_max: Optional[float] = None
+    z_low_min: Optional[float] = None  # ex.: cota do topo rochoso
+    z_low_max: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if self.ry_ratio <= 0 or self.rz_ratio <= 0:
+            raise ValueError("ry_ratio e rz_ratio devem ser positivos.")
+        for name, lo, hi in (
+            ("x0", self.x0_min, self.x0_max),
+            ("z0", self.z0_min, self.z0_max),
+            ("cota mais baixa", self.z_low_min, self.z_low_max),
+        ):
+            if lo is not None and hi is not None and lo > hi:
+                raise ValueError(f"Faixa de busca inválida em {name}: o mínimo é maior que o máximo.")

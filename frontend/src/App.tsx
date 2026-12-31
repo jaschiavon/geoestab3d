@@ -9,12 +9,13 @@ import { ParameterPanel } from "./components/ParameterPanel";
 import { ResultsPanel } from "./components/ResultsPanel";
 import { SlopeScene3D } from "./components/SlopeScene3D";
 import { analyzeInBrowser, searchInBrowser } from "./engine";
-import { findExample, SEARCH_CONFIG, type CaseInputs, type Example } from "./examples";
+import { findExample, type CaseInputs, type Example } from "./examples";
 import type {
   AnalyzeResponse,
   GridParams,
   PorePressureParams,
   SceneVisibility,
+  SearchLimits,
   SearchResponse,
   SlopeParams,
   SoilLayer,
@@ -104,6 +105,8 @@ export const App: React.FC = () => {
     refine_subdiv: 2,
   });
 
+  const [searchLimits, setSearchLimits] = useState<SearchLimits>({});
+
   const [visibility, setVisibility] = useState<SceneVisibility>({
     slope: true,
     layers: true,
@@ -154,10 +157,13 @@ export const App: React.FC = () => {
     const payload = {
       slope,
       soil,
-      ...SEARCH_CONFIG,
-      ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
-      rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
-      surface_type: surface.type,
+      search: {
+        ...searchLimits,
+        surface_type: surface.type,
+        ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
+        rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
+        y0: surface.y0,
+      },
       layers: useLayers ? layers : undefined,
       pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     };
@@ -171,15 +177,19 @@ export const App: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, layers, porePressure, slope, soil, surface, useApi, useLayers]);
+  }, [apiUrl, layers, porePressure, searchLimits, slope, soil, surface, useApi, useLayers]);
 
   const handleApplyCandidate = (c: SurfaceCandidate) => {
     const nextSurface: SurfaceParams =
       c.surface_type === "sphere"
         ? { type: "sphere", x0: c.x0, y0: c.y0, z0: c.z0, radius: c.rx }
         : { type: "ellipsoid", x0: c.x0, y0: c.y0, z0: c.z0, rx: c.rx, ry: c.ry, rz: c.rz };
+    // mesma malha da busca, para o FS da análise ser igual ao da tabela
+    const nextGrid: GridParams =
+      c.nx && c.ny ? { ...grid, nx: c.nx, ny: c.ny, refine_border: false } : grid;
     setSurface(nextSurface);
-    void runAnalyze({ ...inputs, surface: nextSurface });
+    setGrid(nextGrid);
+    void runAnalyze({ ...inputs, surface: nextSurface, grid: nextGrid });
   };
 
   const handleLoadExample = ({ entradas }: Example) => {
@@ -190,6 +200,7 @@ export const App: React.FC = () => {
     setPorePressure((prev) => ({ ...prev, ...(entradas.pore_pressure ?? { mode: "none" }) }));
     setSurface(entradas.surface);
     setGrid(entradas.grid);
+    setSearchLimits({});
     setSearchResult(null); // o ranking anterior era de outro talude
     setRightTab("results");
     void runAnalyze(entradas);
@@ -248,6 +259,8 @@ export const App: React.FC = () => {
           onSurfaceChange={setSurface}
           grid={grid}
           onGridChange={setGrid}
+          searchLimits={searchLimits}
+          onSearchLimitsChange={setSearchLimits}
           loading={loading}
           example={findExample(inputs)}
           onLoadExample={handleLoadExample}

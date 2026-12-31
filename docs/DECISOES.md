@@ -87,3 +87,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Como:** cada coluna submersa recebe o peso da água (`Pw`) e a parcela do empuxo horizontal sobre a face (`Hw`): `N = W + Pw − u·A` e `D = (W + Pw)·sen α_x − Hw`. Casos sem água acima do terreno não mudam.
 * **Validação:** talude submerso equivalente ao seco com `γ' = γ − γw`; em submersão parcial, momento equivalente ao empuxo de Arquimedes.
 * **Limitação:** em elipsoides com `rx ≠ rz`, o braço do empuxo é aproximado, como o próprio momento motor do método.
+
+### D017 — Busca da superfície crítica adaptável ao talude
+* **Data:** 2026-12-31
+* **Motivo:** A faixa fixa de 27 esferas só servia para o talude de 10 m, e nele o mínimo ficava no limite da faixa (`x0 = 0`).
+* **Como:** a superfície é definida por `x0`, `z0` e pela cota do ponto mais baixo. A varredura usa uma faixa proporcional ao talude; o refino local parte das melhores regiões e pode sair da faixa. Os limites são opcionais, e o site avisa quando o mínimo cai em um deles.
+* **Malha:** ajustada a cada superfície, para manter a mesma quantidade de colunas na largura da cunha. **Aplicar** usa a malha da busca, então o FS da análise é igual ao da tabela.
+* **Restrições:** centro na cota da crista ou acima (evita parede vertical no topo da cunha) e espessura mínima de `0,1·H` (evita rupturas "de casca" em solo sem coesão).
+* **API:** novo `POST /search/auto`. O `POST /search`, com grade informada pelo usuário, continua igual.
+* **Validação:** problema 1(a) da ACADS (Giam e Donald, 1989), em 2D e 3D, e taludes semelhantes com o mesmo `c/(γH)`.

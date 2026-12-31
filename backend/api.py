@@ -2,28 +2,30 @@
 
 from __future__ import annotations
 
-from typing import List, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator
 
 from backend.models import (
+    AutoSearchConfig,
     EllipsoidSurface,
     GridParams,
     GridSearchConfig,
+    GridSearchResult,
     PorePressureParams,
     SlopeParams,
     SoilLayer,
     SoilParams,
     SphereSurface,
 )
-from backend.search import grid_search_critical_surface
+from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.3.2",
+    version="0.4.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, Grid Search, "
@@ -165,6 +167,30 @@ class SearchRequest(BaseModel):
     max_iter: int = Field(100, ge=1)
 
 
+class AutoSearchOptions(BaseModel):
+    surface_type: Literal["sphere", "ellipsoid"] = "sphere"
+    ry_ratio: float = Field(1.0, gt=0, description="Razão ry/rx (elipsoide)")
+    rz_ratio: float = Field(1.0, gt=0, description="Razão rz/rx (elipsoide)")
+    y0: float = Field(0.0, description="Coordenada y0 do centro [m]")
+    x0_min: Optional[float] = Field(None, description="Limites omitidos são calculados pela geometria do talude")
+    x0_max: Optional[float] = None
+    z0_min: Optional[float] = None
+    z0_max: Optional[float] = None
+    z_low_min: Optional[float] = Field(None, description="Cota mínima da superfície (ex.: topo rochoso) [m]")
+    z_low_max: Optional[float] = None
+
+
+class AutoSearchRequest(BaseModel):
+    slope: SlopeRequest
+    soil: SoilRequest
+    search: AutoSearchOptions = Field(default_factory=AutoSearchOptions)
+    layers: Optional[List[SoilLayerRequest]] = None
+    pore_pressure: Optional[PorePressureRequest] = None
+    fs_init: float = Field(1.0, gt=0)
+    tol: float = Field(1e-4, gt=0)
+    max_iter: int = Field(100, ge=1)
+
+
 class SurfaceCandidateOut(BaseModel):
     x0: float
     y0: float
@@ -179,6 +205,8 @@ class SurfaceCandidateOut(BaseModel):
     iterations: int
     n_active_columns: int
     total_volume: float
+    nx: Optional[int] = None
+    ny: Optional[int] = None
 
 
 class SearchResponse(BaseModel):
@@ -187,6 +215,8 @@ class SearchResponse(BaseModel):
     n_valid: int
     n_discarded: int
     candidates: List[SurfaceCandidateOut]
+    warnings: List[str] = []
+    bounds: Optional[Dict[str, Tuple[float, float]]] = None
 
 
 def _to_domain_pore_pressure(pp: Optional[PorePressureRequest]) -> Optional[PorePressureParams]:
@@ -208,10 +238,22 @@ def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List
     return [SoilLayer(**lyr.model_dump()) for lyr in layers]
 
 
+def _search_response(res: GridSearchResult) -> SearchResponse:
+    return SearchResponse(
+        critical=SurfaceCandidateOut(**vars(res.critical)),
+        n_total=res.n_total,
+        n_valid=res.n_valid,
+        n_discarded=res.n_discarded,
+        candidates=[SurfaceCandidateOut(**vars(c)) for c in res.candidates],
+        warnings=res.warnings,
+        bounds=res.bounds,
+    )
+
+
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.3.2"}
+    return {"status": "ok", "version": "0.4.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -321,10 +363,23 @@ def search(req: SearchRequest) -> SearchResponse:
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    return SearchResponse(
-        critical=SurfaceCandidateOut(**vars(res.critical)),
-        n_total=res.n_total,
-        n_valid=res.n_valid,
-        n_discarded=res.n_discarded,
-        candidates=[SurfaceCandidateOut(**vars(c)) for c in res.candidates],
-    )
+    return _search_response(res)
+
+
+@app.post("/search/auto", response_model=SearchResponse, tags=["Busca Crítica"])
+def search_auto(req: AutoSearchRequest) -> SearchResponse:
+    """Busca a superfície crítica com faixa proporcional ao talude e refino local."""
+    try:
+        res = auto_search_critical_surface(
+            slope=SlopeParams(**req.slope.model_dump()),
+            soil=SoilParams(**req.soil.model_dump()),
+            config=AutoSearchConfig(**req.search.model_dump()),
+            layers=_to_domain_layers(req.layers),
+            pore_pressure=_to_domain_pore_pressure(req.pore_pressure),
+            fs_init=req.fs_init,
+            tol=req.tol,
+            max_iter=req.max_iter,
+        )
+    except (Bishop3DError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _search_response(res)

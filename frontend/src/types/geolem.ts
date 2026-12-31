@@ -131,22 +131,28 @@ export interface AnalyzeResponse {
   didactic?: DidacticPayload | null;
 }
 
+/** Limites opcionais da busca; os omitidos são calculados pela geometria do talude. */
+export interface SearchLimits {
+  x0_min?: number;
+  x0_max?: number;
+  z0_min?: number;
+  z0_max?: number;
+  /** Cota do ponto mais baixo da superfície (ex.: topo rochoso). */
+  z_low_min?: number;
+  z_low_max?: number;
+}
+
 export interface SearchRequest {
   slope: SlopeParams;
   soil: SoilParams;
-  x0_values: number[];
-  y0_values: number[];
-  z0_values: number[];
-  radius_values: number[];
-  ry_ratio: number;
-  rz_ratio: number;
-  surface_type: SurfaceType;
-  grid: GridParams;
+  search: SearchLimits & {
+    surface_type: SurfaceType;
+    ry_ratio?: number;
+    rz_ratio?: number;
+    y0?: number;
+  };
   layers?: SoilLayer[];
   pore_pressure?: PorePressureParams;
-  fs_init?: number;
-  tol?: number;
-  max_iter?: number;
 }
 
 export interface SurfaceCandidate {
@@ -163,6 +169,9 @@ export interface SurfaceCandidate {
   iterations: number;
   n_active_columns: number;
   total_volume: number;
+  /** Malha usada na busca. */
+  nx?: number | null;
+  ny?: number | null;
 }
 
 export interface SearchResponse {
@@ -171,6 +180,8 @@ export interface SearchResponse {
   n_valid: number;
   n_discarded: number;
   candidates: SurfaceCandidate[];
+  warnings: string[];
+  bounds?: Record<"x0" | "z0" | "z_low", [number, number]> | null;
 }
 
 export interface SceneVisibility {

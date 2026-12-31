@@ -28,7 +28,6 @@ export interface Example {
 
 // roteiros.json é a fonte única: alimenta o site, os testes e docs/EXEMPLOS_ACADEMICOS.md.
 export const EXAMPLES = data.exemplos as Example[];
-export const SEARCH_CONFIG = data.busca.config;
 
 /** Só o que influencia o FS, para reconhecer se a tela ainda corresponde a um exemplo. */
 function fingerprint({ slope, soil, layers, pore_pressure: pore, surface, grid }: CaseInputs): string {

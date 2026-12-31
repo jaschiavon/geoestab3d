@@ -281,8 +281,15 @@ def discretize_ellipsoid(
     y_half_width: float | None = None,
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
+    half: bool = False,
 ) -> Tuple[List[ColumnData], float, float]:
-    """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais."""
+    """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
+
+    Com half=True (ny par), gera só a metade y < y0. O problema é simétrico em relação a y0,
+    então o FS é o mesmo, com metade do custo; volume e peso são os da metade.
+    """
+    if half and grid.ny % 2:
+        raise ValueError("half=True exige ny par.")
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
     x_max = ellipsoid.x0 + ellipsoid.rx
@@ -300,7 +307,7 @@ def discretize_ellipsoid(
 
     for i in range(grid.nx):
         x = x_min + (i + 0.5) * dx
-        for j in range(grid.ny):
+        for j in range(grid.ny // 2 if half else grid.ny):
             y = y_min + (j + 0.5) * dy
 
             if grid.refine_border and _cell_is_partially_cut(x, y, dx, dy, slope, ellipsoid):

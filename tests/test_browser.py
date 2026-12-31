@@ -63,6 +63,15 @@ def test_search_igual_a_api(surface_type):
 
 @pytest.mark.parametrize(
     "extra",
+    [{}, {"search": {"surface_type": "ellipsoid", "ry_ratio": 0.8, "x0_min": 2, "z_low_min": -1}, "layers": LAYERS}],
+)
+def test_search_auto_igual_a_api(extra):
+    payload = {**BASE, **extra}
+    assert run("search_auto", payload)["result"] == client.post("/search/auto", json=payload).json()
+
+
+@pytest.mark.parametrize(
+    "extra",
     [
         {"slope": {**BASE["slope"], "height": 0}},
         {"grid": {**GRID, "nx": 24.5}},

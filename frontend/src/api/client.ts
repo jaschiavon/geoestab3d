@@ -43,5 +43,5 @@ export async function analyzeSlope(req: AnalyzeRequest, baseUrl: string): Promis
 }
 
 export async function searchCriticalSurface(req: SearchRequest, baseUrl: string): Promise<SearchResponse> {
-  return (await post(`${cleanUrl(baseUrl)}/search`, req)).json();
+  return (await post(`${cleanUrl(baseUrl)}/search/auto`, req)).json();
 }

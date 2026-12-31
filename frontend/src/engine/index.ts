@@ -41,7 +41,7 @@ function getWorker(): Worker {
   return w;
 }
 
-function call<T>(kind: "analyze" | "search", req: unknown): Promise<T> {
+function call<T>(kind: "analyze" | "search_auto", req: unknown): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const id = nextId++;
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
@@ -50,4 +50,4 @@ function call<T>(kind: "analyze" | "search", req: unknown): Promise<T> {
 }
 
 export const analyzeInBrowser = (req: AnalyzeRequest) => call<AnalyzeResponse>("analyze", req);
-export const searchInBrowser = (req: SearchRequest) => call<SearchResponse>("search", req);
+export const searchInBrowser = (req: SearchRequest) => call<SearchResponse>("search_auto", req);
