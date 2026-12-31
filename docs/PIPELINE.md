@@ -29,7 +29,13 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **6.1** Roteiros acadêmicos completos, com testes e um caso 3D publicado.
   * **6.2** Seletor de exemplos no site.
   * **6.3** Layout para telas menores: uso completo a partir de 768 px e, abaixo disso, consulta e cálculo básico.
-* **Etapa 7 (`etapa-7`) — Implementada:** Análise de taludes quaisquer.
+* **Etapa 7 (`etapa-7`) — Concluída:** Análise de taludes quaisquer.
   * **7.1** Busca da superfície crítica adaptável ao talude (implementada).
   * **7.2** Rebaixamento rápido no site, nível d'água por pontos e novo roteiro (implementada).
   * **7.3** Salvar e abrir a análise em JSON e gerar relatório para impressão (implementada).
+* **Etapa 8 (`etapa-8`) — Implementada:** Sismo e sobrecarga.
+  * **8.1** Sismo pseudoestático (`kh`) no núcleo.
+  * **8.2** Sobrecarga uniforme em faixa da crista no núcleo.
+  * **8.3** Buscas, API e cálculo no navegador; combinação com camadas e água.
+  * **8.4** Site, arquivo JSON (formato 2) e relatório.
+  * **8.5** Roteiros 10 e 11 e documentos.

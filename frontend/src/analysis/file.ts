@@ -1,9 +1,17 @@
 import type { CaseInputs } from "../examples";
-import type { PorePressureParams, SearchLimits, SoilLayer, SoilParams, SurfaceParams } from "../types/geolem";
+import type {
+  PorePressureParams,
+  SearchLimits,
+  SoilLayer,
+  SoilParams,
+  SurchargeParams,
+  SurfaceParams,
+} from "../types/geolem";
 
 /** Arquivo JSON da análise: guarda as entradas; os resultados são recalculados ao abrir. */
 export const FILE_FORMAT = "geolem3d-analise";
-export const FILE_VERSION = 1;
+// 1: até a 0.9.0. 2: acrescenta "kh", "surcharge" e "fs_sem_sismo", todos opcionais.
+export const FILE_VERSION = 2;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -20,6 +28,8 @@ export interface SavedResult {
   fs: number;
   /** FS antes do rebaixamento rápido, quando houver. */
   fs_antes?: number;
+  /** FS sem o sismo, quando houver kh. */
+  fs_sem_sismo?: number;
 }
 
 export interface AnalysisFile {
@@ -37,7 +47,16 @@ export interface AnalysisFile {
 export const LIMIT_KEYS = ["x0_min", "x0_max", "z0_min", "z0_max", "z_low_min", "z_low_max"] as const;
 
 /** Mantém só os campos em uso, em ordem fixa. */
-export function normalizeCase({ slope, soil, layers, pore_pressure: pore, surface, grid }: CaseInputs): CaseInputs {
+export function normalizeCase({
+  slope,
+  soil,
+  layers,
+  pore_pressure: pore,
+  kh,
+  surcharge,
+  surface,
+  grid,
+}: CaseInputs): CaseInputs {
   const soilOf = (s: SoilParams): SoilParams => ({
     cohesion: s.cohesion,
     phi_deg: s.phi_deg,
@@ -62,6 +81,8 @@ export function normalizeCase({ slope, soil, layers, pore_pressure: pore, surfac
   };
   if (layers) out.layers = layers.map((l) => ({ name: l.name, z_top: l.z_top, ...soilOf(l) }));
   if (pore && pore.mode !== "none") out.pore_pressure = normalizePore(pore);
+  if (kh) out.kh = kh;
+  if (surcharge?.q) out.surcharge = { q: surcharge.q, x_start: surcharge.x_start, x_end: surcharge.x_end };
   return out;
 }
 
@@ -188,6 +209,13 @@ function parsePore(value: unknown): PorePressureParams | undefined {
   return pore;
 }
 
+function parseSurcharge(value: unknown): SurchargeParams | undefined {
+  if (value == null) return undefined;
+  const path = "entradas.surcharge";
+  const s = dict(value, path);
+  return { q: num(s, "q", path), x_start: num(s, "x_start", path), x_end: num(s, "x_end", path) };
+}
+
 function parseCase(value: unknown): CaseInputs {
   const e = dict(value, "entradas");
   const slope = dict(e.slope, "entradas.slope");
@@ -216,6 +244,8 @@ function parseCase(value: unknown): CaseInputs {
     soil: parseSoil(dict(e.soil, "entradas.soil"), "entradas.soil"),
     layers,
     pore_pressure: parsePore(e.pore_pressure),
+    kh: e.kh == null ? undefined : num(e, "kh", "entradas"),
+    surcharge: parseSurcharge(e.surcharge),
     surface: {
       type,
       x0: num(s, "x0", sp),
@@ -268,6 +298,7 @@ export function parseAnalysisFile(content: string): AnalysisFile {
     const r = dict(file.resultado, "resultado");
     result = { fs: num(r, "fs", "resultado") };
     if (r.fs_antes != null) result.fs_antes = num(r, "fs_antes", "resultado");
+    if (r.fs_sem_sismo != null) result.fs_sem_sismo = num(r, "fs_sem_sismo", "resultado");
   }
   return {
     formato: FILE_FORMAT,
@@ -288,12 +319,13 @@ export function parseAnalysisFile(content: string): AnalysisFile {
 /** Aviso quando o FS recalculado não é o que estava no arquivo; null se conferir. */
 export function compareResult(
   saved: AnalysisFile,
-  now: { fs: number; fs_antes?: number }
+  now: SavedResult
 ): string | null {
   if (!saved.resultado) return null;
   const pairs: Array<[string, number | undefined, number | undefined]> = [
     ["FS", saved.resultado.fs, now.fs],
     ["FS antes do rebaixamento", saved.resultado.fs_antes, now.fs_antes],
+    ["FS sem sismo", saved.resultado.fs_sem_sismo, now.fs_sem_sismo],
   ];
   const diffs = pairs
     .filter(([, a, b]) => a != null && b != null && Math.abs(a - b) > 1e-4)

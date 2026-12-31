@@ -8,7 +8,7 @@ interface ReportViewProps {
 
 /** Prévia do relatório. Na impressão, só ela aparece (ver @media print em index.css). */
 export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
-  const { identification: id, inputs, result, drawdown, search, limits, image } = data;
+  const { identification: id, inputs, result, drawdown, seismic, search, limits, image } = data;
   const printRef = useRef<HTMLButtonElement>(null);
   const title = id.titulo.trim() || data.exampleTitle || "Análise de estabilidade de talude";
 
@@ -57,13 +57,23 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
           <div className="report-fs">
             {drawdown && (
               <div>
-                <span>FS antes do rebaixamento (água em z = {drawdown.z_initial} m)</span>
+                <span>
+                  FS antes do rebaixamento (água em z = {drawdown.z_initial} m)
+                  {seismic && `, com kh = ${seismic.kh}`}
+                </span>
                 <strong>{drawdown.fs_initial.toFixed(4)}</strong>
+              </div>
+            )}
+            {seismic && (
+              <div>
+                <span>{drawdown ? "FS depois do rebaixamento, sem sismo" : "FS sem sismo"}</span>
+                <strong>{seismic.fs_static.toFixed(4)}</strong>
               </div>
             )}
             <div>
               <span>
                 {drawdown ? `FS depois do rebaixamento (água em z = ${drawdown.z_final} m)` : "Fator de segurança (FS)"}
+                {seismic && `, com kh = ${seismic.kh}`}
               </span>
               <strong>{result.fs.toFixed(4)}</strong>
             </div>
@@ -122,7 +132,8 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               <img src={image} alt="Vista 3D do talude e da superfície de ruptura" />
               <figcaption>
                 Vista 3D com o ângulo e os itens escolhidos na tela. Vermelho: superfície de ruptura; azul-claro: água e
-                peso das colunas; setas verdes: resistência.
+                peso das colunas; setas verdes: resistência.{inputs.surcharge && " Laranja: sobrecarga."}
+                {inputs.kh && " Seta roxa: sentido do sismo."}
               </figcaption>
             </>
           ) : (

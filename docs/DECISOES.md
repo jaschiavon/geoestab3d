@@ -126,3 +126,9 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **API:** campos opcionais `kh` e `surcharge` (`q`, `x_start`, `x_end`) em `/analyze`, `/search` e `/search/auto`. Sem eles, os resultados são idênticos aos da versão anterior.
 * **Validação:** Loukidis et al. (2003), pelo manual do Slide (problema 62), com diferença de até 0,003 no FS; programa aberto `xslope` 1.2.2, em 2D, com diferença de até 0,05% em 11 combinações de sismo, sobrecarga, camadas e água; capacidade de carga com `φ = 0` (`Nc = 5,52`); em 3D, integração numérica independente, com diferença menor que 0,3%.
 * **Lacuna:** não foi encontrado um caso 3D publicado com sismo e camadas horizontais. O exemplo 1(d) da ACADS tem camadas inclinadas, que o programa não aceita.
+
+### D021 — Sismo e sobrecarga no site, no arquivo e no relatório
+* **Data:** 2026-12-31
+* **Site:** seção **Sismo e sobrecarga**, desligada por padrão. Com sismo, o site calcula também o FS sem sismo, com a mesma superfície e malha, e mostra os dois valores. No rebaixamento, sismo e sobrecarga valem antes e depois.
+* **Arquivo:** formato `2`, com os campos opcionais `kh`, `surcharge` e `fs_sem_sismo`. Os arquivos do formato `1` (até a versão 0.9.0) continuam abrindo. A versão 0.9.0 recusa arquivos do formato `2`, em vez de ignorar as cargas e mostrar outro FS.
+* **Testes:** `tests/fixtures/analises-0.9.0.json` guarda 8 análises geradas pelo código da versão 0.9.0, conferidas no site e no núcleo.

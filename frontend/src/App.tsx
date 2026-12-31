@@ -35,9 +35,11 @@ import type {
   SearchLimits,
   SearchRequest,
   SearchResponse,
+  SeismicComparison,
   SlopeParams,
   SoilLayer,
   SoilParams,
+  SurchargeParams,
   SurfaceCandidate,
   SurfaceParams,
 } from "./types/geolem";
@@ -110,6 +112,9 @@ export const App: React.FC = () => {
     gamma_water: 9.81,
   });
 
+  const [kh, setKh] = useState<number | null>(null);
+  const [surcharge, setSurcharge] = useState<SurchargeParams | null>(null);
+
   const [surface, setSurface] = useState<SurfaceParams>({
     type: "sphere",
     x0: 2,
@@ -137,12 +142,14 @@ export const App: React.FC = () => {
     surface: true,
     columns: true,
     forceVectors: true,
+    loads: true,
   });
 
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   /** Entradas que geraram o resultado na tela. */
   const [resultInputs, setResultInputs] = useState<CaseInputs | null>(null);
   const [drawdown, setDrawdown] = useState<DrawdownComparison | null>(null);
+  const [seismic, setSeismic] = useState<SeismicComparison | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [searchResultKey, setSearchResultKey] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
@@ -159,6 +166,8 @@ export const App: React.FC = () => {
     grid,
     layers: useLayers ? layers : undefined,
     pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
+    kh: kh ?? undefined,
+    surcharge: surcharge ?? undefined,
   };
   const example = findExample(inputs);
   /** O resultado na tela corresponde às entradas atuais? */
@@ -182,17 +191,24 @@ export const App: React.FC = () => {
           });
           comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: before.fs };
         }
+        let withoutSeismic: SeismicComparison | null = null;
+        if (caseInputs.kh) {
+          const still = await analyze({ ...caseInputs, kh: undefined, include_didactic: false });
+          withoutSeismic = { kh: caseInputs.kh, fs_static: still.fs };
+        }
         if (!useApi) setEngineReady(true);
         setResult(res);
         setResultInputs(caseInputs);
         setDrawdown(comparison);
+        setSeismic(withoutSeismic);
         setSelectedColumnIndex(null);
-        return { fs: res.fs, fs_antes: comparison?.fs_initial };
+        return { fs: res.fs, fs_antes: comparison?.fs_initial, fs_sem_sismo: withoutSeismic?.fs_static };
       } catch (err) {
         // sem resultado antigo na tela: ele não corresponde aos parâmetros atuais
         setResult(null);
         setResultInputs(null);
         setDrawdown(null);
+        setSeismic(null);
         setSelectedColumnIndex(null);
         setError(err instanceof Error ? err.message : String(err));
         return null;
@@ -250,6 +266,8 @@ export const App: React.FC = () => {
     setUseLayers(entradas.layers != null);
     if (entradas.layers) setLayers(entradas.layers);
     setPorePressure((prev) => ({ ...prev, water_profile: null, ...(entradas.pore_pressure ?? { mode: "none" }) }));
+    setKh(entradas.kh ?? null);
+    setSurcharge(entradas.surcharge ?? null);
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits(limits);
@@ -272,7 +290,7 @@ export const App: React.FC = () => {
       identification,
       inputs,
       limits: searchLimits,
-      result: upToDate ? { fs: result.fs, fs_antes: drawdown?.fs_initial } : null,
+      result: upToDate ? { fs: result.fs, fs_antes: drawdown?.fs_initial, fs_sem_sismo: seismic?.fs_static } : null,
     });
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
@@ -326,6 +344,7 @@ export const App: React.FC = () => {
       inputs: normalizeCase(inputs),
       result,
       drawdown,
+      seismic,
       search: searchResult && searchResultKey === searchKey(searchPayload) ? searchResult : null,
       limits: searchLimits,
       image: captureRef.current?.() ?? null,
@@ -402,6 +421,10 @@ export const App: React.FC = () => {
           onUseLayersChange={setUseLayers}
           porePressure={porePressure}
           onPorePressureChange={setPorePressure}
+          kh={kh}
+          onKhChange={setKh}
+          surcharge={surcharge}
+          onSurchargeChange={setSurcharge}
           surface={surface}
           onSurfaceChange={setSurface}
           grid={grid}
@@ -425,6 +448,7 @@ export const App: React.FC = () => {
                 ["surface", "Superfície"],
                 ["columns", "Colunas"],
                 ["forceVectors", "Vetores"],
+                ["loads", "Cargas"],
               ] as Array<[keyof SceneVisibility, string]>
             ).map(([key, label]) => (
               <label key={key} className="toggle-chip">
@@ -443,6 +467,8 @@ export const App: React.FC = () => {
             surface={surface}
             layers={useLayers ? layers : []}
             porePressure={porePressure}
+            kh={kh}
+            surcharge={surcharge}
             columns={result?.didactic?.columns ?? []}
             selectedColumnIndex={selectedColumnIndex}
             onSelectColumn={(idx) => {
@@ -477,6 +503,7 @@ export const App: React.FC = () => {
             <ResultsPanel
               result={result}
               drawdown={drawdown}
+              seismic={seismic}
               searchResult={searchResult}
               onApplyCandidate={handleApplyCandidate}
             />

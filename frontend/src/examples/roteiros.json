@@ -90,6 +90,32 @@
         "pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0, "gamma_water": 9.81}
       },
       "gabarito": {"fs": 1.222226, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 10,
+      "titulo": "Sismo pseudoestático (kh = 0,10)",
+      "objetivo": "Ver como a força sísmica horizontal reduz o FS.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "kh": 0.1
+      },
+      "gabarito": {"fs": 1.406173, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 11,
+      "titulo": "Sobrecarga na crista (20 kPa)",
+      "objetivo": "Ver o efeito de uma carga na crista, sozinha e com sismo.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "surcharge": {"q": 20, "x_start": 10, "x_end": 20}
+      },
+      "gabarito": {"fs": 1.513404, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
     }
   ],
   "busca": {
