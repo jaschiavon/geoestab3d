@@ -23,7 +23,36 @@ import type {
   SurfaceParams,
 } from "./types/geolem";
 
+/** Abaixo desta largura cabe só um painel ao lado da cena; abaixo de 768 px (CSS), ele cobre a cena. */
+const NARROW = window.matchMedia("(max-width: 1099px)");
+const PHONE = window.matchMedia("(max-width: 767px)");
+
 export const App: React.FC = () => {
+  const [leftOpen, setLeftOpen] = useState(!NARROW.matches);
+  const [rightOpen, setRightOpen] = useState(!PHONE.matches);
+
+  useEffect(() => {
+    const adapt = () => {
+      setLeftOpen(!NARROW.matches);
+      setRightOpen(!PHONE.matches);
+    };
+    NARROW.addEventListener("change", adapt);
+    PHONE.addEventListener("change", adapt);
+    return () => {
+      NARROW.removeEventListener("change", adapt);
+      PHONE.removeEventListener("change", adapt);
+    };
+  }, []);
+
+  const toggleLeft = () => {
+    if (!leftOpen && NARROW.matches) setRightOpen(false);
+    setLeftOpen(!leftOpen);
+  };
+  const openRight = () => {
+    if (NARROW.matches) setLeftOpen(false);
+    setRightOpen(true);
+  };
+
   const [apiUrl, setApiUrl] = useState(DEFAULT_API_BASE_URL);
   const useApi = apiUrl.trim() !== "";
   const [engineReady, setEngineReady] = useState(false);
@@ -187,9 +216,21 @@ export const App: React.FC = () => {
           <span>Estabilidade de taludes 3D • Bishop 3D Simplificado</span>
         </div>
         <div className={`status-pill ${status.cls}`}>{status.text}</div>
+        <nav className="panel-toggles" aria-label="Painéis">
+          <button aria-expanded={leftOpen} aria-controls="painel-dados" onClick={toggleLeft}>
+            Dados
+          </button>
+          <button
+            aria-expanded={rightOpen}
+            aria-controls="painel-resultados"
+            onClick={() => (rightOpen ? setRightOpen(false) : openRight())}
+          >
+            Resultados{rightOpen ? "" : error ? " • erro" : result ? ` • FS ${result.fs.toFixed(4)}` : ""}
+          </button>
+        </nav>
       </header>
 
-      <main className="workspace">
+      <main className={`workspace${leftOpen ? " left-open" : ""}${rightOpen ? " right-open" : ""}`}>
         <ParameterPanel
           apiUrl={apiUrl}
           onApiUrlChange={setApiUrl}
@@ -246,13 +287,16 @@ export const App: React.FC = () => {
             selectedColumnIndex={selectedColumnIndex}
             onSelectColumn={(idx) => {
               setSelectedColumnIndex(idx);
-              if (idx != null) setRightTab("didactic");
+              if (idx != null) {
+                setRightTab("didactic");
+                openRight();
+              }
             }}
             visibility={visibility}
           />
         </section>
 
-        <aside className="panel panel-right">
+        <aside id="painel-resultados" className="panel panel-right">
           <div className="tabs">
             <button
               className={rightTab === "results" ? "active" : ""}

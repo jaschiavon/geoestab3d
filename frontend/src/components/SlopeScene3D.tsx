@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type {
@@ -32,6 +32,16 @@ function colorFromMAlpha(mAlpha?: number): THREE.Color {
   return color;
 }
 
+const BASE_FOV = 45;
+const MIN_ASPECT = 1.1; // abaixo disso, abre o campo de visão para não cortar as laterais
+
+function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: number) {
+  camera.aspect = width / height;
+  const half = Math.tan((BASE_FOV * Math.PI) / 360) * Math.max(1, MIN_ASPECT / camera.aspect);
+  camera.fov = (Math.atan(half) * 360) / Math.PI;
+  camera.updateProjectionMatrix();
+}
+
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const CAMERA_TARGET = new THREE.Vector3(6, 5, 0);
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
@@ -47,6 +57,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   visibility,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [noWebGL, setNoWebGL] = useState(false);
   const selectableMeshesRef = useRef<THREE.Mesh[]>([]);
   const sceneGroupRef = useRef<THREE.Group | null>(null);
   const onSelectRef = useRef(onSelectColumn);
@@ -65,15 +76,15 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     const width = container.clientWidth || 800;
     const height = container.clientHeight || 520;
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.1, 400);
+    fitCamera(camera, width, height);
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
       // Sem WebGL só a cena 3D fica indisponível; o cálculo e os painéis continuam.
-      container.innerHTML =
-        '<div class="empty-state">Cena 3D indisponível: este navegador está sem WebGL (aceleração gráfica). O cálculo e os resultados continuam funcionando.</div>';
+      setNoWebGL(true);
       return;
     }
     renderer.setSize(width, height);
@@ -126,13 +137,16 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     const handleResize = () => {
       if (!container) return;
-      const w = container.clientWidth || 800;
-      const h = container.clientHeight || 520;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (!w || !h) return;
+      fitCamera(camera, w, h);
       renderer.setSize(w, h);
+      renderer.render(scene, camera);
     };
-    window.addEventListener("resize", handleResize);
+    // observa o próprio contêiner: abrir ou fechar um painel também muda o tamanho
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
 
     let animId = 0;
     const animate = () => {
@@ -144,7 +158,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
       renderer.domElement.removeEventListener("click", handleClick);
       controls.dispose();
       renderer.dispose();
@@ -323,6 +337,20 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       });
     }
   }, [slope, surface, layers, porePressure, columns, selectedColumnIndex, visibility, yHalfWidth]);
+
+  if (noWebGL) {
+    return (
+      <div className="scene-wrapper">
+        <div className="scene-unavailable" role="status">
+          <strong>Cena 3D indisponível</strong>
+          <p>
+            Este navegador está sem WebGL (aceleração gráfica). O cálculo e os resultados continuam funcionando.
+          </p>
+          <p>Para ver a cena, ative a aceleração de hardware nas configurações do navegador ou use outro navegador.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="scene-wrapper">

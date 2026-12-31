@@ -7,6 +7,8 @@ Oito roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, cr
 2. Em **Exemplos → Carregar exemplo**, escolha o roteiro. O site preenche as entradas, calcula e mostra o FS esperado.
 3. Se alterar alguma entrada, o seletor passa a **Dados próprios**. Carregue o exemplo de novo para voltar ao ponto de partida.
 
+Em telas com menos de 1100 px, use os botões **Dados** e **Resultados**, no topo, para abrir e fechar os painéis. Recomenda-se uma tela de pelo menos 768 px; no celular, o painel aberto cobre a cena 3D.
+
 **Convenções:** o talude sobe no sentido +x; o pé fica em `x pé` e a cota do patamar inferior é `z base`. As coordenadas do centro seguem a ordem (x0; y0; z0).
 
 > As entradas e os resultados vêm de `frontend/src/examples/roteiros.json`. O teste `tests/test_roteiros.py` confere esse arquivo com o núcleo e com este documento.
