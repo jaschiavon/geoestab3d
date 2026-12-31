@@ -44,8 +44,8 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **9.2** Buscas, API e cálculo no navegador; combinação com água, sismo e sobrecarga.
   * **9.3** Site (painel e cena 3D), arquivo JSON (formato 3) e relatório.
   * **9.4** Roteiros 12 e 13, problemas 1(c) e 1(d) da ACADS, e documentos.
-* **Etapa 10 (`etapa-10`) — Em andamento:** Sobrecarga retangular na crista.
+* **Etapa 10 (`etapa-10`) — Implementada, aguardando a incorporação à `main`:** Sobrecarga retangular na crista.
   * **10.1** Comprimento finito e posição em y no núcleo (implementada).
   * **10.2** Buscas, API e cálculo no navegador; opção de testar as proporções do elipsoide (implementada).
-  * **10.3** Site (painel e cena 3D), arquivo JSON (formato 4) e relatório.
-  * **10.4** Roteiro 14 (Cheng et al., 2015) e documentos.
+  * **10.3** Site (painel e cena 3D), arquivo JSON (formato 4) e relatório (implementada).
+  * **10.4** Roteiro 14 (Cheng et al., 2015) e documentos (implementada).

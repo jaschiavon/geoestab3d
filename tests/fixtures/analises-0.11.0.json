@@ -1,0 +1,906 @@
+[
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude homogêneo seco",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6440874790663105
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Poropressão uniforme (ru = 0,20)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "ru",
+    "gamma_water": 9.81,
+    "ru": 0.2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.3801553643374163
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Nível d'água horizontal (z = 6 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "z_water": 6
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7282338681375329
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Duas camadas, base de argila mole",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Areia compacta",
+     "z_top": 10,
+     "cohesion": 15,
+     "phi_deg": 25,
+     "unit_weight": 18
+    },
+    {
+     "name": "Argila mole",
+     "z_top": 4,
+     "cohesion": 5,
+     "phi_deg": 15,
+     "unit_weight": 17
+    }
+   ]
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 0.990222675838456
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Elipsoide estreito (ry = 10 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "rx": 15,
+    "ry": 10,
+    "rz": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7752908048664648
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: elipsoide de Zhang (1988)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 12.2,
+    "slope_angle_deg": 26.565,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 28.7,
+    "phi_deg": 20,
+    "unit_weight": 18.85
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 6.1,
+    "y0": 0,
+    "z0": 21.3,
+    "rx": 24.4,
+    "ry": 66.9,
+    "rz": 24.4
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 2.173961229123405
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Rebaixamento rápido (de z = 6 m para 0 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown",
+    "gamma_water": 9.81,
+    "z_water": 6,
+    "z_drawdown": 0
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.2222263923668697,
+   "fs_antes": 1.7282338681375329
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Sismo pseudoestático (kh = 0,10)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kh": 0.1
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.4061725223908355,
+   "fs_sem_sismo": 1.6440874790663105
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Sobrecarga na crista (20 kPa)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "surcharge": {
+    "q": 20,
+    "x_start": 10,
+    "x_end": 20
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.5134041987799047
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: camadas inclinadas (ACADS 1c)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 33.63,
+    "y0": 0,
+    "z0": 43.94,
+    "radius": 20.28
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    }
+   ]
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.5230677035003743
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: camadas inclinadas e sismo (ACADS 1d)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 34.02,
+    "y0": 0,
+    "z0": 44.5,
+    "radius": 20.84
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    }
+   ],
+   "kh": 0.15
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.0973035612424902,
+   "fs_sem_sismo": 1.5271328726137605
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Camadas inclinadas, água por pontos, sismo e sobrecarga",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 34.02,
+    "y0": 0,
+    "z0": 44.5,
+    "radius": 20.84
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    }
+   ],
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "water_profile": [
+     [
+      30,
+      25
+     ],
+     [
+      50,
+      31
+     ]
+    ]
+   },
+   "kh": 0.15,
+   "surcharge": {
+    "q": 20,
+    "x_start": 50,
+    "x_end": 55
+   }
+  },
+  "limites_busca": {
+   "z_low_min": 20
+  },
+  "resultado": {
+   "fs": 0.8693931634522637,
+   "fs_sem_sismo": 1.2232087586037095
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Camadas inclinadas em ordem trocada, com ru",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 33.63,
+    "y0": 0,
+    "z0": 43.94,
+    "radius": 20.28
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    }
+   ],
+   "pore_pressure": {
+    "mode": "ru",
+    "gamma_water": 9.81,
+    "ru": 0.2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.30127571278215
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 3,
+  "versao_programa": "0.11.0",
+  "salvo_em": "2026-12-31T21:00:00.000Z",
+  "identificacao": {
+   "titulo": "Elipsoide com sobrecarga, sismo e refino de borda",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 12.2,
+    "slope_angle_deg": 26.565,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 28.7,
+    "phi_deg": 20,
+    "unit_weight": 18.85
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 6.1,
+    "y0": 0,
+    "z0": 21.3,
+    "rx": 24.4,
+    "ry": 66.9,
+    "rz": 24.4
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": true,
+    "refine_subdiv": 2
+   },
+   "kh": 0.1,
+   "surcharge": {
+    "q": 30,
+    "x_start": 24.4,
+    "x_end": 30
+   }
+  },
+  "limites_busca": {
+   "x0_min": 0,
+   "x0_max": 12
+  },
+  "resultado": {
+   "fs": 1.6853987289039947,
+   "fs_sem_sismo": 2.059428149708872
+  }
+ }
+]

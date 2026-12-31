@@ -6,7 +6,7 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Versão do backend:** `0.8.0` (núcleo em Python + NumPy; API FastAPI opcional).
-* **Versão do frontend:** `0.11.0` (React + TypeScript + Vite + Three.js + Pyodide).
+* **Versão do frontend:** `0.12.0` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
 ## Arquitetura de publicação (Decisões D012 e D014)
@@ -22,9 +22,9 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D025)
+  * `DECISOES.md` — registro de decisões técnicas (D001–D026)
   * `DEPLOY_WEB.md` — guia passo a passo de publicação no GitHub Pages
-  * `EXEMPLOS_ACADEMICOS.md` — 13 roteiros de aula com entradas completas e gabarito
+  * `EXEMPLOS_ACADEMICOS.md` — 14 roteiros de aula com entradas completas e gabarito
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração opcional da API em servidor
 * `LICENSE` — licença MIT
 

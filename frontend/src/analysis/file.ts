@@ -1,7 +1,7 @@
 import type { CaseInputs } from "../examples";
 import type {
   PorePressureParams,
-  SearchLimits,
+  SearchOptions,
   SoilLayer,
   SoilParams,
   SurchargeParams,
@@ -11,8 +11,9 @@ import type {
 /** Arquivo JSON da análise: guarda as entradas; os resultados são recalculados ao abrir. */
 export const FILE_FORMAT = "geolem3d-analise";
 // 1: até a 0.9.0. 2 (0.10.0): acrescenta "kh", "surcharge" e "fs_sem_sismo", todos opcionais.
-// 3: a camada pode ter "top_profile" no lugar de "z_top".
-export const FILE_VERSION = 3;
+// 3 (0.11.0): a camada pode ter "top_profile" no lugar de "z_top".
+// 4: a sobrecarga pode ter "y_center" e "length"; "limites_busca" pode ter "try_ry_ratios".
+export const FILE_VERSION = 4;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -40,7 +41,7 @@ export interface AnalysisFile {
   salvo_em: string;
   identificacao: Identification;
   entradas: CaseInputs;
-  limites_busca: SearchLimits;
+  limites_busca: SearchOptions;
   /** null quando as entradas não tinham sido calculadas ao salvar. */
   resultado: SavedResult | null;
 }
@@ -89,7 +90,10 @@ export function normalizeCase({
   }
   if (pore && pore.mode !== "none") out.pore_pressure = normalizePore(pore);
   if (kh) out.kh = kh;
-  if (surcharge?.q) out.surcharge = { q: surcharge.q, x_start: surcharge.x_start, x_end: surcharge.x_end };
+  if (surcharge?.q) {
+    const { q, x_start, x_end, y_center, length } = surcharge;
+    out.surcharge = { q, x_start, x_end, ...(length != null && { y_center: y_center ?? 0, length }) };
+  }
   return out;
 }
 
@@ -113,7 +117,7 @@ export function buildAnalysisFile(data: {
   date: Date;
   identification: Identification;
   inputs: CaseInputs;
-  limits: SearchLimits;
+  limits: SearchOptions;
   result: SavedResult | null;
 }): AnalysisFile {
   return {
@@ -224,7 +228,12 @@ function parseSurcharge(value: unknown): SurchargeParams | undefined {
   if (value == null) return undefined;
   const path = "entradas.surcharge";
   const s = dict(value, path);
-  return { q: num(s, "q", path), x_start: num(s, "x_start", path), x_end: num(s, "x_end", path) };
+  return {
+    q: num(s, "q", path),
+    x_start: num(s, "x_start", path),
+    x_end: num(s, "x_end", path),
+    ...(s.length != null && { y_center: num(s, "y_center", path), length: num(s, "length", path) }),
+  };
 }
 
 function parseCase(value: unknown): CaseInputs {
@@ -304,9 +313,15 @@ export function parseAnalysisFile(content: string): AnalysisFile {
 
   const id = file.identificacao == null ? {} : dict(file.identificacao, "identificacao");
   const rawLimits = file.limites_busca == null ? {} : dict(file.limites_busca, "limites_busca");
-  const limits: SearchLimits = {};
+  const limits: SearchOptions = {};
   for (const key of LIMIT_KEYS) {
     if (rawLimits[key] != null) limits[key] = num(rawLimits, key, "limites_busca");
+  }
+  if (rawLimits.try_ry_ratios != null) {
+    if (typeof rawLimits.try_ry_ratios !== "boolean") {
+      throw new Error('Arquivo inválido: "limites_busca.try_ry_ratios" deve ser true ou false.');
+    }
+    if (rawLimits.try_ry_ratios) limits.try_ry_ratios = true;
   }
   let result: SavedResult | null = null;
   if (file.resultado != null) {

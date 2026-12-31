@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Treze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Catorze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -363,7 +363,7 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 
 ### Hipóteses
 * **Carga:** `Q = q · área carregada da coluna`, vertical. Soma-se ao peso na força normal e na parcela solicitante.
-* **Faixa:** só na crista (aqui, a partir de x = 10 m), com comprimento ilimitado na direção y.
+* **Faixa:** só na crista (aqui, a partir de x = 10 m), com comprimento ilimitado na direção y. O Exemplo 14 usa uma carga de comprimento finito.
 * **Poropressão:** a carga não a altera (condição drenada). Em argila saturada carregada depressa, a poropressão aumentaria.
 * **Com sismo:** a sobrecarga também recebe a força horizontal `kh · Q`, no nível da crista.
 
@@ -464,3 +464,52 @@ As fontes são as do Exemplo 12.
 
 ### Referências
 * Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report No. 8/1989, Monash University. O relatório não foi consultado; os dados vêm dos manuais abaixo. Confira o original antes de citá-lo.
+
+---
+
+## Exemplo 14 — Caso publicado: sobrecarga retangular (Cheng et al., 2015)
+
+**Objetivo:** ver o efeito 3D de uma carga de comprimento finito na crista e comparar o FS com valores publicados.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 6 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 20 kPa; φ' = 20°; γ = 20 kN/m³ |
+| Poropressão | Seco |
+| Sobrecarga | q = 100 kPa; faixa de x = 7 m a 9 m; comprimento de 4 m, com centro em y = 0 m |
+| Superfície | Elipsoide: centro (-0.79; 0; 11.3) m; rx = 11.3 m; ry = 5.65 m; rz = 11.3 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.6054** (7 iterações; 506 colunas ativas; volume 89.0 m³)
+
+Sem a sobrecarga, FS = 2.3196 na mesma superfície. A superfície é a crítica da busca, com centro e semieixos arredondados.
+
+### Carga de comprimento finito
+* **Área carregada:** retângulo de 2 m × 4 m, a 1 m da crista. Colunas cortadas pela borda recebem só a parte coberta.
+* **Busca:** a superfície é centrada na carga, porque nada mais varia na direção y.
+* **Proporções do elipsoide:** a opção **Testar proporções do elipsoide** repete a busca com `ry/rx` = 0,5, 1, 1,5, 2 e 4 e fica com o menor FS. Se o mínimo cair em 0,5 ou 4, há um aviso.
+* **Limitação:** o método considera só o equilíbrio na direção x. Com a carga fora do centro da cunha, a tendência de giro em planta é ignorada.
+
+### Comparação com a literatura
+Busca com a opção de proporções, para B = 2 m e comprimento L:
+
+| L/B | L (m) | GeoLEM3D | Cheng et al. | FLAC3D |
+| :---: | :---: | :---: | :---: | :---: |
+| 10 | 20 | 1.309 | 1.278 | 1.26 |
+| 4 | 8 | 1.433 | 1.466 | 1.41 |
+| 2 | 4 | 1.599 | 1.706 | 1.60 |
+| 1 | 2 | 1.804 | 2.080 | 1.71 |
+
+* A coluna **Cheng et al.** é o método proposto no artigo; a **FLAC3D** é a redução de resistência feita pelos mesmos autores.
+* A diferença para o FLAC3D é de até 5,5%. Com L/B = 1, os dois valores do artigo diferem entre si em cerca de 20%.
+
+### Atividade
+1. Com a mesma superfície, calcule o FS para comprimentos de 2, 4 e 8 m e, depois, com **Comprimento limitado em y** desligado. Os valores esperados são 1.8444, 1.6054, 1.5263 e 1.5263. Por que os dois últimos são iguais?
+2. Volte a 4 m e mova o centro da carga para y = 0, 1, 2 e 3 m. Os valores esperados são 1.6054, 1.6652, 1.8190 e 2.0142.
+3. Volte a y = 0. Ligue **Testar proporções do elipsoide** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5993, com malha mais fina que a do exemplo. Por que aparece um aviso?
+4. Mude o tipo para **Esfera** e busque de novo. O resultado deve ser FS = 1.6293. Quanto se perde ao supor uma superfície esférica?
+
+### Referência
+* Cheng, Y. M.; Li, N.; Yang, X. Q. (2015). *Three-dimensional slope stability problem with a surcharge load*. Natural Hazards and Earth System Sciences, 15, 2227–2240. https://doi.org/10.5194/nhess-15-2227-2015

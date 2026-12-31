@@ -23,6 +23,8 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   onApplyCandidate,
 }) => {
   const range = ([lo, hi]: [number, number]) => `${lo.toFixed(1)} a ${hi.toFixed(1)} m`;
+  // ry só aparece se as superfícies não forem todas esféricas
+  const showRy = searchResult?.candidates.some((c) => c.ry !== c.rx) ?? false;
   const searchCard = searchResult && (
     <div className="card-block">
       <h4>Superfície crítica: FS = {searchResult.critical.fs.toFixed(4)}</h4>
@@ -41,6 +43,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
               <th>x0</th>
               <th>z0</th>
               <th>R/rx</th>
+              {showRy && <th>ry</th>}
               <th></th>
             </tr>
           </thead>
@@ -51,6 +54,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
                 <td>{c.x0.toFixed(2)}</td>
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
+                {showRy && <td>{c.ry.toFixed(2)}</td>}
                 <td>
                   <button className="btn-link" onClick={() => onApplyCandidate(c)}>
                     Aplicar

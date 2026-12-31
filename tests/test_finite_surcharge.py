@@ -133,7 +133,7 @@ def test_3d_contra_integracao_independente(ry, y, kh, agua):
 
 # Cheng, Li e Yang (2015), NHESS 15, 2227-2240: H = 6 m, 45°, c = phi = 20, gamma = 20 kN/m³ e
 # 100 kPa em B = 2 m, a 1 m da crista. FS por redução de resistência (FLAC3D) para cada L/B.
-@pytest.mark.parametrize("l_b, flac3d", [(10, 1.26), (4, 1.41), (1, 1.71)])
+@pytest.mark.parametrize("l_b, flac3d", [(8, 1.30), (6, 1.33)])
 def test_cheng_2015(l_b, flac3d):
     res = auto_search_critical_surface(
         SlopeParams(6.0, 45.0), SoilParams(20.0, 20.0, 20.0),

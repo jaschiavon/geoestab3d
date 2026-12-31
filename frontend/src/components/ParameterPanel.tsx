@@ -5,6 +5,7 @@ import type {
   GridParams,
   PorePressureParams,
   SearchLimits,
+  SearchOptions,
   SlopeParams,
   SoilLayer,
   SoilParams,
@@ -38,8 +39,8 @@ interface ParameterPanelProps {
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
   onGridChange: (val: GridParams) => void;
-  searchLimits: SearchLimits;
-  onSearchLimitsChange: (val: SearchLimits) => void;
+  searchLimits: SearchOptions;
+  onSearchLimitsChange: (val: SearchOptions) => void;
   loading: boolean;
   /** Exemplo que corresponde às entradas atuais, se houver. */
   example: Example | undefined;
@@ -443,8 +444,38 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               </label>
             </div>
             <p className="example-note">
-              A crista começa em x = {xCrest} m. A faixa tem comprimento ilimitado na direção y.
+              A crista começa em x = {xCrest} m.
+              {surcharge.length == null && " A faixa tem comprimento ilimitado na direção y."}
             </p>
+            <label className="toggle-inline mt-6">
+              <input
+                type="checkbox"
+                checked={surcharge.length != null}
+                onChange={(e) =>
+                  onSurchargeChange({
+                    ...surcharge,
+                    y_center: e.target.checked ? surface.y0 : undefined,
+                    length: e.target.checked ? slope.height : undefined,
+                  })
+                }
+              />
+              <span>Comprimento limitado em y</span>
+            </label>
+            {surcharge.length != null && (
+              <>
+                <div className="grid-2 mt-6">
+                  <label className="field">
+                    <span>Comprimento (m)</span>
+                    <input type="number" step="0.5" min="0" value={surcharge.length} onChange={(e) => onSurchargeChange({ ...surcharge, length: num(e) })} />
+                  </label>
+                  <label className="field">
+                    <span>Centro em y (m)</span>
+                    <input type="number" step="0.5" value={surcharge.y_center ?? 0} onChange={(e) => onSurchargeChange({ ...surcharge, y_center: num(e) })} />
+                  </label>
+                </div>
+                <p className="example-note">A busca centra a superfície na carga, qualquer que seja o y0 informado.</p>
+              </>
+            )}
           </>
         )}
       </div>
@@ -526,6 +557,22 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
       <div className="panel-section">
         <h3>Busca da Superfície Crítica</h3>
+        {surface.type === "ellipsoid" && (
+          <>
+            <label className="toggle-inline">
+              <input
+                type="checkbox"
+                checked={searchLimits.try_ry_ratios ?? false}
+                onChange={(e) => onSearchLimitsChange({ ...searchLimits, try_ry_ratios: e.target.checked || undefined })}
+              />
+              <span>Testar proporções do elipsoide</span>
+            </label>
+            <p className="example-note">
+              Testa ry/rx = 0,5; 1; 1,5; 2 e 4 e fica com o menor FS. Leva cerca de cinco vezes mais tempo. Desligada, a
+              busca usa a proporção da superfície atual.
+            </p>
+          </>
+        )}
         <details>
           <summary>Limites da busca (opcional)</summary>
           <p className="example-note">

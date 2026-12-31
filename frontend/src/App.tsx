@@ -32,7 +32,7 @@ import type {
   GridParams,
   PorePressureParams,
   SceneVisibility,
-  SearchLimits,
+  SearchOptions,
   SearchRequest,
   SearchResponse,
   SeismicComparison,
@@ -133,7 +133,7 @@ export const App: React.FC = () => {
     refine_subdiv: 2,
   });
 
-  const [searchLimits, setSearchLimits] = useState<SearchLimits>({});
+  const [searchLimits, setSearchLimits] = useState<SearchOptions>({});
 
   const [visibility, setVisibility] = useState<SceneVisibility>({
     slope: true,
@@ -220,14 +220,18 @@ export const App: React.FC = () => {
   );
 
   const { surface: _surface, grid: _grid, ...ground } = normalizeCase(inputs);
+  const tryRatios = surface.type === "ellipsoid" && searchLimits.try_ry_ratios === true;
   const searchPayload: SearchRequest = {
     ...ground,
     search: {
       ...searchLimits,
       surface_type: surface.type,
-      ry_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
+      try_ry_ratios: tryRatios || undefined,
+      // com várias proporções, a da superfície atual não influi na busca
+      ry_ratio: tryRatios ? 1 : surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
       rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
-      y0: surface.y0,
+      // sem y0, o núcleo centra a cunha na carga de comprimento finito
+      y0: ground.surcharge?.length != null ? undefined : surface.y0,
     },
   };
 
@@ -260,7 +264,7 @@ export const App: React.FC = () => {
     void runAnalyze({ ...inputs, surface: nextSurface, grid: nextGrid });
   };
 
-  const loadCase = (entradas: CaseInputs, limits: SearchLimits) => {
+  const loadCase = (entradas: CaseInputs, limits: SearchOptions) => {
     setSlope(entradas.slope);
     setSoil(entradas.soil);
     setUseLayers(entradas.layers != null);

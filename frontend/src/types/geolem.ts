@@ -37,12 +37,16 @@ export interface PorePressureParams {
   gamma_water: number;
 }
 
-/** Sobrecarga vertical uniforme em uma faixa da crista. */
+/** Sobrecarga vertical uniforme na crista: faixa ilimitada em y ou, com `length`, um retângulo. */
 export interface SurchargeParams {
   /** [kPa] */
   q: number;
   x_start: number;
   x_end: number;
+  /** Centro em y [m]; só vale com `length`. */
+  y_center?: number;
+  /** Comprimento em y [m]; ausente = ilimitado. */
+  length?: number;
 }
 
 export interface GridParams {
@@ -178,10 +182,15 @@ export interface SearchLimits {
   z_low_max?: number;
 }
 
+export interface SearchOptions extends SearchLimits {
+  /** Testa ry/rx = 0,5, 1, 1,5, 2 e 4 (RY_RATIOS, no núcleo); só com elipsoide. */
+  try_ry_ratios?: boolean;
+}
+
 export interface SearchRequest {
   slope: SlopeParams;
   soil: SoilParams;
-  search: SearchLimits & {
+  search: SearchOptions & {
     surface_type: SurfaceType;
     ry_ratio?: number;
     rz_ratio?: number;

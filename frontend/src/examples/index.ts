@@ -48,7 +48,7 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, surcharge: 
           ? ["drawdown", pore.z_water, pore.z_drawdown, pore.gamma_water]
           : ["piezometric", pore.water_profile ?? pore.z_water, pore.gamma_water],
     kh || 0,
-    q?.q ? [q.q, q.x_start, q.x_end] : null,
+    q?.q ? [q.q, q.x_start, q.x_end, q.length != null ? [q.y_center ?? 0, q.length] : null] : null,
     surface.type === "sphere"
       ? [x0, y0, z0, surface.radius]
       : [x0, y0, z0, surface.rx, surface.ry, surface.rz],
