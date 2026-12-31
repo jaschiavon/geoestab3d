@@ -167,6 +167,19 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 1.097304, "iterations": 6, "n_active_columns": 776, "total_volume": 1606.24}
+    },
+    {
+      "id": 14,
+      "titulo": "Caso publicado: sobrecarga retangular (Cheng et al., 2015)",
+      "objetivo": "Ver o efeito 3D de uma carga de comprimento finito na crista e comparar o FS com valores publicados.",
+      "entradas": {
+        "slope": {"height": 6, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 20, "phi_deg": 20, "unit_weight": 20},
+        "surface": {"type": "ellipsoid", "x0": -0.79, "y0": 0, "z0": 11.3, "rx": 11.3, "ry": 5.65, "rz": 11.3},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "surcharge": {"q": 100, "x_start": 7, "x_end": 9, "y_center": 0, "length": 4}
+      },
+      "gabarito": {"fs": 1.605407, "iterations": 7, "n_active_columns": 506, "total_volume": 88.96}
     }
   ],
   "busca": {

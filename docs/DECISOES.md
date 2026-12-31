@@ -181,3 +181,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Outras conferências:** integração numérica independente em 16 casos, com diferença de até 0,16%; carga mais longa que a cunha, igual à ilimitada.
 * **Limitação das proporções:** no caso de Cheng, com L/B = 8, a proporção 1,5 deu `1.322`, contra `1.351` na opção; com L/B = 2, a proporção 0,5 deu `1.599`, contra `1.629`.
 * **Carga ilimitada:** o elipsoide alongado não tende ao FS 2D (cerca de `1.15` no caso de Cheng; `1.27` com `ry/rx = 8`), porque as seções próximas das pontas são sempre menores que a central.
+
+### D026 — Sobrecarga retangular no site e cinco proporções do elipsoide
+* **Data:** 2026-12-31
+* **Complementa:** D025.
+* **Proporções (escolha do usuário):** a opção passa a testar `ry/rx` = 0,5, 1, 1,5, 2 e 4, porque três proporções deixavam o FS até 2% acima no caso de Cheng. Leva cerca de cinco vezes o tempo de uma busca simples. O aviso passa a valer para 0,5 e 4. Resultados que mudam na tabela da D025: L/B = 10, `1.309`; L/B = 8, `1.322`; L/B = 2, `1.599`.
+* **Site:** comprimento e centro em y na seção **Sismo e sobrecarga**, desligados por padrão, e retângulo na cena 3D. Com comprimento finito, a busca ignora o `y0` da tela e centra a superfície na carga. A opção de proporções só aparece com elipsoide.
+* **Arquivo:** formato `4`, em que a sobrecarga pode ter `length` e `y_center`, e os limites da busca, `try_ry_ratios`. Os formatos `1` a `3` continuam abrindo. A versão 0.11.0 recusa o formato `4`.
+* **Relatório:** informa o comprimento, o centro e, se a carga estiver fora do centro da cunha, que o giro em planta não é considerado.
+* **Testes:** `tests/fixtures/analises-0.11.0.json` guarda 14 análises geradas pelo código da tag `etapa-9`.

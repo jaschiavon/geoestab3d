@@ -76,7 +76,13 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   const viewRef = useRef<{ camera: THREE.PerspectiveCamera; controls: OrbitControls } | null>(null);
 
   // O terreno e o enquadramento crescem quando a cunha é mais larga que o padrão.
-  const yHalfWidth = columns.reduce((w, c) => Math.max(w, Math.abs(c.y) + 1), HALF_WIDTH);
+  // Também cresce até a carga de comprimento finito, com um teto para não perder o talude de vista.
+  const loadEdge =
+    surcharge?.q && surcharge.length != null ? Math.abs(surcharge.y_center ?? 0) + surcharge.length / 2 + 1 : 0;
+  const yHalfWidth = columns.reduce(
+    (w, c) => Math.max(w, Math.abs(c.y) + 1),
+    Math.max(HALF_WIDTH, Math.min(loadEdge, 4 * HALF_WIDTH))
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -342,20 +348,25 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     if (visibility.loads && surcharge && surcharge.q > 0) {
       const x1 = Math.max(surcharge.x_start, slope.x_toe + run);
       const x2 = Math.min(surcharge.x_end, xRight);
-      if (x2 > x1) {
+      const yCenter = surcharge.y_center ?? 0;
+      const half = surcharge.length != null ? surcharge.length / 2 : Infinity;
+      const y1 = Math.max(yCenter - half, -yHalfWidth);
+      const y2 = Math.min(yCenter + half, yHalfWidth);
+      if (x2 > x1 && y2 > y1) {
         const height = 1.4;
-        const box = new THREE.BoxGeometry(x2 - x1, height, yHalfWidth * 2);
+        const box = new THREE.BoxGeometry(x2 - x1, height, y2 - y1);
         const mat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.18, depthWrite: false });
         const mesh = new THREE.Mesh(box, mat);
-        mesh.position.set((x1 + x2) / 2, zCrest + height / 2 + 0.03, 0);
+        mesh.position.set((x1 + x2) / 2, zCrest + height / 2 + 0.03, -(y1 + y2) / 2); // y do modelo = -z da cena
         group.add(mesh);
         const nx = Math.min(8, Math.max(1, Math.round((x2 - x1) / 1.5)));
+        const ny = surcharge.length == null ? 7 : Math.min(7, Math.max(1, Math.round((y2 - y1) / 2)));
         for (let i = 0; i < nx; i++) {
-          for (let j = 0; j < 7; j++) {
+          for (let j = 0; j < ny; j++) {
             const origin = new THREE.Vector3(
               x1 + ((i + 0.5) * (x2 - x1)) / nx,
               zCrest + height,
-              yHalfWidth * ((2 * j + 1) / 7 - 1)
+              -(y1 + ((j + 0.5) * (y2 - y1)) / ny)
             );
             group.add(new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), origin, height, 0xf97316, 0.35, 0.2));
           }

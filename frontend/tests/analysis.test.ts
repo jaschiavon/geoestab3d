@@ -14,10 +14,11 @@ import { assumptions, inputRows } from "../src/analysis/report.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
+const cheng = exemplos.find((e: any) => e.id === 14).entradas;
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.11.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.12.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -57,7 +58,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 4)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 5)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -78,6 +79,9 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ],
     [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
     [edited((f) => (f.entradas.surcharge = { q: 20, x_start: 10 })), /"entradas\.surcharge\.x_end"/],
+    [edited((f) => delete f.entradas.surcharge.y_center, cheng), /"entradas\.surcharge\.y_center"/],
+    [edited((f) => (f.entradas.surcharge.length = "4"), cheng), /"entradas\.surcharge\.length"/],
+    [edited((f) => (f.limites_busca = { try_ry_ratios: 1 })), /try_ry_ratios/],
     [edited((f) => (f.limites_busca = { x0_min: "a" })), /limites_busca\.x0_min/],
     [edited((f) => (f.resultado = { fs: null })), /resultado\.fs/],
   ];
@@ -86,6 +90,36 @@ test("recusa arquivos inválidos com mensagem clara", () => {
 
 const fixture = (version: string) =>
   JSON.parse(readFileSync(new URL(`../../tests/fixtures/analises-${version}.json`, import.meta.url), "utf8"));
+
+test("abre os arquivos salvos na versão 0.11.0", () => {
+  const files = fixture("0.11.0");
+  assert.equal(files.length, 14);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 3);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+    assert.deepEqual(file.limites_busca, old.limites_busca);
+  }
+});
+
+test("sobrecarga de comprimento finito: salva, compara e entra no relatório", () => {
+  const file = parseAnalysisFile(save(cheng, { try_ry_ratios: true }));
+  assert.deepEqual(file.entradas.surcharge, cheng.surcharge);
+  assert.deepEqual(file.limites_busca, { try_ry_ratios: true });
+  const other = (change: any) => ({ ...cheng, surcharge: { ...cheng.surcharge, ...change } });
+  assert.ok(!sameCase(cheng, other({ length: 5 })));
+  assert.ok(!sameCase(cheng, other({ y_center: 1 })));
+  assert.ok(!sameCase(cheng, other({ length: undefined })));
+  // sem comprimento, o centro em y não vale
+  assert.ok(sameCase(other({ length: undefined }), other({ length: undefined, y_center: 3 })));
+
+  assert.match(Object.fromEntries(inputRows(cheng))["Sobrecarga"], /comprimento de 4 m, com centro em y = 0 m/);
+  const has = (inputs: any, text: string) => assumptions(inputs, false).some((a) => a.includes(text));
+  assert.ok(has(cheng, "comprimento finito") && !has(cheng, "giro em planta"));
+  assert.ok(has(other({ y_center: 1 }), "giro em planta"));
+  assert.ok(has(other({ length: undefined }), "comprimento ilimitado"));
+});
 
 test("abre os arquivos salvos na versão 0.10.0", () => {
   const files = fixture("0.10.0");
@@ -101,7 +135,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 3);
+  assert.equal(file.versao_formato, 4);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -200,7 +234,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.11\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.12\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });

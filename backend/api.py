@@ -194,7 +194,7 @@ class AutoSearchOptions(BaseModel):
     surface_type: Literal["sphere", "ellipsoid"] = "sphere"
     ry_ratio: float = Field(1.0, gt=0, description="Razão ry/rx (elipsoide)")
     rz_ratio: float = Field(1.0, gt=0, description="Razão rz/rx (elipsoide)")
-    try_ry_ratios: bool = Field(False, description="Testa ry/rx = 1, 2 e 4 e fica com o menor FS (elipsoide)")
+    try_ry_ratios: bool = Field(False, description="Testa ry/rx = 0,5, 1, 1,5, 2 e 4 e fica com o menor FS (elipsoide)")
     y0: Optional[float] = Field(None, description="Centro em y [m]; omitido = centro da sobrecarga finita, ou 0")
     x0_min: Optional[float] = Field(None, description="Limites omitidos são calculados pela geometria do talude")
     x0_max: Optional[float] = None

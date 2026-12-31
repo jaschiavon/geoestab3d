@@ -153,7 +153,7 @@ N_HALVINGS = 5
 SCAN_CELLS, REFINE_CELLS, FINAL_CELLS = 16, 30, 40  # colunas na largura da cunha, por fase
 
 Point = Tuple[float, float, float]  # (x0, z0, z_low)
-RY_RATIOS = (1.0, 2.0, 4.0)  # proporções ry/rx testadas com try_ry_ratios
+RY_RATIOS = (0.5, 1.0, 1.5, 2.0, 4.0)  # proporções ry/rx testadas com try_ry_ratios
 
 Evaluation = Tuple[SurfaceCandidateResult, Bishop3DResult]
 

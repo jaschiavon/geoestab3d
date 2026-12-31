@@ -57,7 +57,8 @@ def tabela_entradas(ex) -> str:
     if e.get("kh"):
         linhas.append(("Sismo", f"kh = {e['kh']}"))
     if q := e.get("surcharge"):
-        linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m"))
+        em_y = f"; comprimento de {q['length']} m, com centro em y = {q['y_center']} m" if "length" in q else ""
+        linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m{em_y}"))
     centro = f"centro ({s['x0']}; {s['y0']}; {s['z0']}) m"
     if s["type"] == "sphere":
         linhas.append(("Superfície", f"Esfera: {centro}; R = {s['radius']} m"))
@@ -230,7 +231,37 @@ def test_exemplo_13_camadas_inclinadas_e_sismo():
     assert f"FS deve ser {fs(**agua):.4f}, e sem sismo, {fs(**agua, kh=0):.4f}" in texto
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13)])
+def test_exemplo_14_sobrecarga_retangular():
+    """Cheng, Li e Yang (2015): a busca com proporções confere com a tabela do documento."""
+    e, texto = EXEMPLOS[14]["entradas"], secao(14)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+
+    def carga(**mudancas):
+        q = {**e["surcharge"], **mudancas}
+        return {"surcharge": q if q["length"] else {k: q[k] for k in ("q", "x_start", "x_end")}}
+
+    def fs(**mudancas):
+        return run("analyze", {**e, **carga(**mudancas)})["fs"]
+
+    def busca(length, **opcoes):
+        return run("search_auto", {**base, **carga(length=length), "search": opcoes})
+
+    proporcoes = {"surface_type": "ellipsoid", "try_ry_ratios": True}
+    for comprimento, l_b, cheng, flac3d in ((20, 10, 1.278, 1.26), (8, 4, 1.466, 1.41), (4, 2, 1.706, 1.60), (2, 1, 2.080, 1.71)):
+        c = busca(comprimento, **proporcoes)["critical"]
+        assert f"| {l_b} | {comprimento} | {c['fs']:.3f} | {cheng:.3f} | {flac3d:.2f} |" in texto
+        assert c["fs"] == pytest.approx(flac3d, rel=0.06)
+        if comprimento == 4:  # a superfície do exemplo é a da busca, arredondada
+            s = e["surface"]
+            assert [c[k] for k in ("x0", "z0", "rx", "ry")] == pytest.approx([s[k] for k in ("x0", "z0", "rx", "ry")], abs=0.006)
+            assert f"FS = {c['fs']:.4f}" in texto
+    assert f"FS = {busca(4)['critical']['fs']:.4f}" in texto
+    assert lista(fs(length=v) for v in (2, 4, 8, None)) in texto
+    assert lista(fs(y_center=v) for v in (0, 1, 2, 3)) in texto
+    assert f"Sem a sobrecarga, FS = {run('analyze', {**e, 'surcharge': None})['fs']:.4f}" in texto
+
+
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14)])
 def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
     """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))

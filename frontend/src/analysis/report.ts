@@ -3,6 +3,7 @@ import type {
   AnalyzeResponse,
   DrawdownComparison,
   SearchLimits,
+  SearchOptions,
   SearchResponse,
   SeismicComparison,
 } from "../types/geolem";
@@ -22,7 +23,7 @@ export interface ReportData {
   seismic: SeismicComparison | null;
   /** Só quando a busca foi feita com as entradas atuais. */
   search: SearchResponse | null;
-  limits: SearchLimits;
+  limits: SearchOptions;
   /** PNG da cena 3D; null sem WebGL. */
   image: string | null;
 }
@@ -67,7 +68,10 @@ export function inputRows(inputs: CaseInputs): Row[] {
   }
 
   if (kh) rows.push(["Sismo", `Pseudoestático: kh = ${kh}`]);
-  if (q?.q) rows.push(["Sobrecarga", `q = ${q.q} kPa na crista, de x = ${q.x_start} m a x = ${q.x_end} m`]);
+  if (q?.q) {
+    const inY = q.length != null ? `; comprimento de ${q.length} m, com centro em y = ${q.y_center ?? 0} m` : "";
+    rows.push(["Sobrecarga", `q = ${q.q} kPa na crista, de x = ${q.x_start} m a x = ${q.x_end} m${inY}`]);
+  }
 
   const center = `centro (${n(s.x0)}; ${n(s.y0)}; ${n(s.z0)}) m`;
   rows.push([
@@ -134,7 +138,12 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
     }
   }
   if (surcharge?.q) {
-    out.push("Sobrecarga vertical uniforme, com comprimento ilimitado na direção y e sem efeito na poropressão.");
+    out.push(
+      `Sobrecarga vertical uniforme, com comprimento ${surcharge.length != null ? "finito" : "ilimitado"} na direção y e sem efeito na poropressão.`
+    );
+    if (surcharge.length != null && (surcharge.y_center ?? 0) !== surface.y0) {
+      out.push("Sobrecarga fora do centro da cunha: a tendência de giro em planta não é considerada.");
+    }
   }
   if (searched) {
     out.push(

@@ -148,6 +148,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
             <p>
               Menor FS encontrado: <strong>{search.critical.fs.toFixed(4)}</strong>, em {search.n_total} cálculos.{" "}
               {userLimits ? `Limites informados: ${userLimits}.` : "Limites calculados pela geometria do talude."}
+              {limits.try_ry_ratios && inputs.surface.type === "ellipsoid" && " Foram testadas várias proporções ry/rx do elipsoide."}
               {drawdown && " A busca considera a condição após o rebaixamento."}
             </p>
             <table className="report-candidates">
