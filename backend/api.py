@@ -27,7 +27,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.8.0",
+    version="0.9.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -51,16 +51,25 @@ app.add_middleware(
 
 
 class SlopeRequest(BaseModel):
-    height: float = Field(..., gt=0, description="Altura do talude H [m]")
-    slope_angle_deg: float = Field(..., gt=0, lt=90, description="Ângulo do talude beta [graus]")
+    height: Optional[float] = Field(None, gt=0, description="Altura do talude H [m]; dispensada com profile")
+    slope_angle_deg: Optional[float] = Field(
+        None, gt=0, lt=90, description="Ângulo do talude beta [graus]; dispensado com profile"
+    )
     x_toe: float = Field(0.0, description="Coordenada x do pé do talude [m]")
     z_base: float = Field(0.0, description="Cota z da base/patamar inferior [m]")
+    profile: Optional[List[Tuple[float, float]]] = Field(
+        None,
+        description="Face por pontos [(x1, z1), (x2, z2), ...], que sobe ou fica horizontal no sentido +x; "
+        "prevalece sobre os outros campos",
+    )
 
 
 class SoilRequest(BaseModel):
     cohesion: float = Field(..., ge=0, description="Coesão efetiva c' [kPa]")
     phi_deg: float = Field(..., ge=0, lt=90, description="Ângulo de atrito efetivo phi' [graus]")
     unit_weight: float = Field(..., gt=0, description="Peso específico gamma [kN/m³]")
+    c_r: Optional[float] = Field(None, ge=0, description="Intercepto da envoltória não drenada R [kPa]")
+    phi_r_deg: Optional[float] = Field(None, ge=0, lt=90, description="Ângulo da envoltória não drenada R [graus]")
 
 
 class SoilLayerRequest(BaseModel):
@@ -74,12 +83,14 @@ class SoilLayerRequest(BaseModel):
     cohesion: float = Field(..., ge=0, description="Coesão efetiva c' [kPa]")
     phi_deg: float = Field(..., ge=0, lt=90, description="Ângulo de atrito efetivo phi' [graus]")
     unit_weight: float = Field(..., gt=0, description="Peso específico gamma [kN/m³]")
+    c_r: Optional[float] = Field(None, ge=0, description="Intercepto da envoltória não drenada R [kPa]")
+    phi_r_deg: Optional[float] = Field(None, ge=0, lt=90, description="Ângulo da envoltória não drenada R [graus]")
 
 
 class PorePressureRequest(BaseModel):
-    mode: Literal["none", "ru", "piezometric", "drawdown"] = Field("none", description="Modelo de poropressão")
+    mode: Literal["none", "ru", "piezometric", "drawdown", "drawdown_staged"] = Field("none", description="Modelo de poropressão")
     ru: float = Field(0.0, ge=0.0, lt=1.0, description="Coeficiente ru constante")
-    z_water: Optional[float] = Field(None, description="Cota do nível d'água [m]; em 'drawdown', antes do rebaixamento")
+    z_water: Optional[float] = Field(None, description="Cota do nível d'água [m]; nos modos de rebaixamento, o nível inicial")
     z_drawdown: Optional[float] = Field(None, description="Cota do nível d'água após o rebaixamento rápido [m]")
     water_profile: Optional[List[Tuple[float, float]]] = Field(
         None, description="Perfil piezométrico [(x1, zw1), (x2, zw2), ...]"
@@ -168,6 +179,7 @@ class AnalyzeResponse(BaseModel):
     warnings: List[str]
     history: List[IterationOut]
     didactic: Optional[dict] = None
+    stages: Optional[dict] = Field(None, description="FS de cada estágio (só em 'drawdown_staged')")
 
 
 class SearchRequest(BaseModel):
@@ -245,12 +257,33 @@ class SearchResponse(BaseModel):
     bounds: Optional[Dict[str, Tuple[float, float]]] = None
 
 
+def _to_domain_slope(slope: SlopeRequest) -> SlopeParams:
+    data = slope.model_dump()
+    if data["profile"] is not None:
+        data["profile"] = tuple(data["profile"])
+    try:
+        return SlopeParams(**data)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _to_domain_soil(soil: SoilRequest) -> SoilParams:
+    try:
+        return SoilParams(**soil.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _to_domain_pore_pressure(
     pp: Optional[PorePressureRequest], slope: SlopeParams
 ) -> Optional[PorePressureParams]:
     if pp is None:
         return None
     try:
+        if pp.mode == "drawdown_staged":
+            return PorePressureParams(
+                mode=pp.mode, z_water=pp.z_water, z_drawdown=pp.z_drawdown, gamma_water=pp.gamma_water
+            )
         if pp.mode == "drawdown":
             return drawdown_pore_pressure(slope, pp.z_water, pp.z_drawdown, pp.gamma_water)
         return PorePressureParams(
@@ -300,14 +333,14 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.8.0"}
+    return {"status": "ok", "version": "0.9.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
 def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     """Executa análise de estabilidade Bishop 3D (esfera ou elipsoide)."""
-    slope = SlopeParams(**req.slope.model_dump())
-    soil = SoilParams(**req.soil.model_dump())
+    slope = _to_domain_slope(req.slope)
+    soil = _to_domain_soil(req.soil)
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
     surcharge = _to_domain_surcharge(req.surcharge)
@@ -380,14 +413,15 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
         warnings=result.warnings,
         history=[IterationOut(**vars(rec)) for rec in result.history],
         didactic=result.didactic,
+        stages=result.stages,
     )
 
 
 @app.post("/search", response_model=SearchResponse, tags=["Busca Crítica"])
 def search(req: SearchRequest) -> SearchResponse:
     """Executa Grid Search para encontrar a superfície de ruptura crítica."""
-    slope = SlopeParams(**req.slope.model_dump())
-    soil = SoilParams(**req.soil.model_dump())
+    slope = _to_domain_slope(req.slope)
+    soil = _to_domain_soil(req.soil)
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
     surcharge = _to_domain_surcharge(req.surcharge)
@@ -424,11 +458,11 @@ def search(req: SearchRequest) -> SearchResponse:
 @app.post("/search/auto", response_model=SearchResponse, tags=["Busca Crítica"])
 def search_auto(req: AutoSearchRequest) -> SearchResponse:
     """Busca a superfície crítica com faixa proporcional ao talude e refino local."""
-    slope = SlopeParams(**req.slope.model_dump())
+    slope = _to_domain_slope(req.slope)
     try:
         res = auto_search_critical_surface(
             slope=slope,
-            soil=SoilParams(**req.soil.model_dump()),
+            soil=_to_domain_soil(req.soil),
             config=AutoSearchConfig(**req.search.model_dump()),
             layers=_to_domain_layers(req.layers),
             pore_pressure=_to_domain_pore_pressure(req.pore_pressure, slope),

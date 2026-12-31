@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence
 
+from backend.drawdown import solve_staged, stage_levels, validate_staged
 from backend.geometry import discretize_ellipsoid, discretize_sphere, layer_warnings
 from backend.models import (
     Bishop3DResult,
@@ -67,6 +68,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
             "total_volume": result.total_volume,
             "total_weight": result.total_weight,
         },
+        **({"stages": result.stages} if result.stages else {}),
         "iterations": [vars(rec) for rec in result.history],
         "columns": [
             {
@@ -100,6 +102,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "shear_resistance": c.shear_resistance,
                 "driving_term": c.driving_term,
                 "is_refined": c.is_refined,
+                **({"staged": c.staged} if c.staged else {}),
             }
             for c in result.columns
         ],
@@ -260,6 +263,38 @@ def solve_bishop_3d_columns(
     return result
 
 
+def solve_surface_columns(
+    discretize,
+    slope: SlopeParams,
+    soil: SoilParams,
+    x0: float,
+    z0: float,
+    layers: Optional[Sequence[SoilLayer]] = None,
+    pore_pressure: Optional[PorePressureParams] = None,
+    kh: float = 0.0,
+    accept=None,
+    include_didactic: bool = False,
+    **options,
+) -> Optional[Bishop3DResult]:
+    """Discretiza a cunha e resolve, em um ou três estágios.
+
+    `discretize(pore_pressure)` devolve (colunas, volume, peso) e `x0`, `z0` são o eixo de rotação.
+    Se `accept(colunas)` for falso, a superfície é recusada e o retorno é None.
+    """
+    staged = validate_staged(soil, layers, pore_pressure, kh)
+    columns, volume, weight = discretize(stage_levels(pore_pressure)[0] if staged else pore_pressure)
+    if accept is not None and not accept(columns):
+        return None
+
+    def solve(cols: List[ColumnData]) -> Bishop3DResult:
+        return solve_bishop_3d_columns(cols, soil, volume, weight, **options)
+
+    result = solve_staged(solve, columns, slope, x0, z0, pore_pressure) if staged else solve(columns)
+    if include_didactic:
+        result.didactic = build_didactic_payload(result)
+    return result
+
+
 def solve_bishop_3d(
     slope: SlopeParams,
     soil: SoilParams,
@@ -279,14 +314,18 @@ def solve_bishop_3d(
     surcharge: Optional[SurchargeParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
-    columns, total_volume, total_weight = discretize_sphere(
-        slope, soil, sphere, grid, layers=layers, pore_pressure=pore_pressure, kh=kh, surcharge=surcharge
-    )
-    result = solve_bishop_3d_columns(
-        columns=columns,
+    result = solve_surface_columns(
+        lambda pore: discretize_sphere(
+            slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge
+        ),
+        slope=slope,
         soil=soil,
-        total_volume=total_volume,
-        total_weight=total_weight,
+        x0=sphere.x0,
+        z0=sphere.z0,
+        layers=layers,
+        pore_pressure=pore_pressure,
+        kh=kh,
+        include_didactic=include_didactic,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -295,8 +334,8 @@ def solve_bishop_3d(
         damping=damping,
         auto_damping=auto_damping,
         surface_type="sphere",
-        include_didactic=include_didactic,
     )
+    columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     return result
 
@@ -320,14 +359,18 @@ def solve_bishop_3d_ellipsoid(
     surcharge: Optional[SurchargeParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
-    columns, total_volume, total_weight = discretize_ellipsoid(
-        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=kh, surcharge=surcharge
-    )
-    result = solve_bishop_3d_columns(
-        columns=columns,
+    result = solve_surface_columns(
+        lambda pore: discretize_ellipsoid(
+            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge
+        ),
+        slope=slope,
         soil=soil,
-        total_volume=total_volume,
-        total_weight=total_weight,
+        x0=ellipsoid.x0,
+        z0=ellipsoid.z0,
+        layers=layers,
+        pore_pressure=pore_pressure,
+        kh=kh,
+        include_didactic=include_didactic,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -336,7 +379,7 @@ def solve_bishop_3d_ellipsoid(
         damping=damping,
         auto_damping=auto_damping,
         surface_type="ellipsoid",
-        include_didactic=include_didactic,
     )
+    columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     return result

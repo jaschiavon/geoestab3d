@@ -9,32 +9,90 @@ from typing import List, Literal, Optional, Tuple
 
 @dataclass(frozen=True)
 class SlopeParams:
-    """Geometria analítica de um talude simples (sobe no sentido +x).
+    """Geometria do talude, que sobe no sentido +x e não varia em y.
+
+    Talude simples, com uma só inclinação:
 
     - Para x <= x_toe: patamar inferior com cota z = z_base
     - Para x_toe < x < x_toe + H / tan(beta): face inclinada
     - Para x >= x_toe + H / tan(beta): crista com cota z = z_base + H
+
+    Face por pontos (x, z) em `profile`, com trechos retos que sobem ou são horizontais (bermas) e
+    cota constante além dos extremos. Nesse caso, os outros campos são calculados pelos pontos, e
+    `slope_angle_deg` é a inclinação média, do pé à crista.
     """
 
-    height: float
-    slope_angle_deg: float
+    height: Optional[float] = None
+    slope_angle_deg: Optional[float] = None
     x_toe: float = 0.0
     z_base: float = 0.0
+    profile: Optional[Tuple[Tuple[float, float], ...]] = None
+
+    @property
+    def x_crest(self) -> float:
+        """x do início da crista."""
+        return self.x_toe + self.height / math.tan(math.radians(self.slope_angle_deg))
+
+    def _set_from_profile(self) -> None:
+        if len(self.profile) < 2:
+            raise ValueError("A face do talude deve ter ao menos 2 pontos (x, z).")
+        _check_profile(self.profile, "perfil da face do talude")
+        points = tuple(sorted((float(x), float(z)) for x, z in self.profile))
+        if any(b[1] < a[1] for a, b in zip(points[:-1], points[1:])):
+            raise ValueError("A face do talude deve subir ou ficar horizontal no sentido +x.")
+        base, top = points[0][1], points[-1][1]
+        if top <= base:
+            raise ValueError("A crista deve ficar acima do pé do talude.")
+        toe = max(x for x, z in points if z == base)
+        crest = min(x for x, z in points if z == top)
+        values = {
+            "profile": points,
+            "height": top - base,
+            "slope_angle_deg": math.degrees(math.atan2(top - base, crest - toe)),
+            "x_toe": toe,
+            "z_base": base,
+        }
+        for name, value in values.items():
+            object.__setattr__(self, name, value)
 
     def __post_init__(self) -> None:
+        if self.profile is not None:
+            self._set_from_profile()
+        if self.height is None or self.slope_angle_deg is None:
+            raise ValueError("Informe a altura e o ângulo do talude, ou os pontos da face.")
         if self.height <= 0:
             raise ValueError("A altura do talude deve ser positiva.")
         if not (0.0 < self.slope_angle_deg < 90.0):
             raise ValueError("O ângulo do talude deve estar entre 0° e 90°.")
 
 
+def _check_undrained(c_r: Optional[float], phi_r_deg: Optional[float], where: str) -> None:
+    """Confere a envoltória não drenada (c_R, phi_R), que é opcional."""
+    if c_r is None and phi_r_deg is None:
+        return
+    if c_r is None or phi_r_deg is None:
+        raise ValueError(f"Informe c_R e phi_R {where}, ou deixe os dois em branco (solo drenante).")
+    if not (math.isfinite(c_r) and c_r >= 0.0):
+        raise ValueError(f"O intercepto c_R {where} não pode ser negativo.")
+    if not (0.0 <= phi_r_deg < 90.0):
+        raise ValueError(f"O ângulo phi_R {where} deve estar em [0°, 90°).")
+    if c_r == 0.0 and phi_r_deg == 0.0:
+        raise ValueError(f"c_R e phi_R {where} não podem ser ambos nulos.")
+
+
 @dataclass(frozen=True)
 class SoilParams:
-    """Parâmetros de resistência (Mohr-Coulomb) e peso específico de solo homogêneo."""
+    """Parâmetros de resistência (Mohr-Coulomb) e peso específico de solo homogêneo.
+
+    `c_r` e `phi_r_deg` são a envoltória R (ensaio CU, tensões totais), usada só no rebaixamento
+    rápido em três estágios. Sem eles, o solo é drenante.
+    """
 
     cohesion: float  # c' [kPa]
     phi_deg: float  # phi' [graus]
     unit_weight: float  # gamma [kN/m³]
+    c_r: Optional[float] = None  # c_R [kPa]
+    phi_r_deg: Optional[float] = None  # phi_R [graus]
 
     def __post_init__(self) -> None:
         if self.cohesion < 0:
@@ -43,6 +101,7 @@ class SoilParams:
             raise ValueError("O ângulo de atrito phi' deve estar em [0°, 90°).")
         if self.unit_weight <= 0:
             raise ValueError("O peso específico gamma deve ser positivo.")
+        _check_undrained(self.c_r, self.phi_r_deg, "do solo")
 
 
 def _check_profile(points: Tuple[Tuple[float, float], ...], what: str) -> None:
@@ -59,7 +118,7 @@ class SoilLayer:
 
     O topo é horizontal (`z_top`) ou dado por pontos (x, z) em `top_profile`, com trechos retos
     entre eles, cota constante além dos extremos e sem variação em y. Se os dois forem informados,
-    vale `top_profile`.
+    vale `top_profile`. `c_r` e `phi_r_deg` têm o mesmo sentido que em SoilParams.
     """
 
     name: str
@@ -68,6 +127,8 @@ class SoilLayer:
     phi_deg: float
     unit_weight: float
     top_profile: Optional[Tuple[Tuple[float, float], ...]] = None
+    c_r: Optional[float] = None
+    phi_r_deg: Optional[float] = None
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -84,6 +145,17 @@ class SoilLayer:
             raise ValueError(f"O ângulo de atrito phi' da camada '{self.name}' deve estar em [0°, 90°).")
         if self.unit_weight <= 0:
             raise ValueError(f"O peso específico gamma da camada '{self.name}' deve ser positivo.")
+        _check_undrained(self.c_r, self.phi_r_deg, f"da camada '{self.name}'")
+
+
+def check_drawdown_levels(z_initial: Optional[float], z_final: Optional[float]) -> None:
+    """Confere os níveis d'água antes e depois do rebaixamento rápido."""
+    if z_initial is None or z_final is None:
+        raise ValueError("Para o rebaixamento rápido, informe os níveis inicial (z_water) e final (z_drawdown).")
+    if not (math.isfinite(z_initial) and math.isfinite(z_final)):
+        raise ValueError("Os níveis d'água inicial e final devem ser números finitos.")
+    if z_final > z_initial:
+        raise ValueError("No rebaixamento, o nível d'água final não pode ser maior que o inicial.")
 
 
 @dataclass(frozen=True)
@@ -95,17 +167,22 @@ class PorePressureParams:
     - 'ru': razão de poropressão constante (u = ru * W / A_planta)
     - 'piezometric': superfície piezométrica horizontal (z_water) ou
       perfil linear por trechos [(x1, zw1), (x2, zw2), ...]
+    - 'drawdown_staged': rebaixamento rápido em três estágios (Duncan, Wright e Wong, 1990), com
+      nível horizontal de z_water (antes) a z_drawdown (depois)
     """
 
-    mode: Literal["none", "ru", "piezometric"] = "none"
+    mode: Literal["none", "ru", "piezometric", "drawdown_staged"] = "none"
     ru: float = 0.0
     z_water: Optional[float] = None
     water_profile: Optional[Tuple[Tuple[float, float], ...]] = None
     gamma_water: float = 9.81
+    z_drawdown: Optional[float] = None
 
     def __post_init__(self) -> None:
         if self.gamma_water <= 0:
             raise ValueError("gamma_water deve ser positivo.")
+        if self.mode == "drawdown_staged":
+            check_drawdown_levels(self.z_water, self.z_drawdown)
         if self.mode == "ru":
             if not (0.0 <= self.ru < 1.0):
                 raise ValueError("O coeficiente de poropressão ru deve estar em [0, 1).")
@@ -240,6 +317,9 @@ class ColumnData:
     surcharge_load: float = 0.0  # sobrecarga da crista sobre a coluna [kN]
     seismic_driving: float = 0.0  # parcela do sismo no momento motor, já dividida por r [kN]
     z_cg: Optional[float] = None  # cota do centro de gravidade (só calculada com sismo)
+    c_r: Optional[float] = None  # envoltória não drenada do solo na base; None = drenante
+    phi_r_deg: Optional[float] = None
+    staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
 
 
 @dataclass
@@ -273,6 +353,7 @@ class Bishop3DResult:
     status: str = "converged"
     surface_type: str = "sphere"
     didactic: Optional[dict] = None
+    stages: Optional[dict] = None  # FS e contagem de colunas do rebaixamento em três estágios
 
 
 @dataclass(frozen=True)

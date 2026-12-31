@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 10** — sobrecarga retangular na crista. As quatro subetapas estão implementadas; falta incorporar o PR das 10.3 e 10.4 e conferir o site em produção.
-* **Última etapa concluída:** Etapa 9 (tag `etapa-9`); site `0.11.0` conferido em produção.
+* **Etapa atual:** **Etapa 11** — rebaixamento rápido não drenado, em três estágios. As subetapas 11.1 e 11.2 (núcleo) estão implementadas; faltam a 11.3 e a 11.4 (site e roteiros).
+* **Última etapa concluída:** Etapa 10 (PRs #13 e #14, tag `etapa-10` no commit `26d7997`); site `0.12.0` conferido em produção.
 * **Última atualização:** 2026-12-31
-* **Versão:** frontend `0.12.0`, núcleo/API `0.8.0`.
+* **Versão:** frontend `0.12.0`, núcleo/API `0.9.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -14,6 +14,8 @@
 * **Sismo e sobrecarga (`D020`, `D021`):** `kh` e carga uniforme em faixa da crista, no cálculo, nas buscas, no site, no arquivo e no relatório, combináveis com camadas e água. FS com e sem sismo lado a lado.
 * **Camadas inclinadas (`D022`, `D023`, `D024`):** topo de cada camada por pontos `(x, z)`, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, combinável com água, sismo e sobrecarga.
 * **Sobrecarga retangular (`D025`, `D026`):** comprimento e posição em y, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório. A busca pode testar as proporções `ry/rx` de 0,5, 1, 1,5, 2 e 4.
+* **Face por pontos (`D027`):** bermas e várias inclinações, no cálculo, nas buscas e na API. Ainda não aparece no site.
+* **Rebaixamento em três estágios (`D028`):** resistência não drenada por solo ou camada, no cálculo, nas buscas e na API, com FS de cada estágio. Ainda não aparece no site.
 * **Arquivo e relatório (`D019`, `D021`, `D024`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -22,7 +24,9 @@
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-31)
-* `pytest`: 233 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 294 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
+* Sem face por pontos nem três estágios: 64 análises, com valores por coluna, e 12 buscas idênticas às da tag `etapa-10`.
 * Sobrecarga retangular, Cheng et al. (2015), L/B de 1 a 10: diferença de até 5,5% em relação ao FLAC3D. Integração numérica independente, com carga centrada e descentrada, sismo, camadas e água (16 casos): até 0,16%.
 * Sem comprimento em y: 32 análises, com valores por coluna, e 64 buscas idênticas às da tag `etapa-9`.
 * Sem sismo nem sobrecarga: FS, iterações, valores por coluna e buscas dos 7 exemplos anteriores idênticos aos da versão 0.9.0.
@@ -52,7 +56,10 @@
 * Sem WebGL, a cena 3D não aparece; o cálculo continua.
 * Arquivo JSON: não guarda o resultado da busca nem os valores por coluna; a busca precisa ser refeita.
 * Água acima do terreno: tratada como água parada (hidrostática).
-* Rebaixamento rápido: tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios.
+* Rebaixamento rápido: tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. A análise não drenada em três estágios é um modo à parte (`D028`).
+* Rebaixamento em três estágios: níveis horizontais antes e depois, sem sismo e com solo totalmente drenante ou não drenado. Exige FS de ao menos 1 com o nível inicial.
+* Face por pontos: sem trechos verticais nem descidas, e sem variação em y.
+* Água externa com malha grossa: em talude com berma, todo submerso, a diferença em relação ao cálculo equivalente foi de até 2,5% com malha 80×80 e de 0,04% com 320×320.
 * Sismo: sem componente vertical, sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
 * Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
 * Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão.
@@ -61,5 +68,5 @@
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 10.3 e 10.4, após aprovação do usuário, e conferir o site `0.12.0` em produção.
-* Criar a tag `etapa-10` e definir, em nova sessão, o escopo da Etapa 11.
+* Incorporar à `main` o PR das subetapas 11.1 e 11.2, após aprovação do usuário.
+* Implementar a 11.3 e a 11.4: site `0.13.0`, arquivo JSON (formato 5), relatório e roteiros.

@@ -37,23 +37,24 @@ def _build(cls: type, data: dict, **required: Any) -> Any:
     return cls(**{k: v for k, v in data.items() if k in names and v is not None} | required)
 
 
+def _points(data: dict, name: str) -> dict:
+    """Cópia de `data` com a lista de pontos `name` como tuplas."""
+    points = data.get(name)
+    return {**data, name: None if points is None else tuple(tuple(p) for p in points)}
+
+
 def _options(req: dict, names: tuple) -> dict:
     return {k: req[k] for k in names if req.get(k) is not None}
 
 
 def _layer(data: dict) -> SoilLayer:
     """Camada com topo horizontal (z_top) ou por pontos (top_profile)."""
-    profile = data.get("top_profile")
-    return _build(
-        SoilLayer,
-        {**data, "top_profile": None if profile is None else tuple(tuple(p) for p in profile)},
-        z_top=data.get("z_top"),
-    )
+    return _build(SoilLayer, _points(data, "top_profile"), z_top=data.get("z_top"))
 
 
 def _common(req: dict) -> dict:
     layers = [_layer(lyr) for lyr in req.get("layers") or []]
-    slope = _build(SlopeParams, req["slope"])
+    slope = _build(SlopeParams, _points(req["slope"], "profile"))
     pore: Optional[PorePressureParams] = None
     if (req.get("pore_pressure") or {}).get("mode") == "drawdown":
         data = req["pore_pressure"]
@@ -117,6 +118,7 @@ def analyze(req: dict) -> dict:
         "warnings": res.warnings,
         "history": [vars(rec) for rec in res.history],
         "didactic": res.didactic,
+        "stages": res.stages,
     }
 
 
