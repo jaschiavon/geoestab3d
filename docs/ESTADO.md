@@ -2,7 +2,7 @@
 
 * **Etapa atual:** **Etapa 6 em andamento** — 6.1 (roteiros) e 6.2 (seletor de exemplos) implementadas; falta a 6.3 (telas menores).
 * **Última atualização:** 2026-12-30
-* **Versão:** frontend `0.5.0`, núcleo/API `0.3.1`.
+* **Versão:** frontend `0.5.0`, núcleo/API `0.3.2`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -15,7 +15,8 @@
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-30)
-* `pytest`: 58 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 64 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* Água externa (`D016`): talude todo submerso `FS = 2.396` (malha 160×160), contra `2.399` do cálculo equivalente com peso submerso.
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.174` (Zhang, 1988: `2.122`).
 * Chrome (build local): os 6 exemplos do seletor retornam o FS esperado.
 * Site em produção: caso seco `50×50` com `FS = 1.6441` e 972 colunas; Grid Search funcionando.
@@ -24,7 +25,7 @@
 ## Limitações conhecidas
 * Em janelas estreitas (testado com cerca de 620 px), os painéis laterais comprimem a cena 3D.
 * Sem WebGL, a cena 3D não aparece; o cálculo continua.
-* **Nível d'água acima do terreno:** o núcleo não considera o peso nem o empuxo da água externa, e o FS fica subestimado. No Exemplo 3, `0.954` contra `1.222` com a água limitada ao terreno. Correção a decidir com o usuário.
+* Água acima do terreno: tratada como água parada (hidrostática). O rebaixamento rápido exige `water_profile`, disponível só no núcleo e na API.
 * A busca da superfície crítica usa uma faixa fixa de centros e raios, pensada para o talude padrão de 10 m.
 
 ## Próximo passo

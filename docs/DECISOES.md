@@ -80,3 +80,10 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Motivo:** As entradas dos roteiros estavam incompletas no documento e diferiam do que o site fazia (ex.: faixa da busca automática). Agora ficam em `frontend/src/examples/roteiros.json`, usado pelo seletor do site, e `tests/test_roteiros.py` confere esse arquivo com o núcleo e com `EXEMPLOS_ACADEMICOS.md`.
 * **Caso 3D publicado:** elipsoide de Zhang (1988), sobre o talude de Fredlund e Krahn (1977).
 * **Alternativas descartadas:** esfera em argila de Hungr et al. (1989), porque a geometria completa não foi encontrada em fonte aberta e o valor de referência (1.402) foi contestado por Silvestri (2006).
+
+### D016 — Água acima do terreno
+* **Data:** 2026-12-30
+* **Motivo:** Com o nível d'água acima do terreno, o núcleo aplicava a poropressão, mas ignorava a água externa. A carga efetiva ficava negativa perto do pé e o FS era subestimado (Exemplo 3: `0.953839`; corrigido: `1.728234`).
+* **Como:** cada coluna submersa recebe o peso da água (`Pw`) e a parcela do empuxo horizontal sobre a face (`Hw`): `N = W + Pw − u·A` e `D = (W + Pw)·sen α_x − Hw`. Casos sem água acima do terreno não mudam.
+* **Validação:** talude submerso equivalente ao seco com `γ' = γ − γw`; em submersão parcial, momento equivalente ao empuxo de Arquimedes.
+* **Limitação:** em elipsoides com `rx ≠ rz`, o braço do empuxo é aproximado, como o próprio momento motor do método.

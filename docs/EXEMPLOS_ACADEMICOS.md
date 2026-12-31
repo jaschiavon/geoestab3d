@@ -63,7 +63,7 @@ A redução em relação ao Exemplo 1 é de cerca de 16%.
 
 ## Exemplo 3 — Nível d'água horizontal (z = 6 m)
 
-**Objetivo:** diferenciar a poropressão proporcional ao peso (`ru`) da poropressão hidrostática, `u = γw · (z_água − z_base da coluna)`.
+**Objetivo:** ver os dois efeitos da água parada: a poropressão reduz a resistência, e a água acima do terreno apoia o talude.
 
 ### Entradas
 | Entrada | Valor |
@@ -75,14 +75,19 @@ A redução em relação ao Exemplo 1 é de cerca de 16%.
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 0.9538** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.7282** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
 
-> **Atenção à interpretação.** Neste modelo o nível d'água é um plano horizontal que passa **acima do terreno** no pé do talude, mas o programa não considera o peso nem o empuxo dessa água externa. Em 238 das 972 colunas, a força de poropressão supera o peso, e o FS fica subestimado. Com o nível d'água limitado à superfície do terreno, o núcleo calcula FS = 1.222. O valor acima serve para conferir o programa e discutir o modelo, não para concluir que o talude romperia.
+O nível d'água fica 6 m acima do pé, como em um talude à beira de um reservatório. O programa considera:
+* **Poropressão na base:** `u = γw · (z_água − z_base da coluna)`.
+* **Água acima do terreno:** o peso `Pw` sobre a coluna e o empuxo horizontal `Hw` contra a face do talude.
+
+O FS é maior que o do caso seco (Exemplo 1) porque o apoio da água supera a perda de resistência.
 
 ### Atividade
-1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6217, 1.4832, 1.2582 e 0.9538.
-2. Na aba **Didático**, clique em uma coluna próxima ao pé e compare `u · A_p` com o peso `W`. O que significa `u · A_p > W`?
-3. Que forças faltam no modelo quando há água acima do terreno?
+1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6217, 1.5874, 1.6097 e 1.7282.
+2. Faça o gráfico de FS em função de `z`. Por que o FS primeiro diminui e depois aumenta?
+3. Na aba **Didático**, clique em uma coluna próxima ao pé e veja `Pw` e `Hw`. Que efeito cada um tem sobre a parcela solicitante?
+4. Se o reservatório baixar depressa, a água externa some, mas parte da poropressão permanece. Mantendo a poropressão e limitando a água ao terreno, o núcleo calcula FS = 1.222. Por que o rebaixamento rápido é perigoso? (Esse caso usa um perfil de nível d'água, ainda não disponível no site.)
 
 ---
 
@@ -146,10 +151,11 @@ As mesmas do Exemplo 1. O botão **Buscar superfície crítica** testa 27 esfera
 As mesmas do Exemplo 1.
 
 ### Equações
-* Parcela resistente: `R = [c' · A_p + (W − u · A_p) · tan φ'] / m_α`
+* Parcela resistente: `R = [c' · A_p + (W + Pw − u · A_p) · tan φ'] / m_α`
 * Fator geométrico: `m_α = cos θ + (sen α_x · tan φ') / FS`
-* Parcela solicitante: `D = W · sen α_x`
+* Parcela solicitante: `D = (W + Pw) · sen α_x − Hw`
 * Fator de segurança: `FS = Σ R / Σ D`
+* `Pw` e `Hw` representam a água acima do terreno e são zero neste exemplo.
 
 ### Atividade
 1. Carregue o Exemplo 1 e abra a aba **Didático**.

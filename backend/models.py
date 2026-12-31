@@ -186,6 +186,8 @@ class ColumnData:
     phi_deg: Optional[float] = None
     pore_pressure: float = 0.0
     layer_name: str = "default"
+    water_load: float = 0.0  # peso da água acima do terreno sobre a coluna [kN]
+    water_resisting: float = 0.0  # parcela do empuxo horizontal da água contra o movimento [kN]
 
 
 @dataclass

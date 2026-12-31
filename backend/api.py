@@ -23,7 +23,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.3.1",
+    version="0.3.2",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, Grid Search, "
@@ -211,7 +211,7 @@ def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.3.1"}
+    return {"status": "ok", "version": "0.3.2"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
