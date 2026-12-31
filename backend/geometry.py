@@ -16,6 +16,7 @@ from backend.models import (
     SoilLayer,
     SoilParams,
     SphereSurface,
+    SurchargeParams,
 )
 
 
@@ -191,6 +192,74 @@ def _column_pore_pressure(
     return pore_pressure.gamma_water * (zw - z_base)
 
 
+CREST_TOL = 0.01  # [m] folga para cotas da crista que não são números redondos
+
+
+def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeParams]) -> None:
+    """Confere o coeficiente sísmico e se a faixa da sobrecarga está toda na crista."""
+    if not (0.0 <= kh < 1.0):  # também recusa NaN
+        raise ValueError("O coeficiente sísmico horizontal kh deve estar em [0, 1).")
+    if surcharge is None:
+        return
+    x_crest = slope.x_toe + slope.height / math.tan(math.radians(slope.slope_angle_deg))
+    if surcharge.x_start < x_crest - CREST_TOL:
+        raise ValueError(
+            f"A sobrecarga deve ficar na crista: o x inicial ({surcharge.x_start:g} m) é menor que "
+            f"o x da crista ({x_crest:.2f} m)."
+        )
+
+
+def _column_centroid(
+    z_base: float, z_top: float, ordered_layers: List[SoilLayer], fallback_soil: SoilParams
+) -> float:
+    """Cota do centro de gravidade da coluna, ponderada pelo peso das camadas."""
+    bounds = [(math.inf, fallback_soil.unit_weight)] + [(l.z_top, l.unit_weight) for l in ordered_layers]
+    weight = moment = 0.0
+    for idx, (top, gamma) in enumerate(bounds):
+        seg_top = min(z_top, top)
+        seg_bot = max(z_base, bounds[idx + 1][0] if idx + 1 < len(bounds) else -math.inf)
+        if seg_top > seg_bot:
+            part = (seg_top - seg_bot) * gamma
+            weight += part
+            moment += part * 0.5 * (seg_top + seg_bot)
+    return moment / weight
+
+
+def _extra_loads(
+    x: float,
+    z_base: float,
+    z_top: float,
+    dx: float,
+    dy: float,
+    weight: float,
+    x0: float,
+    z0: float,
+    kh: float,
+    surcharge: Optional[SurchargeParams],
+    ordered_layers: List[SoilLayer],
+    soil: SoilParams,
+) -> dict:
+    """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
+
+    A sobrecarga conta só na parte da coluna coberta pela faixa. O sismo age no sentido do
+    deslizamento (-x): kh*W no centro de gravidade e kh*Q no topo. O momento em relação ao eixo é
+    dividido por r, como o empuxo da água, para ficar na mesma base de W * sin(alpha_x).
+    """
+    load = 0.0
+    if surcharge is not None:
+        covered = min(x + 0.5 * dx, surcharge.x_end) - max(x - 0.5 * dx, surcharge.x_start)
+        load = surcharge.q * max(0.0, covered) * dy
+    if kh == 0.0:
+        return {"surcharge_load": load}
+    z_cg = _column_centroid(z_base, z_top, ordered_layers, soil)
+    moment = kh * (weight * (z0 - z_cg) + load * (z0 - z_top))
+    return {
+        "surcharge_load": load,
+        "seismic_driving": moment / math.hypot(x - x0, z0 - z_base),
+        "z_cg": z_cg,
+    }
+
+
 def _eval_ellipsoid_column(
     i: int,
     j: int,
@@ -204,6 +273,8 @@ def _eval_ellipsoid_column(
     ordered_layers: List[SoilLayer],
     pore_pressure: Optional[PorePressureParams] = None,
     is_refined: bool = False,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> ColumnData | None:
     """Avalia uma única coluna prismática vertical para superfície elipsoidal."""
     ux = (x - ellipsoid.x0) / ellipsoid.rx
@@ -272,6 +343,9 @@ def _eval_ellipsoid_column(
         layer_name=layer_name,
         water_load=water_load,
         water_resisting=water_resisting,
+        **_extra_loads(
+            x, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, ordered_layers, soil
+        ),
     )
 
 
@@ -306,6 +380,8 @@ def discretize_ellipsoid(
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
     half: bool = False,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
 
@@ -314,6 +390,7 @@ def discretize_ellipsoid(
     """
     if half and grid.ny % 2:
         raise ValueError("half=True exige ny par.")
+    validate_loads(slope, kh, surcharge)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
     x_max = ellipsoid.x0 + ellipsoid.rx
@@ -357,6 +434,8 @@ def discretize_ellipsoid(
                             ordered_layers=ordered_layers,
                             pore_pressure=pore_pressure,
                             is_refined=True,
+                            kh=kh,
+                            surcharge=surcharge,
                         )
                         if col is not None:
                             columns.append(col)
@@ -377,6 +456,8 @@ def discretize_ellipsoid(
                 ordered_layers=ordered_layers,
                 pore_pressure=pore_pressure,
                 is_refined=False,
+                kh=kh,
+                surcharge=surcharge,
             )
             if col is not None:
                 columns.append(col)
@@ -394,6 +475,8 @@ def discretize_sphere(
     y_half_width: float | None = None,
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza a cunha de ruptura esférica em colunas prismáticas verticais."""
     return discretize_ellipsoid(
@@ -404,6 +487,8 @@ def discretize_sphere(
         y_half_width=y_half_width,
         layers=layers,
         pore_pressure=pore_pressure,
+        kh=kh,
+        surcharge=surcharge,
     )
 
 
@@ -417,8 +502,11 @@ def discretize_cylinder(
     width_y: float = 1.0,
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
+    validate_loads(slope, kh, surcharge)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = x0 - radius
     x_max = x0 + radius
@@ -487,6 +575,9 @@ def discretize_cylinder(
             layer_name=layer_name,
             water_load=water_load,
             water_resisting=water_resisting,
+            **_extra_loads(
+                x, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, ordered_layers, soil
+            ),
         )
         columns.append(col)
         total_volume += volume

@@ -6,7 +6,7 @@ import itertools
 import math
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from backend.geometry import discretize_ellipsoid, slope_elevation
+from backend.geometry import discretize_ellipsoid, slope_elevation, validate_loads
 from backend.models import (
     AutoSearchConfig,
     Bishop3DResult,
@@ -19,6 +19,7 @@ from backend.models import (
     SoilLayer,
     SoilParams,
     SphereSurface,
+    SurchargeParams,
     SurfaceCandidateResult,
 )
 from backend.solver import (
@@ -26,6 +27,7 @@ from backend.solver import (
     solve_bishop_3d,
     solve_bishop_3d_columns,
     solve_bishop_3d_ellipsoid,
+    surcharge_warnings,
 )
 
 
@@ -40,8 +42,11 @@ def grid_search_critical_surface(
     tol: float = 1e-4,
     max_iter: int = 100,
     include_didactic_for_critical: bool = False,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
+    validate_loads(slope, kh, surcharge)
     candidates: List[SurfaceCandidateResult] = []
     best_result: Optional[Bishop3DResult] = None
     best_candidate: Optional[SurfaceCandidateResult] = None
@@ -68,6 +73,8 @@ def grid_search_critical_surface(
                                 layers=layers,
                                 pore_pressure=pore_pressure,
                                 include_didactic=False,
+                                kh=kh,
+                                surcharge=surcharge,
                             )
                             rx, ry, rz = r, r, r
                         else:
@@ -86,6 +93,8 @@ def grid_search_critical_surface(
                                 layers=layers,
                                 pore_pressure=pore_pressure,
                                 include_didactic=False,
+                                kh=kh,
+                                surcharge=surcharge,
                             )
                     except (Bishop3DError, ValueError):
                         n_discarded += 1
@@ -273,8 +282,11 @@ def auto_search_critical_surface(
     fs_init: float = 1.0,
     tol: float = 1e-4,
     max_iter: int = 100,
+    kh: float = 0.0,
+    surcharge: Optional[SurchargeParams] = None,
 ) -> GridSearchResult:
     """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo."""
+    validate_loads(slope, kh, surcharge)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}
 
@@ -293,7 +305,7 @@ def auto_search_critical_surface(
         try:
             columns, volume, weight = discretize_ellipsoid(
                 slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
-                layers=layers, pore_pressure=pore_pressure, half=half,
+                layers=layers, pore_pressure=pore_pressure, half=half, kh=kh, surcharge=surcharge,
             )
             n_active = len(columns) * (2 if half else 1)
             if n_active < MIN_COLUMNS or max(c.height for c in columns) < MIN_DEPTH_RATIO * slope.height:
@@ -361,6 +373,8 @@ def auto_search_critical_surface(
             "O mínimo é uma ruptura superficial, limitada pela espessura mínima da busca "
             f"({MIN_DEPTH_RATIO:g}·H)."
         )
+
+    warnings += surcharge_warnings(found[1].columns, surcharge)
 
     n_valid = sum(v is not None for v in cache.values())
     return GridSearchResult(

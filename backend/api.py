@@ -20,16 +20,17 @@ from backend.models import (
     SoilLayer,
     SoilParams,
     SphereSurface,
+    SurchargeParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.5.0",
+    version="0.6.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
-        "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, Grid Search, "
+        "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
         "payload didático e suporte CORS para frontend web)."
     ),
 )
@@ -81,6 +82,15 @@ class PorePressureRequest(BaseModel):
     gamma_water: float = Field(9.81, gt=0, description="Peso específico da água [kN/m³]")
 
 
+class SurchargeRequest(BaseModel):
+    q: float = Field(..., ge=0, description="Sobrecarga vertical uniforme [kPa]")
+    x_start: float = Field(..., description="Início da faixa carregada, na crista [m]")
+    x_end: float = Field(..., description="Fim da faixa carregada [m]")
+
+
+KH_FIELD = Field(0.0, ge=0, lt=1, description="Coeficiente sísmico horizontal (análise pseudoestática)")
+
+
 class GridRequest(BaseModel):
     nx: int = Field(40, ge=2, description="Número de divisões em x")
     ny: int = Field(40, ge=2, description="Número de divisões em y")
@@ -116,6 +126,8 @@ class AnalyzeRequest(BaseModel):
     grid: GridRequest = Field(default_factory=GridRequest)
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
+    kh: float = KH_FIELD
+    surcharge: Optional[SurchargeRequest] = None
     include_didactic: bool = Field(False, description="Retorna payload didático completo por coluna")
     fs_init: float = Field(1.0, gt=0, description="Chute inicial para o Fator de Segurança")
     tol: float = Field(1e-4, gt=0, description="Tolerância de convergência")
@@ -164,6 +176,8 @@ class SearchRequest(BaseModel):
     grid: GridRequest = Field(default_factory=lambda: GridRequest(nx=20, ny=20))
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
+    kh: float = KH_FIELD
+    surcharge: Optional[SurchargeRequest] = None
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
     max_iter: int = Field(100, ge=1)
@@ -188,6 +202,8 @@ class AutoSearchRequest(BaseModel):
     search: AutoSearchOptions = Field(default_factory=AutoSearchOptions)
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
+    kh: float = KH_FIELD
+    surcharge: Optional[SurchargeRequest] = None
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
     max_iter: int = Field(100, ge=1)
@@ -240,6 +256,15 @@ def _to_domain_pore_pressure(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _to_domain_surcharge(s: Optional[SurchargeRequest]) -> Optional[SurchargeParams]:
+    if s is None:
+        return None
+    try:
+        return SurchargeParams(**s.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List[SoilLayer]]:
     if not layers:
         return None
@@ -261,7 +286,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.5.0"}
+    return {"status": "ok", "version": "0.6.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -271,6 +296,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     soil = SoilParams(**req.soil.model_dump())
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
+    surcharge = _to_domain_surcharge(req.surcharge)
     pp = _to_domain_pore_pressure(req.pore_pressure, slope)
 
     try:
@@ -295,6 +321,8 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 layers=layers,
                 pore_pressure=pp,
                 include_didactic=req.include_didactic,
+                kh=req.kh,
+                surcharge=surcharge,
             )
         else:
             ellipsoid = EllipsoidSurface(
@@ -319,6 +347,8 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 layers=layers,
                 pore_pressure=pp,
                 include_didactic=req.include_didactic,
+                kh=req.kh,
+                surcharge=surcharge,
             )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -346,6 +376,7 @@ def search(req: SearchRequest) -> SearchResponse:
     soil = SoilParams(**req.soil.model_dump())
     grid = GridParams(**req.grid.model_dump())
     layers = _to_domain_layers(req.layers)
+    surcharge = _to_domain_surcharge(req.surcharge)
     pp = _to_domain_pore_pressure(req.pore_pressure, slope)
     config = GridSearchConfig(
         x0_values=tuple(req.x0_values),
@@ -367,6 +398,8 @@ def search(req: SearchRequest) -> SearchResponse:
             fs_init=req.fs_init,
             tol=req.tol,
             max_iter=req.max_iter,
+            kh=req.kh,
+            surcharge=surcharge,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -388,6 +421,8 @@ def search_auto(req: AutoSearchRequest) -> SearchResponse:
             fs_init=req.fs_init,
             tol=req.tol,
             max_iter=req.max_iter,
+            kh=req.kh,
+            surcharge=_to_domain_surcharge(req.surcharge),
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -104,6 +104,23 @@ class PorePressureParams:
 
 
 @dataclass(frozen=True)
+class SurchargeParams:
+    """Sobrecarga vertical uniforme em uma faixa da crista, com comprimento ilimitado em y."""
+
+    q: float  # [kPa]
+    x_start: float
+    x_end: float
+
+    def __post_init__(self) -> None:
+        if not all(math.isfinite(v) for v in (self.q, self.x_start, self.x_end)):
+            raise ValueError("Os dados da sobrecarga devem ser números finitos.")
+        if self.q < 0:
+            raise ValueError("A sobrecarga q não pode ser negativa.")
+        if self.x_end <= self.x_start:
+            raise ValueError("Na sobrecarga, o x final deve ser maior que o x inicial.")
+
+
+@dataclass(frozen=True)
 class SphereSurface:
     """Superfície de ruptura esférica com centro (x0, y0, z0) e raio R."""
 
@@ -194,6 +211,9 @@ class ColumnData:
     layer_name: str = "default"
     water_load: float = 0.0  # peso da água acima do terreno sobre a coluna [kN]
     water_resisting: float = 0.0  # parcela do empuxo horizontal da água contra o movimento [kN]
+    surcharge_load: float = 0.0  # sobrecarga da crista sobre a coluna [kN]
+    seismic_driving: float = 0.0  # parcela do sismo no momento motor, já dividida por r [kN]
+    z_cg: Optional[float] = None  # cota do centro de gravidade (só calculada com sismo)
 
 
 @dataclass

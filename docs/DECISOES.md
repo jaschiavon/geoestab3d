@@ -114,3 +114,15 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Relatório:** página de impressão do navegador ("Salvar como PDF"), com um resumo, sem a tabela de colunas. Só é gerado quando o resultado corresponde às entradas na tela; a busca entra apenas se tiver sido feita com esses mesmos dados.
 * **Testes:** `npm test` usa o executor do próprio Node, sem nova dependência, e requer Node 22.18 ou mais recente. O build continua funcionando no Node 20.
 * **Alternativas descartadas:** guardar os resultados completos (arquivo grande e sujeito a ficar incoerente com as entradas) e biblioteca para gerar PDF (mais uma dependência, com aumento do site).
+
+### D020 — Sismo pseudoestático e sobrecarga na crista
+* **Data:** 2026-12-31
+* **Motivo:** Verificação de taludes com carregamento sísmico e com carga na crista (aterro, edificação, tráfego).
+* **Sismo:** força `kh·W` em cada coluna, no sentido do deslizamento, aplicada no centro de gravidade (ponderado pelo peso das camadas). Entra só na parcela solicitante, porque o método de Bishop obtém a força normal pelo equilíbrio vertical. Usa o peso total do solo, incluindo a água dos poros.
+* **Sobrecarga:** `Q = q · área coberta da coluna`, em uma faixa da crista com comprimento ilimitado em y. Entra na força normal e na parcela solicitante. Uma coluna cortada pelo limite da faixa recebe só a parte coberta.
+* **Equação:** `D = (W + Pw + Q)·sen α_x − Hw + kh·[W·(z0 − z_g) + Q·(z0 − z_topo)]/r`, com `r` igual à distância do eixo à base da coluna.
+* **Escolhas do usuário:** sem `kv`; o sismo age também na sobrecarga; faixa só na crista.
+* **Hipóteses:** nem o sismo nem a sobrecarga alteram a poropressão, inclusive com `ru`; sem pressão hidrodinâmica no reservatório e sem redução da resistência do solo. Em elipsoides com `rx ≠ rz`, o braço é aproximado, como em `D016`.
+* **API:** campos opcionais `kh` e `surcharge` (`q`, `x_start`, `x_end`) em `/analyze`, `/search` e `/search/auto`. Sem eles, os resultados são idênticos aos da versão anterior.
+* **Validação:** Loukidis et al. (2003), pelo manual do Slide (problema 62), com diferença de até 0,003 no FS; programa aberto `xslope` 1.2.2, em 2D, com diferença de até 0,05% em 11 combinações de sismo, sobrecarga, camadas e água; capacidade de carga com `φ = 0` (`Nc = 5,52`); em 3D, integração numérica independente, com diferença menor que 0,3%.
+* **Lacuna:** não foi encontrado um caso 3D publicado com sismo e camadas horizontais. O exemplo 1(d) da ACADS tem camadas inclinadas, que o programa não aceita.
