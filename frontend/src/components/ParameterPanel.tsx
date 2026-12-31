@@ -6,7 +6,7 @@ import type {
   SoilLayer,
   SoilParams,
   SurfaceParams,
-} from "../types/geoestab";
+} from "../types/geolem";
 
 interface ParameterPanelProps {
   apiUrl: string;

@@ -1,6 +1,6 @@
-# EXEMPLOS_ACADEMICOS.md — GEOEstab3D
+# EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Guia didático e roteiro de exemplos acadêmicos reproduzíveis para o **GEOEstab3D** (Método de Bishop 3D Simplificado, critério de Mohr-Coulomb).
+Guia didático e roteiro de exemplos acadêmicos reproduzíveis para o **GeoLEM3D** (Método de Bishop 3D Simplificado, critério de Mohr-Coulomb).
 
 > **Observação:** Todos os valores de referência abaixo foram validados na suíte automatizada (`pytest`) no Google Colab com backend Python (`v0.3.1`). Ao utilizar a versão web publicada, confirme que o selo no topo exibe **`● API FastAPI conectada`** (verde) antes de comparar os resultados.
 

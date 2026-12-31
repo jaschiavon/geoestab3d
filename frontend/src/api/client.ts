@@ -6,9 +6,10 @@ import type {
   SearchRequest,
   SearchResponse,
   SurfaceCandidate,
-} from "../types/geoestab";
+} from "../types/geolem";
 
-export const DEFAULT_API_BASE_URL = "http://localhost:8000";
+// `||` (e não `??`): no GitHub Actions, uma variável não definida chega como string vazia.
+export const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 function cleanUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, "");

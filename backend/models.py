@@ -1,4 +1,4 @@
-"""Estruturas de dados da Etapa 3 (GEOEstab3D)."""
+"""Estruturas de dados da Etapa 3 (GeoLEM3D)."""
 
 from __future__ import annotations
 

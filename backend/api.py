@@ -1,4 +1,4 @@
-"""API REST FastAPI documentada para o GEOEstab3D (Etapa 4 - com CORS)."""
+"""API REST FastAPI documentada para o GeoLEM3D (Etapa 4 - com CORS)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from backend.search import grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
 
 app = FastAPI(
-    title="GEOEstab3D API",
+    title="GeoLEM3D API",
     version="0.3.1",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "

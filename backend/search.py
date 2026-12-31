@@ -1,4 +1,4 @@
-"""Busca automática da superfície crítica via Grid Search (GEOEstab3D Etapa 3)."""
+"""Busca automática da superfície crítica via Grid Search (GeoLEM3D Etapa 3)."""
 
 from __future__ import annotations
 

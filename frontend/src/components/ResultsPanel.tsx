@@ -1,5 +1,5 @@
 import React from "react";
-import type { AnalyzeResponse, SearchResponse, SurfaceCandidate } from "../types/geoestab";
+import type { AnalyzeResponse, SearchResponse, SurfaceCandidate } from "../types/geolem";
 
 interface ResultsPanelProps {
   result: AnalyzeResponse | null;
