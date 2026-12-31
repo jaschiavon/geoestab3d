@@ -13,7 +13,10 @@ export interface SoilParams {
 
 export interface SoilLayer {
   name: string;
-  z_top: number;
+  /** Cota do topo, se horizontal. */
+  z_top?: number | null;
+  /** Topo por pontos (x, z); tem prioridade sobre z_top. */
+  top_profile?: Array<[number, number]> | null;
   cohesion: number;
   phi_deg: number;
   unit_weight: number;

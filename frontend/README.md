@@ -24,7 +24,7 @@ npm run preview
 ```
 
 ## Recursos incluídos
-- Cena 3D interativa (`OrbitControls`) com talude, camadas horizontais, nível d'água/perfil piezométrico e superfície de ruptura (esférica/elipsoidal).
+- Cena 3D interativa (`OrbitControls`) com talude, camadas horizontais ou inclinadas, nível d'água/perfil piezométrico e superfície de ruptura (esférica/elipsoidal).
 - Exibição opcional de colunas prismáticas coloridas por `m_alpha`, vetores de força (peso, normal e cisalhamento) e seleção por clique.
 - Cálculo no navegador ou por API externa (`/analyze` e `/search`).
 - Gráfico SVG de convergência de `FS` e tabela de iterações.

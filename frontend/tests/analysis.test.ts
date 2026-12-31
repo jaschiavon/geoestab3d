@@ -9,13 +9,15 @@ import {
   parseAnalysisFile,
   sameCase,
 } from "../src/analysis/file.ts";
+import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
+const acads = exemplos.find((e: any) => e.id === 12).entradas;
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.10.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.11.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -55,7 +57,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 3)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 4)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -66,6 +68,9 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     [edited((f) => (f.entradas.grid.ny = 10.5)), /inteiro de 2 a 500/],
     [edited((f) => (f.entradas.layers = [])), /"entradas\.layers"/],
     [edited((f) => (f.entradas.layers = [null])), /entradas\.layers\[1\]/],
+    [edited((f) => delete f.entradas.layers[1].top_profile, acads), /layers\[2\]\.z_top/],
+    [edited((f) => (f.entradas.layers[1].top_profile = [[30, 25]]), acads), /layers\[2\]\.top_profile" deve ser uma lista com 2/],
+    [edited((f) => (f.entradas.layers[2].top_profile[1] = [40, "27"]), acads), /ponto 2.*layers\[3\]\.top_profile/],
     [edited((f) => (f.entradas.pore_pressure = { mode: "drawdown", gamma_water: 9.81, z_water: 6 })), /z_drawdown/],
     [
       edited((f) => (f.entradas.pore_pressure = { mode: "piezometric", gamma_water: 9.81, water_profile: [[0, 1], [2]] })),
@@ -79,8 +84,85 @@ test("recusa arquivos inválidos com mensagem clara", () => {
   for (const [content, message] of cases) assert.throws(() => parseAnalysisFile(content), message);
 });
 
+const fixture = (version: string) =>
+  JSON.parse(readFileSync(new URL(`../../tests/fixtures/analises-${version}.json`, import.meta.url), "utf8"));
+
+test("abre os arquivos salvos na versão 0.10.0", () => {
+  const files = fixture("0.10.0");
+  assert.equal(files.length, 13);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+    assert.deepEqual(file.limites_busca, old.limites_busca);
+  }
+});
+
+test("camadas por pontos: salva, compara e entra no relatório", () => {
+  const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
+  assert.equal(file.versao_formato, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
+  const [s1, s2, s3] = acads.layers;
+  assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
+  assert.ok(!sameCase(acads, { ...acads, layers: [s1, { ...s2, top_profile: [[30, 25], [40, 27.5]] }, s3] }));
+
+  const names = (layers: any[]) => inputRows({ ...acads, layers }).map((r) => r[0]).filter((r) => r.startsWith("Camada"));
+  assert.deepEqual(names([s1, s3, s2]), ["Camada: Solo 1", "Camada: Solo 3", "Camada: Solo 2"]);
+  assert.match(inputRows(acads)[2][1], /\(30; 25\), \(40; 27\), .*c' = 5\.3 kPa/);
+  assert.ok(assumptions(acads, false).some((a) => a.includes("prevalece a de cima")));
+
+  // só com topos horizontais, a ordem é a das cotas, e a primeira camada vai até o terreno
+  const flat = [{ ...s3, top_profile: null, z_top: 4 }, { ...s1, z_top: 8 }];
+  const base = { ...exemplos[0].entradas, layers: flat };
+  assert.deepEqual(inputRows(base).slice(1, 3).map((r) => r[0]), ["Camada: Solo 1", "Camada: Solo 3"]);
+  assert.ok(!inputRows(base).some(([label]) => label.startsWith("Acima")));
+  assert.ok(assumptions(base, false).some((a) => a.includes("vai até o terreno")));
+});
+
+test("faixas das camadas na cena: cortes, afloramento e cruzamento", () => {
+  const layer = (name: string, top: any) => ({
+    name, cohesion: 1, phi_deg: 1, unit_weight: 1, ...(Array.isArray(top) ? { top_profile: top } : { z_top: top }),
+  });
+  const check = (slope: any, layers: any[], x1: number, x2: number, zMin: number) => {
+    const bands = layerBands(slope, layers, x1, x2, zMin);
+    const run = slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180);
+    const ground = (x: number) =>
+      slope.z_base + slope.height * Math.min(1, Math.max(0, (x - slope.x_toe) / run));
+    // em cada x, as faixas reproduzem a regra do núcleo: min(topo, camada de cima, terreno)
+    for (let x = x1 + 0.0137; x < x2; x += 0.0731) {
+      let z = ground(x);
+      const tops = orderLayers(layers).map((l, i) =>
+        i === 0 ? z : (z = Math.min(z, l.top_profile ? profileAt(x, l.top_profile) : l.z_top!))
+      );
+      tops.push(Math.min(z, zMin));
+      layers.forEach((_, i) => {
+        const at = bands.filter((b) => b.layer === i && b.x[0] <= x && x < b.x[1]);
+        const thick = tops[i] - tops[i + 1];
+        if (thick < 1e-3) return;
+        assert.equal(at.length, 1);
+        const t = (x - at[0].x[0]) / (at[0].x[1] - at[0].x[0]);
+        const lerp = ([a, b]: [number, number]) => a + t * (b - a);
+        assert.ok(Math.abs(lerp(at[0].top) - tops[i]) < 1e-9);
+        assert.ok(Math.abs(lerp(at[0].bottom) - tops[i + 1]) < 1e-9);
+        assert.equal(at[0].buried, tops[i] < ground(x) - 1e-6);
+      });
+    }
+    return bands;
+  };
+  const bands = check(acads.slope, acads.layers, 16, 66, 19);
+  assert.ok(bands.filter((b) => b.layer === 1).every((b) => b.x[0] >= 40)); // o solo 2 termina em x = 40
+  // mergulho: B aflora na face e C cruza B em (50; 31)
+  const dip = [layer("A", 35), layer("B", [[34, 27], [50, 31]]), layer("C", [[54, 33], [30, 21]])];
+  check(acads.slope, dip, 16, 66, 19);
+  assert.ok(!layerBands(acads.slope, dip, 16, 66, 19).some((b) => b.layer === 1 && b.x[0] >= 50));
+  // horizontais fora de ordem, com uma camada acima do terreno no pé
+  check(exemplos[0].entradas.slope, [layer("B", 4), layer("A", 8), layer("C", -3)], -14, 26, -6);
+  assert.deepEqual(layerBands(acads.slope, [], 0, 1, 0), []);
+});
+
 test("abre os arquivos salvos na versão 0.9.0", () => {
-  const files = JSON.parse(readFileSync(new URL("../../tests/fixtures/analises-0.9.0.json", import.meta.url), "utf8"));
+  const files = fixture("0.9.0");
   assert.equal(files.length, 8);
   for (const old of files) {
     const file = parseAnalysisFile(JSON.stringify(old));
@@ -118,7 +200,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.10\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.11\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });

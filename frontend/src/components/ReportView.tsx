@@ -134,6 +134,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                 Vista 3D com o ângulo e os itens escolhidos na tela. Vermelho: superfície de ruptura; azul-claro: água e
                 peso das colunas; setas verdes: resistência.{inputs.surcharge && " Laranja: sobrecarga."}
                 {inputs.kh && " Seta roxa: sentido do sismo."}
+                {inputs.layers && " Faixas bege, anil, verde-limão e cinza: camadas, na ordem da tabela."}
               </figcaption>
             </>
           ) : (

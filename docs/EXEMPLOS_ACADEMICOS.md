@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Onze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Treze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -375,3 +375,92 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 
 ### Conferência
 Em argila com `φ = 0` e sem peso próprio, uma faixa carregada rompe por um círculo com centro sobre a sua borda quando `q = 5,52 · c` (Fellenius, 1927). O núcleo, com superfície cilíndrica, reproduz esse valor.
+
+---
+
+## Exemplo 12 — Caso publicado: camadas inclinadas (ACADS 1c)
+
+**Objetivo:** analisar um talude com camadas inclinadas e comparar o FS com valores publicados.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 26.565°; x pé = 30 m; z base = 25 m |
+| Camada: Solo 1 | z_top = 35 m; c' = 0 kPa; φ' = 38°; γ = 19.5 kN/m³ |
+| Camada: Solo 2 | topo por pontos (x; z), em m: (30; 25), (40; 27), (50; 29), (54; 31), (70; 31); c' = 5.3 kPa; φ' = 23°; γ = 19.5 kN/m³ |
+| Camada: Solo 3 | topo por pontos (x; z), em m: (30; 25), (40; 27), (52; 24), (70; 24); c' = 7.2 kPa; φ' = 20°; γ = 19.5 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (33.63; 0; 43.94) m; R = 20.28 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.5231** (6 iterações; 770 colunas ativas; volume 1440.7 m³)
+
+A superfície é a crítica da busca, com centro e raio arredondados.
+
+### Topo por pontos
+* **Pontos:** o topo é formado por trechos retos entre os pontos `(x; z)`. Antes do primeiro e depois do último, a cota é constante. Na direção y, o topo não varia.
+* **Ordem:** as camadas são informadas de cima para baixo. Onde duas se cruzam, prevalece a de cima.
+* **Fim de uma camada:** de x = 30 m a 40 m, os topos dos solos 2 e 3 coincidem. Nesse trecho, o solo 2 tem espessura zero: ele termina em x = 40 m.
+
+### Comparação com a literatura
+Problema 1(c) da ACADS (Giam e Donald, 1989):
+
+| Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
+| :--- | :---: | :---: |
+| 2D, circular | 1.405 (Slide) | 1.403 |
+| 3D, esférica | 1.519 (Slide3); 1.51 (Scoops3D e CLARA-W) | 1.523 |
+
+* Os valores do Slide, do Scoops3D e do CLARA-W vêm do manual do Scoops3D (USGS, *Techniques and Methods* 14-A1); os do Slide3, do manual de verificação da Rocscience.
+* O valor 2D do GeoLEM3D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
+
+### Atividade
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.5226, com malha mais fina que a do exemplo. Compare com a tabela.
+2. Volte ao exemplo e dê ao solo 2 os parâmetros do solo 3. O FS deve ser 1.5079. Por que ele muda tão pouco? Na aba **Didático**, veja em quantas colunas a **Camada na base** é o solo 2.
+3. Volte ao exemplo e troque os topos inclinados por horizontais: solo 2 em z = 29 m e solo 3 em z = 24 m. O FS deve ser 1.4871. Com 27 m e 26 m, deve ser 1.5787. O que se perde ao aproximar camadas inclinadas por horizontais?
+4. Volte ao exemplo e use **↓** para passar o solo 2 para baixo do solo 3. O FS deve ser 1.6713, com um aviso. Que camada desapareceu da cena 3D, e por quê?
+
+### Referências
+* Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report No. 8/1989, Monash University. O relatório não foi consultado; os dados vêm dos manuais abaixo. Confira o original antes de citá-lo.
+
+---
+
+## Exemplo 13 — Caso publicado: camadas inclinadas e sismo (ACADS 1d)
+
+**Objetivo:** ver o efeito do sismo no talude do Exemplo 12 e comparar o FS com valores publicados.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 26.565°; x pé = 30 m; z base = 25 m |
+| Camada: Solo 1 | z_top = 35 m; c' = 0 kPa; φ' = 38°; γ = 19.5 kN/m³ |
+| Camada: Solo 2 | topo por pontos (x; z), em m: (30; 25), (40; 27), (50; 29), (54; 31), (70; 31); c' = 5.3 kPa; φ' = 23°; γ = 19.5 kN/m³ |
+| Camada: Solo 3 | topo por pontos (x; z), em m: (30; 25), (40; 27), (52; 24), (70; 24); c' = 7.2 kPa; φ' = 20°; γ = 19.5 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.15 |
+| Superfície | Esfera: centro (34.02; 0; 44.5) m; R = 20.84 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.0973** (6 iterações; 776 colunas ativas; volume 1606.2 m³)
+
+Sem sismo, na mesma superfície, FS = 1.5271. O site mostra os dois valores. A superfície é a crítica da busca, com centro e raio arredondados.
+
+### Comparação com a literatura
+Problema 1(d) da ACADS (Giam e Donald, 1989):
+
+| Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
+| :--- | :---: | :---: |
+| 2D, circular | 1.014 (Slide) | 1.014 |
+| 3D, esférica | 1.093 (Slide3); 1.09 (Scoops3D e CLARA-W) | 1.097 |
+
+As fontes são as do Exemplo 12.
+
+### Atividade
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0969. Compare a posição e o raio com os da busca do Exemplo 12: a superfície ficou maior ou menor?
+2. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.5271, 1.3561, 1.2152, 1.0973 e 0.9974.
+3. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície. O valor esperado é cerca de 0.199. Compare com o do Exemplo 10.
+4. Escolha **Nível d'água por pontos**, com (30; 25) e (50; 31). O FS deve ser 0.8795, e sem sismo, 1.2437. Qual dos dois reduz mais o FS: a água ou o sismo?
+
+### Referências
+* Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report No. 8/1989, Monash University. O relatório não foi consultado; os dados vêm dos manuais abaixo. Confira o original antes de citá-lo.

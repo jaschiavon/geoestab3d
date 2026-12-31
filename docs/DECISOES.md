@@ -151,3 +151,11 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Como:** a primeira camada passa a ir até o terreno, em peso e resistência, com aviso. Vale também para camadas horizontais (escolha do usuário).
 * **Consequência:** o FS muda só nas análises em que isso ocorria. Exemplo de teste: de `0.4193` para `0.4521`. Ao abrir um arquivo antigo afetado, o site avisa que o FS recalculado difere do salvo (`D019`).
 * **Alternativa descartada:** corrigir só com camadas inclinadas, mantendo o erro nas horizontais.
+
+### D024 — Camadas inclinadas no site, no arquivo e no relatório
+* **Data:** 2026-12-31
+* **Painel:** cada camada tem topo **horizontal** ou **por pontos**. Com algum topo por pontos, aparecem botões para mudar a ordem, porque ela define qual camada prevalece (`D022`). Ao passar o primeiro topo para pontos, a lista é posta na ordem das cotas, que era a que valia até ali.
+* **Cena 3D:** as camadas aparecem como faixas coloridas nas laterais do talude, com o topo no interior, já cortadas pelo terreno e pela camada de cima. A câmera passa a acompanhar a posição e o comprimento do talude; antes, um talude longe da origem ficava fora da vista. Mudar a geometria do talude volta a vista ao enquadramento inicial.
+* **Arquivo:** formato `3`, em que a camada pode ter `top_profile` no lugar de `z_top`. Os formatos `1` e `2` continuam abrindo. A versão 0.10.0 recusa o formato `3`.
+* **Relatório:** camadas na ordem do cálculo, com os pontos do topo. Foi retirada a linha que dizia que o solo acima da primeira camada usava o peso do solo homogêneo, incorreta desde a `D023`.
+* **Testes:** `tests/fixtures/analises-0.10.0.json` guarda 13 análises geradas pelo código da tag `etapa-8`. Uma delas é afetada pela `D023` e confere o aviso de FS diferente.

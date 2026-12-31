@@ -39,7 +39,7 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, surcharge: 
   return JSON.stringify([
     [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
     [soil.cohesion, soil.phi_deg, soil.unit_weight],
-    layers?.map((l) => [l.z_top, l.cohesion, l.phi_deg, l.unit_weight]) ?? null,
+    layers?.map((l) => [l.top_profile ?? l.z_top, l.cohesion, l.phi_deg, l.unit_weight]) ?? null,
     !pore || pore.mode === "none"
       ? null
       : pore.mode === "ru"

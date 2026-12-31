@@ -10,8 +10,9 @@ import type {
 
 /** Arquivo JSON da análise: guarda as entradas; os resultados são recalculados ao abrir. */
 export const FILE_FORMAT = "geolem3d-analise";
-// 1: até a 0.9.0. 2: acrescenta "kh", "surcharge" e "fs_sem_sismo", todos opcionais.
-export const FILE_VERSION = 2;
+// 1: até a 0.9.0. 2 (0.10.0): acrescenta "kh", "surcharge" e "fs_sem_sismo", todos opcionais.
+// 3: a camada pode ter "top_profile" no lugar de "z_top".
+export const FILE_VERSION = 3;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -79,7 +80,13 @@ export function normalizeCase({
       refine_subdiv: grid.refine_subdiv,
     },
   };
-  if (layers) out.layers = layers.map((l) => ({ name: l.name, z_top: l.z_top, ...soilOf(l) }));
+  if (layers) {
+    out.layers = layers.map((l) => ({
+      name: l.name,
+      ...(l.top_profile ? { top_profile: l.top_profile } : { z_top: l.z_top }),
+      ...soilOf(l),
+    }));
+  }
   if (pore && pore.mode !== "none") out.pore_pressure = normalizePore(pore);
   if (kh) out.kh = kh;
   if (surcharge?.q) out.surcharge = { q: surcharge.q, x_start: surcharge.x_start, x_end: surcharge.x_end };
@@ -174,6 +181,15 @@ function list(value: unknown, path: string, min: number): unknown[] {
   return value;
 }
 
+function points(value: unknown, path: string): Array<[number, number]> {
+  return list(value, path, 2).map((pt, i) => {
+    if (!Array.isArray(pt) || pt.length !== 2 || !pt.every((v) => typeof v === "number" && Number.isFinite(v))) {
+      throw new Error(`Arquivo inválido: o ponto ${i + 1} de "${path}" deve ter x e cota.`);
+    }
+    return [pt[0], pt[1]];
+  });
+}
+
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
 function parseSoil(obj: Dict, path: string): SoilParams {
@@ -197,12 +213,7 @@ function parsePore(value: unknown): PorePressureParams | undefined {
     pore.z_water = num(p, "z_water", path);
     pore.z_drawdown = num(p, "z_drawdown", path);
   } else if (p.water_profile != null) {
-    pore.water_profile = list(p.water_profile, `${path}.water_profile`, 2).map((pt, i) => {
-      if (!Array.isArray(pt) || pt.length !== 2 || !pt.every((v) => typeof v === "number" && Number.isFinite(v))) {
-        throw new Error(`Arquivo inválido: o ponto ${i + 1} de "${path}.water_profile" deve ter x e cota.`);
-      }
-      return [pt[0], pt[1]] as [number, number];
-    });
+    pore.water_profile = points(p.water_profile, `${path}.water_profile`);
   } else {
     pore.z_water = num(p, "z_water", path);
   }
@@ -232,7 +243,11 @@ function parseCase(value: unknown): CaseInputs {
       : list(e.layers, "entradas.layers", 1).map((item, i): SoilLayer => {
           const path = `entradas.layers[${i + 1}]`;
           const l = dict(item, path);
-          return { name: text(l.name, 100), z_top: num(l, "z_top", path), ...parseSoil(l, path) };
+          const top =
+            l.top_profile != null
+              ? { top_profile: points(l.top_profile, `${path}.top_profile`) }
+              : { z_top: num(l, "z_top", path) };
+          return { name: text(l.name, 100), ...top, ...parseSoil(l, path) };
         });
   return normalizeCase({
     slope: {

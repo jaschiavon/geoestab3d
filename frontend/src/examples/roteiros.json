@@ -116,6 +116,57 @@
         "surcharge": {"q": 20, "x_start": 10, "x_end": 20}
       },
       "gabarito": {"fs": 1.513404, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
+    },
+    {
+      "id": 12,
+      "titulo": "Caso publicado: camadas inclinadas (ACADS 1c)",
+      "objetivo": "Analisar um talude com camadas inclinadas e comparar o FS com valores publicados.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 26.565, "x_toe": 30, "z_base": 25},
+        "soil": {"cohesion": 0, "phi_deg": 38, "unit_weight": 19.5},
+        "layers": [
+          {"name": "Solo 1", "z_top": 35, "cohesion": 0, "phi_deg": 38, "unit_weight": 19.5},
+          {
+            "name": "Solo 2",
+            "top_profile": [[30, 25], [40, 27], [50, 29], [54, 31], [70, 31]],
+            "cohesion": 5.3, "phi_deg": 23, "unit_weight": 19.5
+          },
+          {
+            "name": "Solo 3",
+            "top_profile": [[30, 25], [40, 27], [52, 24], [70, 24]],
+            "cohesion": 7.2, "phi_deg": 20, "unit_weight": 19.5
+          }
+        ],
+        "surface": {"type": "sphere", "x0": 33.63, "y0": 0, "z0": 43.94, "radius": 20.28},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.523068, "iterations": 6, "n_active_columns": 770, "total_volume": 1440.71}
+    },
+    {
+      "id": 13,
+      "titulo": "Caso publicado: camadas inclinadas e sismo (ACADS 1d)",
+      "objetivo": "Ver o efeito do sismo no talude do Exemplo 12 e comparar o FS com valores publicados.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 26.565, "x_toe": 30, "z_base": 25},
+        "soil": {"cohesion": 0, "phi_deg": 38, "unit_weight": 19.5},
+        "layers": [
+          {"name": "Solo 1", "z_top": 35, "cohesion": 0, "phi_deg": 38, "unit_weight": 19.5},
+          {
+            "name": "Solo 2",
+            "top_profile": [[30, 25], [40, 27], [50, 29], [54, 31], [70, 31]],
+            "cohesion": 5.3, "phi_deg": 23, "unit_weight": 19.5
+          },
+          {
+            "name": "Solo 3",
+            "top_profile": [[30, 25], [40, 27], [52, 24], [70, 24]],
+            "cohesion": 7.2, "phi_deg": 20, "unit_weight": 19.5
+          }
+        ],
+        "kh": 0.15,
+        "surface": {"type": "sphere", "x0": 34.02, "y0": 0, "z0": 44.5, "radius": 20.84},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.097304, "iterations": 6, "n_active_columns": 776, "total_volume": 1606.24}
     }
   ],
   "busca": {

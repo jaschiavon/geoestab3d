@@ -253,6 +253,9 @@ details > summary {
   border-radius: 8px;
   padding: 8px;
 }
+.layer-points {
+  margin: 6px 0 8px;
+}
 .layer-title {
   display: flex;
   gap: 6px;
@@ -260,6 +263,7 @@ details > summary {
 }
 .layer-title input {
   flex: 1;
+  min-width: 0;
   background: #1e293b;
   border: 1px solid #334155;
   color: #f8fafc;
@@ -307,6 +311,9 @@ button:disabled {
   color: #f87171;
   font-size: 16px;
   padding: 0 4px;
+}
+.btn-move {
+  color: #94a3b8;
 }
 .btn-link {
   background: transparent;
