@@ -7,6 +7,7 @@ import math
 from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from backend.drawdown import UnstableBeforeDrawdownError, validate_staged
 from backend.geometry import discretize_ellipsoid, layer_warnings, loads_are_symmetric, slope_elevation, validate_loads
 from backend.models import (
     AutoSearchConfig,
@@ -26,10 +27,20 @@ from backend.models import (
 from backend.solver import (
     Bishop3DError,
     solve_bishop_3d,
-    solve_bishop_3d_columns,
+    solve_surface_columns,
     solve_bishop_3d_ellipsoid,
     surcharge_warnings,
 )
+
+
+def _unstable_warning(count: int) -> List[str]:
+    """Aviso sobre superfícies fora da busca por serem instáveis já antes do rebaixamento."""
+    if not count:
+        return []
+    return [
+        f"{count} superfícies têm FS menor que 1 antes do rebaixamento e ficaram fora da busca. "
+        "Verifique primeiro a estabilidade com o nível inicial."
+    ]
 
 
 def grid_search_critical_surface(
@@ -48,7 +59,9 @@ def grid_search_critical_surface(
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
     validate_loads(slope, kh, surcharge)
+    validate_staged(soil, layers, pore_pressure, kh)
     candidates: List[SurfaceCandidateResult] = []
+    n_unstable = 0
     best_result: Optional[Bishop3DResult] = None
     best_candidate: Optional[SurfaceCandidateResult] = None
 
@@ -97,7 +110,8 @@ def grid_search_critical_surface(
                                 kh=kh,
                                 surcharge=surcharge,
                             )
-                    except (Bishop3DError, ValueError):
+                    except (Bishop3DError, ValueError) as exc:
+                        n_unstable += isinstance(exc, UnstableBeforeDrawdownError)
                         n_discarded += 1
                         continue
 
@@ -124,7 +138,7 @@ def grid_search_critical_surface(
 
     if best_candidate is None or best_result is None:
         raise Bishop3DError(
-            "Nenhuma superfície válida encontrada na grade informada."
+            " ".join(["Nenhuma superfície válida encontrada na grade informada.", *_unstable_warning(n_unstable)])
         )
 
     candidates.sort(key=lambda c: c.fs)
@@ -140,6 +154,7 @@ def grid_search_critical_surface(
         n_valid=len(candidates),
         n_discarded=n_discarded,
         critical_result=best_result,
+        warnings=_unstable_warning(n_unstable),
     )
 
 
@@ -175,8 +190,7 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
         if rem > 0.0:
             xs.append(x)
             half_y = max(half_y, s.ry * math.sqrt(rem))
-    crest = slope.x_toe + slope.height / math.tan(math.radians(slope.slope_angle_deg))
-    if len(xs) < 2 or xs[-1] <= slope.x_toe or xs[0] >= crest:  # não corta a face do talude
+    if len(xs) < 2 or xs[-1] <= slope.x_toe or xs[0] >= slope.x_crest:  # não corta a face do talude
         return None
 
     def divisions(full: float, part: float) -> int:
@@ -279,14 +293,15 @@ def _minimize(
 def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
     """Repete a busca com cada proporção de RY_RATIOS e fica com o menor FS."""
     results = []
+    error = None
     for ratio in RY_RATIOS:
         try:
             single = replace(config, ry_ratio=ratio, try_ry_ratios=False)
             results.append((ratio, auto_search_critical_surface(config=single, **problem)))
-        except Bishop3DError:
-            continue
+        except Bishop3DError as exc:
+            error = exc
     if not results:
-        raise Bishop3DError("Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites.")
+        raise error
     ratio, best = min(results, key=lambda r: r[1].critical.fs)
     warnings = list(best.warnings)
     if ratio in (RY_RATIOS[0], RY_RATIOS[-1]):
@@ -319,6 +334,7 @@ def auto_search_critical_surface(
 ) -> GridSearchResult:
     """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo."""
     validate_loads(slope, kh, surcharge)
+    validate_staged(soil, layers, pore_pressure, kh)
     if config.try_ry_ratios:
         return _search_ry_ratios(
             config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
@@ -331,6 +347,7 @@ def auto_search_critical_surface(
     symmetric = loads_are_symmetric(surcharge, y0)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}
+    unstable = set()
 
     def solve(point: Point, cells: int) -> Optional[Evaluation]:
         x0, z0, z_low = point
@@ -345,19 +362,24 @@ def auto_search_critical_surface(
         if mesh is None:
             return None
         try:
-            columns, volume, weight = discretize_ellipsoid(
-                slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
-                layers=layers, pore_pressure=pore_pressure, half=half, kh=kh, surcharge=surcharge,
+            res = solve_surface_columns(
+                lambda pore: discretize_ellipsoid(
+                    slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
+                    layers=layers, pore_pressure=pore, half=half, kh=kh, surcharge=surcharge,
+                ),
+                slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure, kh=kh,
+                accept=lambda cols: (
+                    len(cols) * (2 if half else 1) >= MIN_COLUMNS
+                    and max(c.height for c in cols) >= MIN_DEPTH_RATIO * slope.height
+                ),
+                fs_init=fs_init, tol=tol, max_iter=max_iter,
             )
-            n_active = len(columns) * (2 if half else 1)
-            if n_active < MIN_COLUMNS or max(c.height for c in columns) < MIN_DEPTH_RATIO * slope.height:
-                return None
-            res = solve_bishop_3d_columns(
-                columns, soil, volume, weight, fs_init=fs_init, tol=tol, max_iter=max_iter
-            )
+        except UnstableBeforeDrawdownError:
+            unstable.add(point)
+            return None
         except Bishop3DError:
             return None
-        if not res.converged:
+        if res is None or not res.converged:
             return None
         res.surface_type = config.surface_type
         cand = SurfaceCandidateResult(
@@ -392,7 +414,10 @@ def auto_search_critical_surface(
         if found is not None:
             finals.append((found, point))
     if not finals:
-        raise Bishop3DError("Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites.")
+        raise Bishop3DError(
+            " ".join(_unstable_warning(len(unstable)))
+            or "Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites."
+        )
     finals.sort(key=lambda f: f[0][0].fs)
     found, best = finals[0]
 
@@ -418,6 +443,7 @@ def auto_search_critical_surface(
 
     warnings += layer_warnings(found[1].columns, soil, layers)
     warnings += surcharge_warnings(found[1].columns, surcharge)
+    warnings += _unstable_warning(len(unstable))
 
     n_valid = sum(v is not None for v in cache.values())
     return GridSearchResult(

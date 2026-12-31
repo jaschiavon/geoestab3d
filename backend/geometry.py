@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
+from dataclasses import replace
 from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -17,11 +19,21 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    check_drawdown_levels,
 )
 
 
 def slope_elevation(x: float, slope: SlopeParams) -> float:
-    """Retorna a cota z do terreno em x para um talude simples."""
+    """Retorna a cota z do terreno em x."""
+    if slope.profile is not None:
+        points = slope.profile  # já em ordem crescente de x
+        k = bisect_right(points, (x, math.inf))
+        if k == 0:
+            return points[0][1]
+        if k == len(points):
+            return points[-1][1]
+        (x1, z1), (x2, z2) = points[k - 1], points[k]
+        return z1 + (x - x1) / (x2 - x1) * (z2 - z1)
     tan_beta = math.tan(math.radians(slope.slope_angle_deg))
     x_crest = slope.x_toe + slope.height / tan_beta
     if x <= slope.x_toe:
@@ -64,6 +76,8 @@ def profile_elevation(x: float, profile: Sequence[Tuple[float, float]]) -> float
 
 def water_elevation(x: float, pore_pressure: Optional[PorePressureParams]) -> float | None:
     """Retorna a cota do nível d'água em x (apenas para mode='piezometric')."""
+    if pore_pressure is not None and pore_pressure.mode == "drawdown_staged":
+        raise ValueError("O rebaixamento em três estágios deve ser resolvido estágio a estágio.")
     if pore_pressure is None or pore_pressure.mode != "piezometric":
         return None
     if pore_pressure.water_profile:
@@ -79,12 +93,13 @@ def drawdown_pore_pressure(
     Sem dissipação de poropressão: no trecho exposto da face, o nível acompanha o terreno, ou seja,
     z_w = min(z_initial, max(terreno, z_final)). A água externa acima de z_final desaparece.
     """
-    if z_initial is None or z_final is None:
-        raise ValueError("Para o rebaixamento rápido, informe os níveis inicial (z_water) e final (z_drawdown).")
-    if not (math.isfinite(z_initial) and math.isfinite(z_final)):
-        raise ValueError("Os níveis d'água inicial e final devem ser números finitos.")
-    if z_final > z_initial:
-        raise ValueError("No rebaixamento, o nível d'água final não pode ser maior que o inicial.")
+    check_drawdown_levels(z_initial, z_final)
+    if slope.profile is not None:
+        xs = {x for x, _ in slope.profile}
+        for (x1, z1), (x2, z2) in zip(slope.profile[:-1], slope.profile[1:]):
+            xs |= {x1 + (z - z1) / (z2 - z1) * (x2 - x1) for z in (z_final, z_initial) if z1 < z < z2}
+        water = tuple((x, min(z_initial, max(slope_elevation(x, slope), z_final))) for x in sorted(xs))
+        return PorePressureParams("piezometric", water_profile=water, gamma_water=gamma_water)
     tan_beta = math.tan(math.radians(slope.slope_angle_deg))
     points = {}
     for level in (z_final, z_initial):
@@ -141,6 +156,8 @@ def _sorted_layers(soil: SoilParams, layers: Optional[Sequence[SoilLayer]]) -> L
                 cohesion=soil.cohesion,
                 phi_deg=soil.phi_deg,
                 unit_weight=soil.unit_weight,
+                c_r=soil.c_r,
+                phi_r_deg=soil.phi_r_deg,
             )
         ]
     if any(lyr.top_profile for lyr in layers):
@@ -194,8 +211,8 @@ def layer_warnings(
 
 def _column_weight_and_base_soil(
     z_base: float, z_top: float, area_plan: float, strata: Strata
-) -> Tuple[float, float, float, str]:
-    """Integra o peso da coluna através das camadas e obtém (c', phi', nome) na base."""
+) -> Tuple[float, SoilLayer]:
+    """Integra o peso da coluna através das camadas e obtém a camada na base."""
     weight = 0.0
     base_layer = strata[-1][1]
     for idx, (layer_top, lyr) in enumerate(strata):
@@ -206,7 +223,7 @@ def _column_weight_and_base_soil(
             weight += (seg_top - seg_bot) * area_plan * lyr.unit_weight
         if layer_bottom <= z_base <= layer_top:
             base_layer = lyr
-    return weight, base_layer.cohesion, base_layer.phi_deg, base_layer.name
+    return weight, base_layer
 
 
 def _column_pore_pressure(
@@ -236,7 +253,7 @@ def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeP
         raise ValueError("O coeficiente sísmico horizontal kh deve estar em [0, 1).")
     if surcharge is None:
         return
-    x_crest = slope.x_toe + slope.height / math.tan(math.radians(slope.slope_angle_deg))
+    x_crest = slope.x_crest
     if surcharge.x_start < x_crest - CREST_TOL:
         raise ValueError(
             f"A sobrecarga deve ficar na crista: o x inicial ({surcharge.x_start:g} m) é menor que "
@@ -260,6 +277,21 @@ def _column_centroid(z_base: float, z_top: float, strata: Strata) -> float:
             weight += part
             moment += part * 0.5 * (seg_top + seg_bot)
     return moment / weight
+
+
+def with_water_level(
+    columns: Sequence[ColumnData], slope: SlopeParams, x0: float, z0: float, pore_pressure: PorePressureParams
+) -> List[ColumnData]:
+    """Cópia das colunas com outra condição de água, sem refazer a geometria da cunha."""
+    changed = []
+    for c in columns:
+        area_plan = c.dx * c.dy
+        load, resisting = _external_water(
+            c.x, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure
+        )
+        u = _column_pore_pressure(c.x, c.z_base, c.weight, area_plan, pore_pressure)
+        changed.append(replace(c, pore_pressure=u, water_load=load, water_resisting=resisting))
+    return changed
 
 
 def _extra_loads(
@@ -332,7 +364,7 @@ def _eval_ellipsoid_column(
 
     area_plan = dx * dy
     volume = h * area_plan
-    weight, cohesion, phi_deg, layer_name = _column_weight_and_base_soil(
+    weight, base_layer = _column_weight_and_base_soil(
         z_base=z_base,
         z_top=z_top,
         area_plan=area_plan,
@@ -376,10 +408,12 @@ def _eval_ellipsoid_column(
         sin_alpha_x=sin_alpha_x,
         cos_theta=cos_theta,
         is_refined=is_refined,
-        cohesion=cohesion,
-        phi_deg=phi_deg,
+        cohesion=base_layer.cohesion,
+        phi_deg=base_layer.phi_deg,
         pore_pressure=u,
-        layer_name=layer_name,
+        layer_name=base_layer.name,
+        c_r=base_layer.c_r,
+        phi_r_deg=base_layer.phi_r_deg,
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
@@ -577,7 +611,7 @@ def discretize_cylinder(
 
         volume = h * area_plan
         strata = _strata_at(x, ordered_layers)
-        weight, cohesion, phi_deg, layer_name = _column_weight_and_base_soil(
+        weight, base_layer = _column_weight_and_base_soil(
             z_base=z_base,
             z_top=z_top,
             area_plan=area_plan,
@@ -613,10 +647,12 @@ def discretize_cylinder(
             alpha_y_deg=0.0,
             sin_alpha_x=sin_alpha,
             cos_theta=cos_alpha,
-            cohesion=cohesion,
-            phi_deg=phi_deg,
+            cohesion=base_layer.cohesion,
+            phi_deg=base_layer.phi_deg,
             pore_pressure=u,
-            layer_name=layer_name,
+            layer_name=base_layer.name,
+            c_r=base_layer.c_r,
+            phi_r_deg=base_layer.phi_r_deg,
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
@@ -646,17 +682,11 @@ def reference_wedge_volume_mc(
     x = sphere.x0 + u[inside]
     z_base = sphere.z0 - np.sqrt(rem[inside])
 
-    tan_beta = math.tan(math.radians(slope.slope_angle_deg))
-    x_crest = slope.x_toe + slope.height / tan_beta
-    z_top = np.where(
-        x <= slope.x_toe,
-        slope.z_base,
-        np.where(
-            x >= x_crest,
-            slope.z_base + slope.height,
-            slope.z_base + (x - slope.x_toe) * tan_beta,
-        ),
+    points = slope.profile or (
+        (slope.x_toe, slope.z_base),
+        (slope.x_crest, slope.z_base + slope.height),
     )
+    z_top = np.interp(x, [p[0] for p in points], [p[1] for p in points])
     heights = np.maximum(0.0, z_top - z_base)
     box_area = (2.0 * r) ** 2
     return float(box_area * (heights.sum() / n_samples))

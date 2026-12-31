@@ -190,3 +190,32 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `4`, em que a sobrecarga pode ter `length` e `y_center`, e os limites da busca, `try_ry_ratios`. Os formatos `1` a `3` continuam abrindo. A versão 0.11.0 recusa o formato `4`.
 * **Relatório:** informa o comprimento, o centro e, se a carga estiver fora do centro da cunha, que o giro em planta não é considerado.
 * **Testes:** `tests/fixtures/analises-0.11.0.json` guarda 14 análises geradas pelo código da tag `etapa-9`.
+
+### D027 — Face do talude por pontos
+* **Data:** 2026-12-31
+* **Motivo:** Analisar taludes com bermas e mais de uma inclinação, como os dos casos publicados de rebaixamento rápido.
+* **Como:** campo opcional `profile` no talude, com pontos `(x, z)`, trechos retos e cota constante além dos extremos. Altura, pé, base e inclinação média são calculados pelos pontos. Sem ele, o talude continua dado por altura e ângulo, e os resultados não mudam.
+* **Restrições:** a face sobe ou fica horizontal no sentido +x, sem trechos verticais. A sobrecarga continua só na crista, que é o patamar mais alto.
+* **Busca:** a faixa usa a altura total e a inclinação média. Em um talude com berma, o mínimo não ficou acima do de uma varredura densa.
+* **Validação:** face reta dividida em pontos, igual ao talude simples; talude com berma todo submerso, equivalente ao seco com `γ' = γ − γw`.
+
+### D028 — Rebaixamento rápido não drenado, em três estágios
+* **Data:** 2026-12-31
+* **Complementa:** D018, que havia descartado a análise em estágios. O modo em tensões efetivas continua disponível e é o padrão.
+* **Método (escolha do usuário):** Duncan, Wright e Wong (1990), adotado pelo USACE (EM 1110-2-1902, 2003). Estágio 1: `σ'fc` e `τfc` na base das colunas, com o nível inicial. Estágio 2: resistência não drenada, interpolada conforme `Kc` entre as envoltórias de `Kc = 1` e de `Kc = Kf`. Estágio 3: resistência drenada onde ela for menor; dá o FS da análise.
+* **Entradas:** modo `drawdown_staged`, com `z_water` e `z_drawdown`, e envoltória R (`c_r`, `phi_r_deg`) por solo ou camada. Solo sem `c_R` e `φ_R` é drenante nos três estágios; ao menos um deve ter.
+* **Água:** níveis horizontais antes e depois. No estágio 3 e nos solos drenantes, a poropressão é a do nível final, como no exemplo do USACE.
+* **Tensões não positivas:** se `σ'3` for nula ou negativa, vale a menor das duas envoltórias.
+* **Talude instável no estágio 1 (`FS < 1`):** a análise é recusada, porque as tensões de adensamento ficariam acima da envoltória. A busca descarta essas superfícies e avisa.
+* **Escolhas do usuário:** não combina com sismo; a sobrecarga atua nos três estágios.
+* **Validação publicada, em 2D:**
+
+| Caso | GeoLEM3D | Referência |
+|---|---|---|
+| USACE, apêndice G (Bishop), estágios 1, 2 e 3 | 2,20; 1,51; 1,43 | 2,20; 1,52; 1,44 |
+| Pilarcitos, com busca do círculo crítico | 1,04 | 1,05 |
+
+* **Outras conferências:** `xslope` 1.2.2, em 2D, em 8 casos com berma, camadas e sobrecarga, com diferença de até 0,15% em cada estágio; integração numérica independente, em 3D, em 8 casos, com diferença de até 0,4%.
+* **Fontes:** o apêndice G foi consultado no texto do manual; a geometria da USACE veio de um exemplo do GeoStudio, e a cota da crista (110 ft) foi deduzida da inclinação média de 2,84H:1V citada no manual. A de Pilarcitos está em artigo da ISSMGE (*Rapid Drawdown Analysis using Strength Reduction*, p. 829–832). O artigo de 1990 foi consultado por meio dessas fontes; confira o original antes de citá-lo.
+* **Casos fora:** Walter Bouldin e Pumped Storage, porque só foi encontrada a geometria em figura, sem coordenadas.
+* **Lacuna:** não foi encontrado caso 3D publicado com esse método e superfície elipsoidal com dados completos.
