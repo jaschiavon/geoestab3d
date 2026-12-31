@@ -24,6 +24,7 @@ Endereço: `https://jaschiavon.github.io/geolem3d/`. A atualização pode levar 
 * O caso seco padrão com malha `50×50` retorna **`FS = 1.6441`** (1.644087) e 972 colunas.
 * **Buscar superfície crítica** lista as candidatas, e **Aplicar** atualiza a cena 3D.
 * A aba **Didático** mostra os valores da coluna clicada.
+* **Salvar análise** e **Abrir análise** mantêm o FS, e **Gerar relatório** abre a prévia de impressão.
 
 ## 4. Opcional: usar a API FastAPI
 Para calcular em um servidor, informe a URL em **URL de API externa** no painel esquerdo, ou defina `VITE_API_URL` antes do build. Os arquivos `Dockerfile` e `render.yaml` continuam disponíveis para isso.

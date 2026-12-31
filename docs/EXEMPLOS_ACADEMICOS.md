@@ -6,6 +6,7 @@ Nove roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, cr
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
 2. Em **Exemplos → Carregar exemplo**, escolha o roteiro. O site preenche as entradas, calcula e mostra o FS esperado.
 3. Se alterar alguma entrada, o seletor passa a **Dados próprios**. Carregue o exemplo de novo para voltar ao ponto de partida.
+4. Em **Arquivo e relatório**, use **Salvar análise** para guardar as entradas em um arquivo JSON, **Abrir análise** para retomá-las e **Gerar relatório** para imprimir ou salvar em PDF. Título, autor e observações são opcionais.
 
 Em telas com menos de 1100 px, use os botões **Dados** e **Resultados**, no topo, para abrir e fechar os painéis. Recomenda-se uma tela de pelo menos 768 px; no celular, o painel aberto cobre a cena 3D.
 

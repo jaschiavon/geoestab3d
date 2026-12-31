@@ -1,0 +1,112 @@
+import type { CaseInputs } from "../examples";
+import type { AnalyzeResponse, DrawdownComparison, SearchLimits, SearchResponse } from "../types/geolem";
+import type { Identification } from "./file";
+
+/** Cópia congelada da análise no momento em que o relatório foi pedido. */
+export interface ReportData {
+  version: string;
+  date: Date;
+  identification: Identification;
+  /** Título do exemplo acadêmico, quando as entradas correspondem a um. */
+  exampleTitle?: string;
+  inputs: CaseInputs;
+  result: AnalyzeResponse;
+  drawdown: DrawdownComparison | null;
+  /** Só quando a busca foi feita com as entradas atuais. */
+  search: SearchResponse | null;
+  limits: SearchLimits;
+  /** PNG da cena 3D; null sem WebGL. */
+  image: string | null;
+}
+
+export type Row = [string, string];
+
+const solo = (c: { cohesion: number; phi_deg: number; unit_weight: number }) =>
+  `c' = ${c.cohesion} kPa; φ' = ${c.phi_deg}°; γ = ${c.unit_weight} kN/m³`;
+
+/** Arredonda sem deixar zeros à direita (superfícies vindas da busca têm muitas casas). */
+const n = (v: number | null | undefined) => (v == null ? "—" : String(Number(v.toFixed(3))));
+
+export function inputRows({ slope, soil, layers, pore_pressure: p, surface: s, grid }: CaseInputs): Row[] {
+  const rows: Row[] = [
+    ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
+  ];
+  if (layers?.length) {
+    const sorted = [...layers].sort((a, b) => b.z_top - a.z_top);
+    for (const l of sorted) rows.push([`Camada: ${l.name}`, `topo em z = ${l.z_top} m; ${solo(l)}`]);
+    if (sorted[0].z_top < slope.z_base + slope.height) {
+      rows.push([`Acima de z = ${sorted[0].z_top} m`, `sem camada definida; peso calculado com γ = ${soil.unit_weight} kN/m³`]);
+    }
+  } else {
+    rows.push(["Solo", solo(soil)]);
+  }
+
+  if (!p || p.mode === "none") rows.push(["Poropressão", "Seco"]);
+  else if (p.mode === "ru") rows.push(["Poropressão", `Coeficiente ru = ${p.ru}`]);
+  else if (p.mode === "drawdown") {
+    rows.push([
+      "Poropressão",
+      `Rebaixamento rápido: nível inicial = ${p.z_water} m; nível final = ${p.z_drawdown} m; γw = ${p.gamma_water} kN/m³`,
+    ]);
+  } else if (p.water_profile) {
+    const points = [...p.water_profile].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`);
+    rows.push(["Poropressão", `Nível d'água por pontos (x; cota), em m: ${points.join(", ")}; γw = ${p.gamma_water} kN/m³`]);
+  } else {
+    rows.push(["Poropressão", `Nível d'água horizontal em z = ${p.z_water} m; γw = ${p.gamma_water} kN/m³`]);
+  }
+
+  const center = `centro (${n(s.x0)}; ${n(s.y0)}; ${n(s.z0)}) m`;
+  rows.push([
+    "Superfície",
+    s.type === "sphere"
+      ? `Esfera: ${center}; R = ${n(s.radius)} m`
+      : `Elipsoide: ${center}; rx = ${n(s.rx)} m; ry = ${n(s.ry)} m; rz = ${n(s.rz)} m`,
+  ]);
+  rows.push(["Malha", `${grid.nx} × ${grid.ny}, ${grid.refine_border ? "com" : "sem"} refino de borda`]);
+  return rows;
+}
+
+const LIMITS: Array<[string, keyof SearchLimits, keyof SearchLimits]> = [
+  ["x0", "x0_min", "x0_max"],
+  ["z0", "z0_min", "z0_max"],
+  ["cota mais baixa", "z_low_min", "z_low_max"],
+];
+
+/** Limites que o usuário informou na busca; vazio se todos foram automáticos. */
+export function limitsText(limits: SearchLimits): string {
+  return LIMITS.flatMap(([label, lo, hi]) => {
+    const parts = [
+      limits[lo] != null ? `mín. ${limits[lo]} m` : "",
+      limits[hi] != null ? `máx. ${limits[hi]} m` : "",
+    ].filter(Boolean);
+    return parts.length ? [`${label}: ${parts.join(", ")}`] : [];
+  }).join("; ");
+}
+
+/** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
+export function assumptions({ layers, pore_pressure: p, surface }: CaseInputs, searched: boolean): string[] {
+  const out = [
+    "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
+    "Talude de face plana, com seção constante na direção y, e deslizamento na direção x.",
+    `O FS vale para a superfície de ruptura ${surface.type === "sphere" ? "esférica" : "elipsoidal"} informada; outra superfície pode ter FS menor.`,
+    "O FS depende da malha de colunas; convém conferir o resultado com uma malha mais fina.",
+  ];
+  if (surface.type === "ellipsoid" && surface.rx !== surface.rz) {
+    out.push("Elipsoide com rx ≠ rz: o braço do momento motor e o do empuxo da água externa são aproximados.");
+  }
+  if (layers?.length) out.push("Camadas horizontais; a resistência é a da camada em que está a base de cada coluna.");
+  if (p?.mode === "piezometric" || p?.mode === "drawdown") {
+    out.push("Água acima do terreno tratada como água parada (hidrostática).");
+  }
+  if (p?.mode === "drawdown") {
+    out.push(
+      "Rebaixamento rápido em tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios."
+    );
+  }
+  if (searched) {
+    out.push(
+      "Busca com o centro na cota da crista ou acima e cunha com espessura mínima de 0,1·H. Os valores são mínimos locais encontrados na faixa pesquisada."
+    );
+  }
+  return out;
+}

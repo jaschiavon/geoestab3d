@@ -23,7 +23,8 @@ export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown";
 
 export interface PorePressureParams {
   mode: PorePressureMode;
-  ru: number;
+  /** Usado só no modo "ru". */
+  ru?: number;
   /** Cota do nível d'água; em "drawdown", antes do rebaixamento. */
   z_water?: number | null;
   /** Cota do nível d'água depois do rebaixamento rápido (modo "drawdown"). */

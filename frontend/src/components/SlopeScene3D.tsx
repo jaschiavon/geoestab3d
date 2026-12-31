@@ -19,6 +19,8 @@ interface SlopeScene3DProps {
   selectedColumnIndex: number | null;
   onSelectColumn: (index: number | null) => void;
   visibility: SceneVisibility;
+  /** Recebe a função que gera um PNG da vista atual para o relatório; null sem WebGL. */
+  captureRef: React.MutableRefObject<(() => string) | null>;
 }
 
 function colorFromMAlpha(mAlpha?: number): THREE.Color {
@@ -42,6 +44,7 @@ function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: numbe
   camera.updateProjectionMatrix();
 }
 
+const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const CAMERA_TARGET = new THREE.Vector3(6, 5, 0);
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
@@ -55,6 +58,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   selectedColumnIndex,
   onSelectColumn,
   visibility,
+  captureRef,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [noWebGL, setNoWebGL] = useState(false);
@@ -148,6 +152,29 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
+    // Fundo branco e tamanho fixo, para imprimir bem em qualquer tela. O desenho e a leitura ocorrem
+    // na mesma tarefa, porque o navegador descarta o buffer do WebGL depois dela.
+    captureRef.current = () => {
+      const background = scene.background;
+      const pixelRatio = renderer.getPixelRatio();
+      scene.background = new THREE.Color("#ffffff");
+      gridHelper.visible = false;
+      renderer.setPixelRatio(1);
+      renderer.setSize(CAPTURE_SIZE[0], CAPTURE_SIZE[1], false);
+      fitCamera(camera, CAPTURE_SIZE[0], CAPTURE_SIZE[1]);
+      renderer.render(scene, camera);
+      const png = renderer.domElement.toDataURL("image/png");
+      scene.background = background;
+      gridHelper.visible = true;
+      renderer.setPixelRatio(pixelRatio);
+      const w = container.clientWidth || width;
+      const h = container.clientHeight || height;
+      fitCamera(camera, w, h);
+      renderer.setSize(w, h);
+      renderer.render(scene, camera);
+      return png;
+    };
+
     let animId = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
@@ -162,9 +189,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       renderer.domElement.removeEventListener("click", handleClick);
       controls.dispose();
       renderer.dispose();
+      captureRef.current = null;
       viewRef.current = null;
     };
-  }, [slope.z_base]);
+  }, [slope.z_base, captureRef]);
 
   useEffect(() => {
     if (!viewRef.current) return;

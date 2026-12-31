@@ -29,3 +29,4 @@ npm run preview
 - Cálculo no navegador ou por API externa (`/analyze` e `/search`).
 - Gráfico SVG de convergência de `FS` e tabela de iterações.
 - Painel didático passo a passo com as equações de Bishop 3D e inspeção numérica da coluna selecionada.
+- Salvar e abrir a análise em JSON (`src/analysis/file.ts`) e relatório para impressão ou PDF.
