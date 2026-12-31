@@ -219,3 +219,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Fontes:** o apêndice G foi consultado no texto do manual; a geometria da USACE veio de um exemplo do GeoStudio, e a cota da crista (110 ft) foi deduzida da inclinação média de 2,84H:1V citada no manual. A de Pilarcitos está em artigo da ISSMGE (*Rapid Drawdown Analysis using Strength Reduction*, p. 829–832). O artigo de 1990 foi consultado por meio dessas fontes; confira o original antes de citá-lo.
 * **Casos fora:** Walter Bouldin e Pumped Storage, porque só foi encontrada a geometria em figura, sem coordenadas.
 * **Lacuna:** não foi encontrado caso 3D publicado com esse método e superfície elipsoidal com dados completos.
+
+### D029 — Face por pontos e três estágios no site, no arquivo e no relatório
+* **Data:** 2026-12-31
+* **Complementa:** D027 e D028.
+* **Painel:** a face do talude tem dois modos, **Altura e ângulo** e **Por pontos (bermas)**. Os dois modos de rebaixamento ficam lado a lado na lista de poropressão; `c_R` e `φ_R` só aparecem nos três estágios e, em branco, indicam solo drenante.
+* **Resultados:** FS dos três estágios e número de colunas com cada resistência. A aba **Didático** mostra, por coluna, as tensões de adensamento, `Kc` e as duas resistências.
+* **Qual modo é mais conservador:** depende do solo. No talude de teste com berma, a busca deu `1.33` em tensões efetivas e `1.76` em três estágios; em Pilarcitos, com `c_R` baixo, `1.28` e `1.07`. O Exemplo 16 trata disso.
+* **Arquivo:** formato `5`, em que o talude pode ter só `profile`, o modo de poropressão pode ser `drawdown_staged`, e os solos, `c_r` e `phi_r_deg`, salvos só nesse modo. Os formatos `1` a `4` continuam abrindo. A versão 0.12.0 recusa o formato `5`.
+* **Testes:** `tests/fixtures/analises-0.12.0.json` guarda 14 análises geradas pelo código da tag `etapa-10`.

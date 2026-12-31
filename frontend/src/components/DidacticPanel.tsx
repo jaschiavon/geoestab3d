@@ -49,6 +49,13 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.seismic}</code>
           </div>
         )}
+        {columns.some((c) => c.staged) && (
+          <div className="eq-box">
+            <code>
+              τ_ff = [(K_f − K_c)·τ(K_c=1) + (K_c − 1)·τ(K_c=K_f)] / (K_f − 1); nas colunas não drenadas, c' = τ_ff e φ' = 0
+            </code>
+          </div>
+        )}
         <div className="eq-box">
           <code>
             {didactic?.equations?.m_alpha ?? "m_α,i = cosγ + (sinα_x,i · tanφ') / FS"}
@@ -80,6 +87,19 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
                 <div><span>Cota do centro de gravidade z_cg</span><strong>{selected.z_cg.toFixed(2)} m</strong></div>
                 <div><span>Cotas do topo e da base</span><strong>{(selected.z_top ?? 0).toFixed(2)} e {(selected.z_base ?? 0).toFixed(2)} m</strong></div>
                 <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
+              </>
+            )}
+            {selected.staged && (
+              <>
+                <div><span>Resistência no estágio 3</span><strong>{selected.staged.strength}</strong></div>
+                {selected.staged.tau_undrained != null && (
+                  <>
+                    <div><span>Estágio 1: σ'fc e τfc</span><strong>{selected.staged.sigma_fc!.toFixed(2)} e {selected.staged.tau_fc!.toFixed(2)} kPa</strong></div>
+                    <div><span>Razão de adensamento K_c</span><strong>{selected.staged.kc != null ? selected.staged.kc.toFixed(3) : "sem interpolação"}</strong></div>
+                    <div><span>Resistência não drenada τ_ff</span><strong>{selected.staged.tau_undrained.toFixed(2)} kPa</strong></div>
+                    <div><span>Resistência drenada</span><strong>{selected.staged.tau_drained!.toFixed(2)} kPa</strong></div>
+                  </>
+                )}
               </>
             )}
             <div><span>Altura h</span><strong>{(selected.height ?? 0).toFixed(2)} m</strong></div>

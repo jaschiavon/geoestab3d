@@ -1,17 +1,28 @@
+/** Altura e ângulo ou, com prioridade, a face por pontos. */
 export interface SlopeParams {
-  height: number;
-  slope_angle_deg: number;
-  x_toe: number;
-  z_base: number;
+  height?: number;
+  slope_angle_deg?: number;
+  x_toe?: number;
+  z_base?: number;
+  /** Pontos (x, z) da face, que sobe ou fica horizontal no sentido +x. */
+  profile?: Array<[number, number]> | null;
 }
 
-export interface SoilParams {
+/** Envoltória não drenada R, usada só no modo "drawdown_staged"; ausente = solo drenante. */
+export interface UndrainedEnvelope {
+  /** c_R [kPa] */
+  c_r?: number;
+  /** φ_R [graus] */
+  phi_r_deg?: number;
+}
+
+export interface SoilParams extends UndrainedEnvelope {
   cohesion: number;
   phi_deg: number;
   unit_weight: number;
 }
 
-export interface SoilLayer {
+export interface SoilLayer extends UndrainedEnvelope {
   name: string;
   /** Cota do topo, se horizontal. */
   z_top?: number | null;
@@ -22,15 +33,15 @@ export interface SoilLayer {
   unit_weight: number;
 }
 
-export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown";
+export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown" | "drawdown_staged";
 
 export interface PorePressureParams {
   mode: PorePressureMode;
   /** Usado só no modo "ru". */
   ru?: number;
-  /** Cota do nível d'água; em "drawdown", antes do rebaixamento. */
+  /** Cota do nível d'água; nos modos de rebaixamento, o nível inicial. */
   z_water?: number | null;
-  /** Cota do nível d'água depois do rebaixamento rápido (modo "drawdown"). */
+  /** Cota do nível d'água depois do rebaixamento rápido. */
   z_drawdown?: number | null;
   /** Perfil livre (x, cota) no modo "piezometric"; tem prioridade sobre z_water. */
   water_profile?: Array<[number, number]> | null;
@@ -99,6 +110,27 @@ export interface IterationRecord {
   damping_used: number;
 }
 
+/** Tensões de adensamento e resistências de uma coluna, no rebaixamento em três estágios. */
+export interface StagedColumn {
+  /** Resistência usada no estágio 3; os outros campos faltam em solo drenante. */
+  strength: "não drenada" | "drenada" | "drenante";
+  sigma_fc?: number;
+  tau_fc?: number;
+  /** null quando vale a menor envoltória, sem interpolação. */
+  kc?: number | null;
+  tau_undrained?: number;
+  tau_drained?: number;
+}
+
+export interface DrawdownStages {
+  fs_before: number;
+  fs_undrained: number;
+  fs_final: number;
+  n_undrained: number;
+  n_drained: number;
+  n_free_draining: number;
+}
+
 export interface DidacticColumn {
   i?: number;
   j?: number;
@@ -134,6 +166,8 @@ export interface DidacticColumn {
   driving_term?: number;
   /** Nome da parcela resistente no payload do núcleo Python. */
   shear_resistance?: number;
+  /** Só no rebaixamento em três estágios. */
+  staged?: StagedColumn;
 }
 
 export interface DidacticPayload {
@@ -156,6 +190,8 @@ export interface AnalyzeResponse {
   warnings: string[];
   history: IterationRecord[];
   didactic?: DidacticPayload | null;
+  /** Só no rebaixamento em três estágios. */
+  stages?: DrawdownStages | null;
 }
 
 /** Condição antes do rebaixamento, para a mesma superfície e malha do resultado. */

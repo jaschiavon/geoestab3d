@@ -1,4 +1,5 @@
 import type { SlopeParams, SoilLayer } from "../types/geolem";
+import { slopeShape } from "./slope.ts";
 
 export type Point = [number, number];
 
@@ -37,15 +38,11 @@ const TOL = 1e-6;
 /** Trechos com espessura de cada camada, já cortados pelo terreno e pela camada de cima (D022, D023). */
 export function layerBands(slope: SlopeParams, layers: SoilLayer[], xMin: number, xMax: number, zMin: number): Band[] {
   if (!layers.length) return [];
-  const run = slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180);
-  const terrain: Point[] = [
-    [slope.x_toe, slope.z_base],
-    [slope.x_toe + run, slope.z_base + slope.height],
-  ];
+  const { points: terrain, xToe } = slopeShape(slope);
   const lines: Point[][] = [
     terrain,
-    ...orderLayers(layers).slice(1).map((l): Point[] => l.top_profile ?? [[slope.x_toe, l.z_top ?? 0]]),
-    [[slope.x_toe, zMin]],
+    ...orderLayers(layers).slice(1).map((l): Point[] => l.top_profile ?? [[xToe, l.z_top ?? 0]]),
+    [[xToe, zMin]],
   ];
 
   // Os cortes só mudam de inclinação nos pontos informados e nos cruzamentos entre as linhas.

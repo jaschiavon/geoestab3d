@@ -180,6 +180,31 @@
         "surcharge": {"q": 100, "x_start": 7, "x_end": 9, "y_center": 0, "length": 4}
       },
       "gabarito": {"fs": 1.605407, "iterations": 7, "n_active_columns": 506, "total_volume": 88.96}
+    },
+    {
+      "id": 15,
+      "titulo": "Talude com berma de 4 m",
+      "objetivo": "Ver o ganho de estabilidade de uma berma e a mudança da superfície crítica.",
+      "entradas": {
+        "slope": {"profile": [[0, 0], [5, 5], [9, 5], [14, 10]]},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 0.72, "y0": 0, "z0": 20.75, "radius": 21.25},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.931523, "iterations": 6, "n_active_columns": 616, "total_volume": 1204.55}
+    },
+    {
+      "id": 16,
+      "titulo": "Caso publicado: rebaixamento em três estágios (Pilarcitos)",
+      "objetivo": "Analisar o rebaixamento rápido com resistência não drenada em uma barragem que rompeu.",
+      "entradas": {
+        "slope": {"profile": [[0, 0], [44.2, 17.7], [62.5, 23.8]]},
+        "soil": {"cohesion": 0, "phi_deg": 45, "unit_weight": 21.2, "c_r": 2.87, "phi_r_deg": 23},
+        "surface": {"type": "sphere", "x0": 25.32, "y0": 0, "z0": 58.91, "radius": 49.79},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "pore_pressure": {"mode": "drawdown_staged", "z_water": 22, "z_drawdown": 11.3, "gamma_water": 9.81}
+      },
+      "gabarito": {"fs": 1.070889, "iterations": 3, "n_active_columns": 294, "total_volume": 2861.96}
     }
   ],
   "busca": {

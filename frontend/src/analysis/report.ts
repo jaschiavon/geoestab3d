@@ -1,5 +1,6 @@
 import type { CaseInputs } from "../examples";
 import type {
+  UndrainedEnvelope,
   AnalyzeResponse,
   DrawdownComparison,
   SearchLimits,
@@ -30,8 +31,9 @@ export interface ReportData {
 
 export type Row = [string, string];
 
-const solo = (c: { cohesion: number; phi_deg: number; unit_weight: number }) =>
-  `c' = ${c.cohesion} kPa; φ' = ${c.phi_deg}°; γ = ${c.unit_weight} kN/m³`;
+const solo = (c: { cohesion: number; phi_deg: number; unit_weight: number } & UndrainedEnvelope, staged: boolean) =>
+  `c' = ${c.cohesion} kPa; φ' = ${c.phi_deg}°; γ = ${c.unit_weight} kN/m³` +
+  (staged ? (c.c_r != null ? `; c_R = ${c.c_r} kPa; φ_R = ${c.phi_r_deg}°` : "; solo drenante") : "");
 
 /** Arredonda sem deixar zeros à direita (superfícies vindas da busca têm muitas casas). */
 const n = (v: number | null | undefined) => (v == null ? "—" : String(Number(v.toFixed(3))));
@@ -41,25 +43,28 @@ const pointsText = (points: Array<[number, number]>) =>
 
 export function inputRows(inputs: CaseInputs): Row[] {
   const { slope, soil, layers, pore_pressure: p, kh, surcharge: q, surface: s, grid } = inputs;
+  const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
-    ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
+    slope.profile
+      ? ["Talude", `Face por pontos (x; z), em m: ${pointsText(slope.profile)}`]
+      : ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
   ];
   if (layers?.length) {
     // de cima para baixo
     for (const l of orderLayers(layers)) {
       const top = l.top_profile ? `topo por pontos (x; z), em m: ${pointsText(l.top_profile)}` : `topo em z = ${l.z_top} m`;
-      rows.push([`Camada: ${l.name}`, `${top}; ${solo(l)}`]);
+      rows.push([`Camada: ${l.name}`, `${top}; ${solo(l, staged)}`]);
     }
   } else {
-    rows.push(["Solo", solo(soil)]);
+    rows.push(["Solo", solo(soil, staged)]);
   }
 
   if (!p || p.mode === "none") rows.push(["Poropressão", "Seco"]);
   else if (p.mode === "ru") rows.push(["Poropressão", `Coeficiente ru = ${p.ru}`]);
-  else if (p.mode === "drawdown") {
+  else if (p.mode === "drawdown" || staged) {
     rows.push([
       "Poropressão",
-      `Rebaixamento rápido: nível inicial = ${p.z_water} m; nível final = ${p.z_drawdown} m; γw = ${p.gamma_water} kN/m³`,
+      `Rebaixamento rápido${staged ? " em três estágios" : ""}: nível inicial = ${p.z_water} m; nível final = ${p.z_drawdown} m; γw = ${p.gamma_water} kN/m³`,
     ]);
   } else if (p.water_profile) {
     rows.push(["Poropressão", `Nível d'água por pontos (x; cota), em m: ${pointsText(p.water_profile)}; γw = ${p.gamma_water} kN/m³`]);
@@ -106,7 +111,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   const { layers, pore_pressure: p, kh, surcharge, surface } = inputs;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
-    "Talude de face plana, com seção constante na direção y, e deslizamento na direção x.",
+    `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento na direção x.`,
     `O FS vale para a superfície de ruptura ${surface.type === "sphere" ? "esférica" : "elipsoidal"} informada; outra superfície pode ter FS menor.`,
     "O FS depende da malha de colunas; convém conferir o resultado com uma malha mais fina.",
   ];
@@ -121,12 +126,17 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
       "A primeira camada vai até o terreno. A resistência é a da camada em que está a base de cada coluna."
     );
   }
-  if (p?.mode === "piezometric" || p?.mode === "drawdown") {
+  if (p?.mode === "piezometric" || p?.mode === "drawdown" || p?.mode === "drawdown_staged") {
     out.push("Água acima do terreno tratada como água parada (hidrostática).");
   }
   if (p?.mode === "drawdown") {
     out.push(
       "Rebaixamento rápido em tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios."
+    );
+  }
+  if (p?.mode === "drawdown_staged") {
+    out.push(
+      "Rebaixamento rápido em três estágios (Duncan, Wright e Wong, 1990), com níveis horizontais antes e depois. Os solos com c_R e φ_R usam a menor entre a resistência não drenada e a drenada; os demais são tratados como drenantes, com a poropressão do nível final."
     );
   }
   if (kh) {

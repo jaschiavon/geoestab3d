@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 11** — rebaixamento rápido não drenado, em três estágios. As subetapas 11.1 e 11.2 (núcleo) estão implementadas; faltam a 11.3 e a 11.4 (site e roteiros).
+* **Etapa atual:** **Etapa 11** — rebaixamento rápido não drenado, em três estágios. As quatro subetapas estão implementadas; falta incorporar o PR das 11.3 e 11.4 e conferir o site em produção.
 * **Última etapa concluída:** Etapa 10 (PRs #13 e #14, tag `etapa-10` no commit `26d7997`); site `0.12.0` conferido em produção.
 * **Última atualização:** 2026-12-31
-* **Versão:** frontend `0.12.0`, núcleo/API `0.9.0`.
+* **Versão:** frontend `0.13.0`, núcleo/API `0.9.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -14,17 +14,17 @@
 * **Sismo e sobrecarga (`D020`, `D021`):** `kh` e carga uniforme em faixa da crista, no cálculo, nas buscas, no site, no arquivo e no relatório, combináveis com camadas e água. FS com e sem sismo lado a lado.
 * **Camadas inclinadas (`D022`, `D023`, `D024`):** topo de cada camada por pontos `(x, z)`, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, combinável com água, sismo e sobrecarga.
 * **Sobrecarga retangular (`D025`, `D026`):** comprimento e posição em y, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório. A busca pode testar as proporções `ry/rx` de 0,5, 1, 1,5, 2 e 4.
-* **Face por pontos (`D027`):** bermas e várias inclinações, no cálculo, nas buscas e na API. Ainda não aparece no site.
-* **Rebaixamento em três estágios (`D028`):** resistência não drenada por solo ou camada, no cálculo, nas buscas e na API, com FS de cada estágio. Ainda não aparece no site.
-* **Arquivo e relatório (`D019`, `D021`, `D024`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
+* **Face por pontos (`D027`, `D029`):** bermas e várias inclinações, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
+* **Rebaixamento em três estágios (`D028`, `D029`):** resistência não drenada por solo ou camada, no cálculo, nas buscas, na API, no painel, no arquivo e no relatório, com FS de cada estágio e valores por coluna.
+* **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
 * **API FastAPI (`backend/api.py`):** opcional, para uso local ou em servidor próprio.
-* **Roteiros e exemplos (`D015`):** 14 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
+* **Roteiros e exemplos (`D015`):** 16 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-31)
-* `pytest`: 294 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 301 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Sem face por pontos nem três estágios: 64 análises, com valores por coluna, e 12 buscas idênticas às da tag `etapa-10`.
 * Sobrecarga retangular, Cheng et al. (2015), L/B de 1 a 10: diferença de até 5,5% em relação ao FLAC3D. Integração numérica independente, com carga centrada e descentrada, sismo, camadas e água (16 casos): até 0,16%.
@@ -41,11 +41,12 @@
 * Busca: ACADS 1(a), 3D `FS = 1.042` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4896` (antes, `1.5212`).
 * Tempo da busca no talude padrão: cerca de 4 s no Chrome. No Python local, 1,5 s (antes, 0,02 s, com 27 superfícies).
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.174` (Zhang, 1988: `2.122`).
+* Chrome (build local, versão `0.13.0`): os 14 exemplos do seletor retornam o FS esperado. Das 49 análises salvas pelas versões 0.9.0 a 0.12.0, 48 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Busca em três estágios em cerca de 14 s; troca do modo da face, mensagens de erro, salvar e abrir, e relatório conferidos.
 * Chrome (build local, versão `0.12.0`): os 12 exemplos do seletor retornam o FS esperado. Das 35 análises salvas pelas versões 0.9.0, 0.10.0 e 0.11.0, 34 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Carga descentrada, busca com proporções, salvar e abrir, e relatório conferidos.
 * Tempo da busca com as cinco proporções no caso de Cheng: 22 s no Chrome.
 * Chrome (build local, versão `0.11.0`): os 11 exemplos do seletor retornam o FS esperado. As 8 análises da versão 0.9.0 e 12 das 13 da 0.10.0 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Troca de ordem das camadas, busca, salvar e abrir, e relatório conferidos com camadas inclinadas.
 * Chrome (build local, versão `0.10.0`): os 9 exemplos do seletor retornam o FS esperado; 8 análises salvas pela versão 0.9.0 abrem com o mesmo FS; combinação de rebaixamento, camadas, sismo e sobrecarga conferida na tela e no relatório.
-* Arquivo JSON, relatório e faixas das camadas na cena: 24 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
+* Arquivo JSON, relatório e faixas das camadas na cena: 29 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
 * Relatório: PDF em A4 conferido com rebaixamento, camadas, nível d'água por pontos e busca; prévia conferida em 380 px e sem WebGL.
 * Layout conferido em 380, 620, 768, 1024 e 1366 px e sem WebGL.
 * Site em produção (versão `0.6.0`): caso seco `50×50` com `FS = 1.6441` e 972 colunas.
@@ -68,5 +69,5 @@
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 11.1 e 11.2, após aprovação do usuário.
-* Implementar a 11.3 e a 11.4: site `0.13.0`, arquivo JSON (formato 5), relatório e roteiros.
+* Incorporar à `main` o PR das subetapas 11.3 e 11.4, após aprovação do usuário, e conferir o site `0.13.0` em produção.
+* Criar a tag `etapa-11` e definir, em nova sessão, o escopo da Etapa 12.

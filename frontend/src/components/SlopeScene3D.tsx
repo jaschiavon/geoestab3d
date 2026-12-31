@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { layerBands, orderLayers } from "../analysis/layers";
+import { drawdownLine, slopeShape } from "../analysis/slope";
 import type {
   DidacticColumn,
   PorePressureParams,
@@ -75,6 +76,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   onSelectRef.current = onSelectColumn;
   const viewRef = useRef<{ camera: THREE.PerspectiveCamera; controls: OrbitControls } | null>(null);
 
+  const { xToe, zBase } = slopeShape(slope);
+
   // O terreno e o enquadramento crescem quando a cunha é mais larga que o padrão.
   // Também cresce até a carga de comprimento finito, com um teto para não perder o talude de vista.
   const loadEdge =
@@ -124,10 +127,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     // Reference grid & axes (mapping geo X->X, Z->Y, Y->-Z)
     const gridHelper = new THREE.GridHelper(60, 30, 0x334155, 0x1e293b);
-    gridHelper.position.set(slope.x_toe + 5, slope.z_base - 0.05, 0);
+    gridHelper.position.set(xToe + 5, zBase - 0.05, 0);
     scene.add(gridHelper);
     const axes = new THREE.AxesHelper(6);
-    axes.position.set(slope.x_toe - 14, slope.z_base, 14);
+    axes.position.set(xToe - 14, zBase, 14);
     scene.add(axes);
 
     const dynamicGroup = new THREE.Group();
@@ -205,15 +208,16 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       captureRef.current = null;
       viewRef.current = null;
     };
-  }, [slope.x_toe, slope.z_base, captureRef]);
+  }, [xToe, zBase, captureRef]);
 
   useEffect(() => {
     if (!viewRef.current) return;
     const { camera, controls } = viewRef.current;
     // o alvo acompanha a posição do talude, e a distância cresce com o comprimento e a largura
-    const run = slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180);
+    const { xToe, xCrest, zBase, height } = slopeShape(slope);
+    const run = xCrest - xToe;
     if (!Number.isFinite(run) || run <= 0) return;
-    controls.target.set(slope.x_toe + run / 2 + 1, slope.z_base + slope.height / 2, 0);
+    controls.target.set(xToe + run / 2 + 1, zBase + height / 2, 0);
     const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30) / 40);
     camera.position.copy(CAMERA_OFFSET).multiplyScalar(scale).add(controls.target);
     controls.update();
@@ -227,12 +231,11 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     }
     selectableMeshesRef.current = [];
 
-    const rad = (slope.slope_angle_deg * Math.PI) / 180;
-    const run = slope.height / Math.tan(rad);
-    const xLeft = slope.x_toe - 14;
-    const xRight = slope.x_toe + run + 16;
-    const zBottom = slope.z_base - 6;
-    const zCrest = slope.z_base + slope.height;
+    const terrain = slopeShape(slope);
+    const { points, xToe, xCrest, zBase, zCrest } = terrain;
+    const xLeft = Math.min(xToe - 14, points[0][0]);
+    const xRight = Math.max(xCrest + 16, points[points.length - 1][0]);
+    const zBottom = zBase - 6;
 
     // 1. Slope solid mesh (extruded in Three.js Z, representing geo Y)
     if (visibility.slope) {
@@ -240,9 +243,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       shape.moveTo(xLeft, zBottom);
       shape.lineTo(xRight, zBottom);
       shape.lineTo(xRight, zCrest);
-      shape.lineTo(slope.x_toe + run, zCrest);
-      shape.lineTo(slope.x_toe, slope.z_base);
-      shape.lineTo(xLeft, slope.z_base);
+      for (const [x, z] of [...points].reverse()) shape.lineTo(x, z);
+      shape.lineTo(xLeft, zBase);
       shape.closePath();
 
       const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
@@ -334,19 +336,19 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       if (mode === "piezometric" && profile?.length) {
         addWater(profile, 0.3);
       } else if (mode === "piezometric" && z0 != null) {
-        addWater([[slope.x_toe, z0]], 0.3);
+        addWater([[xToe, z0]], 0.3);
       } else if (mode === "drawdown" && z0 != null && z1 != null && z1 <= z0) {
-        // mesma regra de drawdown_pore_pressure (backend/geometry.py)
-        const level = (z: number) => Math.min(z0, Math.max(z, z1));
-        const onFace = [z1, z0].map((z) => Math.min(Math.max(z, slope.z_base), zCrest));
-        addWater(onFace.map((z) => [slope.x_toe + (z - slope.z_base) / Math.tan(rad), level(z)]), 0.4);
-        addWater([[slope.x_toe, z0]], 0.12); // nível inicial, como referência
+        addWater(drawdownLine(terrain, z0, z1), 0.4);
+        addWater([[xToe, z0]], 0.12); // nível inicial, como referência
+      } else if (mode === "drawdown_staged" && z0 != null && z1 != null) {
+        addWater([[xToe, z1]], 0.4);
+        addWater([[xToe, z0]], 0.12);
       }
     }
 
     // Sobrecarga (faixa e setas para baixo) e sentido do sismo
     if (visibility.loads && surcharge && surcharge.q > 0) {
-      const x1 = Math.max(surcharge.x_start, slope.x_toe + run);
+      const x1 = Math.max(surcharge.x_start, xCrest);
       const x2 = Math.min(surcharge.x_end, xRight);
       const yCenter = surcharge.y_center ?? 0;
       const half = surcharge.length != null ? surcharge.length / 2 : Infinity;
@@ -374,7 +376,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       }
     }
     if (visibility.loads && kh) {
-      const origin = new THREE.Vector3(slope.x_toe + run, zCrest + 3.5, 0);
+      const origin = new THREE.Vector3(xCrest, zCrest + 3.5, 0);
       group.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), origin, 5, 0xc084fc, 1, 0.6));
     }
 
@@ -409,7 +411,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         const area = col.area_plan ?? 1.0;
         const sideX = Math.max((col.dx ?? Math.sqrt(area)) * 0.88, 0.25);
         const sideY = Math.max((col.dy ?? Math.sqrt(area)) * 0.88, 0.25);
-        const zBase = col.z_base ?? (col.z_top ?? slope.z_base) - h;
+        const colBase = col.z_base ?? (col.z_top ?? zBase) - h;
         const isSelected = idx === selectedColumnIndex;
 
         if (visibility.columns) {
@@ -421,7 +423,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             roughness: 0.45,
           });
           const mesh = new THREE.Mesh(boxGeo, mat);
-          mesh.position.set(col.x, zBase + h / 2, -col.y);
+          mesh.position.set(col.x, colBase + h / 2, -col.y);
           mesh.userData = { columnIndex: idx };
           group.add(mesh);
           selectableMeshesRef.current.push(mesh);
@@ -429,7 +431,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
         // Force vectors (weight + resisting shear) on sparse grid or selected column
         if (visibility.forceVectors && (isSelected || idx % (sampleStep * 8) === 0)) {
-          const origin = new THREE.Vector3(col.x, zBase + 0.15, -col.y);
+          const origin = new THREE.Vector3(col.x, colBase + 0.15, -col.y);
           const wLen = 0.8 + 2.4 * ((col.weight || 0) / maxWeight);
           const weightArrow = new THREE.ArrowHelper(
             new THREE.Vector3(0, -1, 0),
@@ -478,7 +480,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         <span><i style={{ background: "#38bdf8" }} /> Peso (W)</span>
         <span><i style={{ background: "#10b981" }} /> Resistência</span>
         <span><i style={{ background: "#f43f5e" }} /> Superfície</span>
-        {porePressure.mode === "drawdown" && (
+        {porePressure.mode.startsWith("drawdown") && (
           <span><i style={{ background: "#0ea5e9" }} /> Água (faixa clara: nível inicial)</span>
         )}
         {visibility.layers &&

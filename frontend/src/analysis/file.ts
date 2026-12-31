@@ -2,6 +2,7 @@ import type { CaseInputs } from "../examples";
 import type {
   PorePressureParams,
   SearchOptions,
+  SlopeParams,
   SoilLayer,
   SoilParams,
   SurchargeParams,
@@ -12,8 +13,9 @@ import type {
 export const FILE_FORMAT = "geolem3d-analise";
 // 1: até a 0.9.0. 2 (0.10.0): acrescenta "kh", "surcharge" e "fs_sem_sismo", todos opcionais.
 // 3 (0.11.0): a camada pode ter "top_profile" no lugar de "z_top".
-// 4: a sobrecarga pode ter "y_center" e "length"; "limites_busca" pode ter "try_ry_ratios".
-export const FILE_VERSION = 4;
+// 4 (0.12.0): a sobrecarga pode ter "y_center" e "length"; "limites_busca" pode ter "try_ry_ratios".
+// 5: o talude pode ter só "profile"; modo "drawdown_staged", com "c_r" e "phi_r_deg" nos solos.
+export const FILE_VERSION = 5;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -59,18 +61,17 @@ export function normalizeCase({
   surface,
   grid,
 }: CaseInputs): CaseInputs {
+  // a envoltória não drenada só entra no cálculo em três estágios
+  const staged = pore?.mode === "drawdown_staged";
   const soilOf = (s: SoilParams): SoilParams => ({
     cohesion: s.cohesion,
     phi_deg: s.phi_deg,
     unit_weight: s.unit_weight,
+    ...(staged && s.c_r != null && { c_r: s.c_r }),
+    ...(staged && s.phi_r_deg != null && { phi_r_deg: s.phi_r_deg }),
   });
   const out: CaseInputs = {
-    slope: {
-      height: slope.height,
-      slope_angle_deg: slope.slope_angle_deg,
-      x_toe: slope.x_toe,
-      z_base: slope.z_base,
-    },
+    slope: normalizeSlope(slope),
     // com camadas, este solo não entra no cálculo; fica guardado para quando elas forem desligadas
     soil: soilOf(soil),
     surface: normalizeSurface(surface),
@@ -97,6 +98,10 @@ export function normalizeCase({
   return out;
 }
 
+function normalizeSlope({ height, slope_angle_deg, x_toe, z_base, profile }: SlopeParams): SlopeParams {
+  return profile ? { profile } : { height, slope_angle_deg, x_toe, z_base };
+}
+
 function normalizeSurface({ type, x0, y0, z0, radius, rx, ry, rz }: SurfaceParams): SurfaceParams {
   return type === "sphere" ? { type, x0, y0, z0, radius } : { type, x0, y0, z0, rx, ry, rz };
 }
@@ -104,7 +109,7 @@ function normalizeSurface({ type, x0, y0, z0, radius, rx, ry, rz }: SurfaceParam
 function normalizePore(p: PorePressureParams): PorePressureParams {
   const base = { mode: p.mode, gamma_water: p.gamma_water };
   if (p.mode === "ru") return { ...base, ru: p.ru };
-  if (p.mode === "drawdown") return { ...base, z_water: p.z_water, z_drawdown: p.z_drawdown };
+  if (p.mode === "drawdown" || p.mode === "drawdown_staged") return { ...base, z_water: p.z_water, z_drawdown: p.z_drawdown };
   return p.water_profile ? { ...base, water_profile: p.water_profile } : { ...base, z_water: p.z_water };
 }
 
@@ -201,6 +206,11 @@ function parseSoil(obj: Dict, path: string): SoilParams {
     cohesion: num(obj, "cohesion", path),
     phi_deg: num(obj, "phi_deg", path),
     unit_weight: num(obj, "unit_weight", path),
+    // os dois ou nenhum
+    ...((obj.c_r != null || obj.phi_r_deg != null) && {
+      c_r: num(obj, "c_r", path),
+      phi_r_deg: num(obj, "phi_r_deg", path),
+    }),
   };
 }
 
@@ -208,12 +218,12 @@ function parsePore(value: unknown): PorePressureParams | undefined {
   if (value == null) return undefined;
   const path = "entradas.pore_pressure";
   const p = dict(value, path);
-  const mode = oneOf(p, "mode", path, ["none", "ru", "piezometric", "drawdown"]);
+  const mode = oneOf(p, "mode", path, ["none", "ru", "piezometric", "drawdown", "drawdown_staged"]);
   if (mode === "none") return undefined;
   const pore: PorePressureParams = { mode, gamma_water: num(p, "gamma_water", path) };
   if (mode === "ru") {
     pore.ru = num(p, "ru", path);
-  } else if (mode === "drawdown") {
+  } else if (mode === "drawdown" || mode === "drawdown_staged") {
     pore.z_water = num(p, "z_water", path);
     pore.z_drawdown = num(p, "z_drawdown", path);
   } else if (p.water_profile != null) {
@@ -259,12 +269,15 @@ function parseCase(value: unknown): CaseInputs {
           return { name: text(l.name, 100), ...top, ...parseSoil(l, path) };
         });
   return normalizeCase({
-    slope: {
-      height: num(slope, "height", "entradas.slope"),
-      slope_angle_deg: num(slope, "slope_angle_deg", "entradas.slope"),
-      x_toe: num(slope, "x_toe", "entradas.slope"),
-      z_base: num(slope, "z_base", "entradas.slope"),
-    },
+    slope:
+      slope.profile != null
+        ? { profile: points(slope.profile, "entradas.slope.profile") }
+        : {
+            height: num(slope, "height", "entradas.slope"),
+            slope_angle_deg: num(slope, "slope_angle_deg", "entradas.slope"),
+            x_toe: num(slope, "x_toe", "entradas.slope"),
+            z_base: num(slope, "z_base", "entradas.slope"),
+          },
     soil: parseSoil(dict(e.soil, "entradas.soil"), "entradas.soil"),
     layers,
     pore_pressure: parsePore(e.pore_pressure),

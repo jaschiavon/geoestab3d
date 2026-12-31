@@ -159,7 +159,7 @@ export const App: React.FC = () => {
   const [report, setReport] = useState<ReportData | null>(null);
   const captureRef = useRef<(() => string) | null>(null);
 
-  const inputs: CaseInputs = {
+  const inputs: CaseInputs = normalizeCase({
     slope,
     soil,
     surface,
@@ -168,7 +168,7 @@ export const App: React.FC = () => {
     pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     kh: kh ?? undefined,
     surcharge: surcharge ?? undefined,
-  };
+  });
   const example = findExample(inputs);
   /** O resultado na tela corresponde às entradas atuais? */
   const upToDate = result != null && resultInputs != null && sameCase(inputs, resultInputs);
@@ -190,6 +190,9 @@ export const App: React.FC = () => {
             include_didactic: false,
           });
           comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: before.fs };
+        }
+        if (pore?.mode === "drawdown_staged" && res.stages) {
+          comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: res.stages.fs_before };
         }
         let withoutSeismic: SeismicComparison | null = null;
         if (caseInputs.kh) {
@@ -265,7 +268,7 @@ export const App: React.FC = () => {
   };
 
   const loadCase = (entradas: CaseInputs, limits: SearchOptions) => {
-    setSlope(entradas.slope);
+    setSlope((prev) => ({ ...prev, profile: null, ...entradas.slope }));
     setSoil(entradas.soil);
     setUseLayers(entradas.layers != null);
     if (entradas.layers) setLayers(entradas.layers);
