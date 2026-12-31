@@ -1,31 +1,27 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 5 (`etapa-5`) em execução** — documentação final, licença MIT e exemplos acadêmicos prontos; frontend no ar em modo demonstração; faltam o deploy do backend no Render, a republicação do frontend e a validação ponta a ponta da URL pública.
+* **Etapa atual:** **Etapa 5 (`etapa-5`) concluída** — site publicado, com cálculo no navegador.
 * **Última atualização:** 2026-12-30
-* **Versão/Tag:** `etapa-5` (em fechamento)
-* **Fonte oficial da documentação:** `docs/` no repositório GitHub `jaschiavon/geolem3d` (Decisão `D013`).
-* **Plataformas selecionadas (D010 e D012):** **Render** (Backend FastAPI) + **GitHub Pages** (Frontend Vite/React/Three.js).
+* **Versão:** frontend `0.5.0`, núcleo/API `0.3.1`.
+* **Site:** `https://jaschiavon.github.io/geolem3d/`
+* **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
 ## O que está pronto
-* Estrutura da Etapa 0 (`etapa-0`), núcleo da Etapa 1 (`etapa-1`), robustez/API da Etapa 2 (`etapa-2`), recursos avançados da Etapa 3 (`etapa-3`) e MVP Web da Etapa 4 (`etapa-4`) preservados e integrados.
-* **Backend (`backend/`, `v0.3.1`):**
-  * `models.py`, `geometry.py`, `solver.py`, `search.py` e `api.py` (com `CORSMiddleware` habilitado).
-  * Suíte validada no Colab (`33 passed in 8.96s` — 30 testes únicos + 3 duplicados de `test_api (1).py`).
-* **Frontend MVP Web (`GEOEstab3D_Etapa4_Frontend.zip`, `v0.4.0`):**
-  * Validado localmente em `http://localhost:5173/` (modo demonstração local `converged_mock`).
-* **Artefatos de Deploy (`GEOEstab3D_Etapa5_Deploy.zip`):**
-  * `requirements.txt`, `Dockerfile`, `render.yaml`, `vercel.json`, `.env.example` e guia `DEPLOY_WEB.md`.
-* **Documentação final e ensino (Etapa 5):**
-  * `EXEMPLOS_ACADEMICOS.md` — 6 roteiros didáticos com gabarito dos benchmarks validados.
-  * `LICENSE` — licença MIT formalizada (conforme `D004`).
-  * `.gitignore` — pronto para repositório GitHub.
-  * `README.md` — atualizado com arquitetura web, benchmarks e formato de citação acadêmica.
+* **Núcleo Python (`backend/`):** Bishop 3D Simplificado (esfera e elipsoide), refino de borda, camadas, poropressão, Grid Search e payload didático.
+* **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
+* **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
+* **API FastAPI (`backend/api.py`):** opcional, para uso local ou em servidor próprio.
+* **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
-## Pendências externas (ação do usuário)
-1. Renomear o repositório no GitHub para `geolem3d` (`D011`).
-2. Publicar o backend no **Render** seguindo `DEPLOY_WEB.md` e validar `/health` (`{"status":"ok","version":"0.3.1"}`).
-3. Republicar o frontend no **GitHub Pages** com `VITE_API_URL` apontando para o backend no Render (`https://jaschiavon.github.io/geolem3d/`).
-4. Confirmar no navegador: selo verde **`● API FastAPI conectada`**, caso seco `50×50` retornando **`FS = 1.644087`**, `/search` aplicando a superfície crítica e aba **Didático** com valores reais.
+## Validação (2026-12-30)
+* `pytest`: 43 testes, incluindo a igualdade entre o cálculo do navegador e o da API.
+* Site em produção: caso seco `50×50` com `FS = 1.6441` e 972 colunas; Grid Search funcionando.
+* Chrome (build local): `Aplicar` superfície, aba Didático e mensagens de erro.
+
+## Limitações conhecidas
+* Em janelas estreitas (testado com cerca de 620 px), os painéis laterais comprimem a cena 3D.
+* Sem WebGL, a cena 3D não aparece; o cálculo continua.
+* `EXEMPLOS_ACADEMICOS.md` não traz todos os parâmetros de entrada (ex.: centro e raio da esfera e propriedades das camadas).
 
 ## Próximo passo
-* Assim que o usuário retornar a URL pública e a confirmação da validação em produção, registrar a URL no `ESTADO.md` e encerrar oficialmente a **Etapa 5 (`etapa-5`)**.
+* Abrir uma sessão nova e definir com o usuário o escopo da próxima etapa.

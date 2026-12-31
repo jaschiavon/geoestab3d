@@ -2,15 +2,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   analyzeSlope,
   DEFAULT_API_BASE_URL,
-  healthCheck,
   searchCriticalSurface,
-  simulateAnalyzeLocal,
-  simulateSearchLocal,
 } from "./api/client";
 import { DidacticPanel } from "./components/DidacticPanel";
 import { ParameterPanel } from "./components/ParameterPanel";
 import { ResultsPanel } from "./components/ResultsPanel";
 import { SlopeScene3D } from "./components/SlopeScene3D";
+import { analyzeInBrowser, searchInBrowser } from "./engine";
 import type {
   AnalyzeResponse,
   GridParams,
@@ -26,7 +24,9 @@ import type {
 
 export const App: React.FC = () => {
   const [apiUrl, setApiUrl] = useState(DEFAULT_API_BASE_URL);
-  const [apiMode, setApiMode] = useState<"live" | "mock">("mock");
+  const useApi = apiUrl.trim() !== "";
+  const [engineReady, setEngineReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [rightTab, setRightTab] = useState<"results" | "didactic">("results");
 
@@ -90,6 +90,7 @@ export const App: React.FC = () => {
   const runAnalyze = useCallback(
     async (overrideSurface?: SurfaceParams) => {
       setLoading(true);
+      setError(null);
       const activeSurface = overrideSurface ?? surface;
       const payload = {
         slope,
@@ -101,24 +102,25 @@ export const App: React.FC = () => {
         include_didactic: true,
       };
       try {
-        await healthCheck(apiUrl);
-        const res = await analyzeSlope(payload, apiUrl);
-        setApiMode("live");
+        const res = useApi ? await analyzeSlope(payload, apiUrl) : await analyzeInBrowser(payload);
+        if (!useApi) setEngineReady(true);
         setResult(res);
         setSelectedColumnIndex(null);
-      } catch {
-        setApiMode("mock");
-        setResult(simulateAnalyzeLocal(payload));
+      } catch (err) {
+        // sem resultado antigo na tela: ele não corresponde aos parâmetros atuais
+        setResult(null);
         setSelectedColumnIndex(null);
+        setError(err instanceof Error ? err.message : String(err));
       } finally {
         setLoading(false);
       }
     },
-    [apiUrl, grid, layers, porePressure, slope, soil, surface, useLayers]
+    [apiUrl, grid, layers, porePressure, slope, soil, surface, useApi, useLayers]
   );
 
   const runSearch = useCallback(async () => {
     setLoading(true);
+    setError(null);
     const payload = {
       slope,
       soil,
@@ -134,17 +136,16 @@ export const App: React.FC = () => {
       pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     };
     try {
-      await healthCheck(apiUrl);
-      const res = await searchCriticalSurface(payload, apiUrl);
-      setApiMode("live");
+      const res = useApi ? await searchCriticalSurface(payload, apiUrl) : await searchInBrowser(payload);
+      if (!useApi) setEngineReady(true);
       setSearchResult(res);
-    } catch {
-      setApiMode("mock");
-      setSearchResult(simulateSearchLocal(payload));
+    } catch (err) {
+      setSearchResult(null);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [apiUrl, layers, porePressure, slope, soil, surface, useLayers]);
+  }, [apiUrl, layers, porePressure, slope, soil, surface, useApi, useLayers]);
 
   const handleApplyCandidate = (c: SurfaceCandidate) => {
     const nextSurface: SurfaceParams =
@@ -160,16 +161,22 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const status = error
+    ? { cls: "error", text: "● Erro no cálculo" }
+    : useApi
+      ? { cls: "live", text: "● API FastAPI" }
+      : engineReady
+        ? { cls: "live", text: "● Cálculo no navegador" }
+        : { cls: "loading", text: "● Carregando o Python no navegador…" };
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
           <strong>GeoLEM3D</strong>
-          <span>Etapa 4 • MVP Web (Bishop 3D Simplificado)</span>
+          <span>Estabilidade de taludes 3D • Bishop 3D Simplificado</span>
         </div>
-        <div className={`status-pill ${apiMode}`}>
-          {apiMode === "live" ? "● API FastAPI conectada" : "● Modo demonstração local"}
-        </div>
+        <div className={`status-pill ${status.cls}`}>{status.text}</div>
       </header>
 
       <main className="workspace">
@@ -248,6 +255,7 @@ export const App: React.FC = () => {
               Didático
             </button>
           </div>
+          {error && <div className="error-box" role="alert">{error}</div>}
           {rightTab === "results" ? (
             <ResultsPanel
               result={result}

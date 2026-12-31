@@ -66,3 +66,11 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Data:** 2026-12-30
 * **Substitui:** D008 e D009.
 * **Motivo:** O Google Drive acumulou várias versões do mesmo arquivo, sem histórico claro. Código e documentos passam a ser mantidos no repositório `jaschiavon/geolem3d`, com alterações em branch e PR aprovado pelo usuário. A pasta `GEOEstab3D/` do Drive fica apenas como arquivo histórico, incluindo os notebooks de teste das Etapas 0 a 3.
+
+### D014 — Cálculo no navegador (Pyodide), sem servidor
+* **Data:** 2026-12-30
+* **Substitui:** a parte de backend em nuvem da D010 (Render/Railway). Atualiza a D012.
+* **Motivo:** O GitHub Pages não executa Python no servidor. Com o Pyodide, o núcleo em `backend/` roda no computador de quem acessa: tudo fica no GitHub, sem outra conta, sem servidor suspenso por inatividade e sem disputa de recursos em sala de aula.
+* **Como:** `backend/browser.py` faz a ponte em JSON, com o mesmo formato da API; um Web Worker carrega o Python; Pyodide e NumPy são servidos pelo próprio site. A simulação simplificada em TypeScript (`converged_mock`) foi removida.
+* **Consequência:** O primeiro acesso baixa cerca de 19 MB (menos com compressão). A API FastAPI continua no repositório para uso local ou em servidor próprio.
+* **Alternativas descartadas:** Render (conta adicional e até cerca de 1 min para reativar) e reescrever o solver em TypeScript (duas implementações para manter).

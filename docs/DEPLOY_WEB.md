@@ -1,38 +1,29 @@
-# DEPLOY_WEB.md — Guia de Publicação na Web (Etapa 5)
+# DEPLOY_WEB.md — Guia de Publicação na Web
 
-Seguindo as decisões **D010** e **D012**, o GeoLEM3D será publicado na web para que qualquer usuário acesse direto pelo navegador, sem instalar Python ou Node.js.
+O GeoLEM3D é publicado no **GitHub Pages** e calcula no navegador de quem acessa (decisões **D012** e **D014**). Não há servidor para manter.
 
-## 1. Arquitetura de publicação
-* **Backend (API FastAPI):** Render (ou Railway), usando `Dockerfile` / `render.yaml` e `requirements.txt`.
-* **Frontend (React + Vite + Three.js):** GitHub Pages (branch `gh-pages`), usando a variável de ambiente `VITE_API_URL` no build.
+## 1. Como funciona
+* O site estático carrega o Python (Pyodide) e o NumPy em um Web Worker.
+* O núcleo usado é o mesmo de `backend/`, embutido no build. Depois de alterar um arquivo de `backend/`, publique o site de novo.
+* O nome do repositório precisa ser igual ao `base` de `frontend/vite.config.ts` (`/geolem3d/`); se forem diferentes, o site abre em branco.
 
-## 2. Repositório no GitHub
-1. Repositório: `jaschiavon/geolem3d`. O nome precisa ser igual ao `base` de `frontend/vite.config.ts` (`/geolem3d/`); se forem diferentes, o site abre em branco.
-2. `frontend/src/api/client.ts` lê a URL da API da variável `VITE_API_URL` e usa `http://localhost:8000` quando ela não está definida.
+## 2. Publicar
+**Automático:** cada alteração incorporada à `main` dispara o workflow `.github/workflows/deploy-pages.yml`, que gera o build e publica o site. Acompanhe na aba **Actions** do repositório.
 
-## 3. Publicar o Backend no Render
-1. Acesse [render.com](https://render.com) → **New → Web Service** e conecte ao repositório.
-2. O Render detectará `render.yaml` ou `Dockerfile`:
-   * **Build Command (caso não use Docker):** `pip install -r requirements.txt`
-   * **Start Command:** `uvicorn backend.api:app --host 0.0.0.0 --port $PORT`
-3. Após o deploy, teste `https://<seu-backend>.onrender.com/health` (deve retornar `{"status":"ok","version":"0.3.1"}`).
+**Manual (se a fila do GitHub Actions travar):** requer Node.js 20 ou mais recente e internet.
+```bash
+cd frontend
+npm install
+npm run build
+npx gh-pages -d dist -r https://github.com/jaschiavon/geolem3d.git
+```
+Endereço: `https://jaschiavon.github.io/geolem3d/`. A atualização pode levar alguns minutos.
 
-## 4. Publicar o Frontend no GitHub Pages
-1. Gere o build com a URL do backend (sem barra no final):
-   ```bash
-   cd frontend
-   npm install
-   VITE_API_URL=https://<seu-backend>.onrender.com npm run build
-   ```
-   No PowerShell, defina antes `$env:VITE_API_URL="https://<seu-backend>.onrender.com"` e depois rode `npm run build`.
-2. Publique a pasta `dist/` na branch `gh-pages`:
-   ```bash
-   npx gh-pages -d dist -r https://github.com/jaschiavon/geolem3d.git
-   ```
-3. Acesse `https://jaschiavon.github.io/geolem3d/`.
+## 3. Checklist de validação
+* O selo no topo mostra **`● Cálculo no navegador`** (verde).
+* O caso seco padrão com malha `50×50` retorna **`FS = 1.6441`** (1.644087) e 972 colunas.
+* **Buscar superfície crítica** lista as candidatas, e **Aplicar** atualiza a cena 3D.
+* A aba **Didático** mostra os valores da coluna clicada.
 
-## 5. Checklist de validação em produção
-* Selo no topo do site mostra **`● API FastAPI conectada`** (verde, sem `converged_mock`).
-* Caso seco padrão (`50×50`) retorna **`FS = 1.644087`**.
-* `/search` (Grid Search) retorna candidatas e o botão **Aplicar** atualiza a cena 3D.
-* Aba **Didático** exibe equações e valores reais da coluna clicada.
+## 4. Opcional: usar a API FastAPI
+Para calcular em um servidor, informe a URL em **URL de API externa** no painel esquerdo, ou defina `VITE_API_URL` antes do build. Os arquivos `Dockerfile` e `render.yaml` continuam disponíveis para isso.

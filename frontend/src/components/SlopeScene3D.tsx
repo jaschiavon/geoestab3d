@@ -60,7 +60,15 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400);
     camera.position.set(22, 26, 36);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      // Sem WebGL só a cena 3D fica indisponível; o cálculo e os painéis continuam.
+      container.innerHTML =
+        '<div class="empty-state">Cena 3D indisponível: este navegador está sem WebGL (aceleração gráfica). O cálculo e os resultados continuam funcionando.</div>';
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.innerHTML = "";

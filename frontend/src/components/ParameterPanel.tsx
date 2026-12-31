@@ -56,10 +56,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   return (
     <aside className="panel panel-left">
       <div className="panel-section">
-        <h3>Conexão API FastAPI</h3>
+        <h3>Cálculo</h3>
         <label className="field">
-          <span>URL Base</span>
-          <input value={apiUrl} onChange={(e) => onApiUrlChange(e.target.value)} />
+          <span>URL de API externa (opcional)</span>
+          <input value={apiUrl} placeholder="Vazio: calcula no navegador" onChange={(e) => onApiUrlChange(e.target.value)} />
         </label>
       </div>
 
@@ -300,10 +300,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
       <div className="panel-actions">
         <button className="btn-primary" disabled={loading} onClick={onAnalyze}>
-          {loading ? "Calculando..." : "Analisar (/analyze)"}
+          {loading ? "Calculando..." : "Analisar"}
         </button>
         <button className="btn-secondary" disabled={loading} onClick={onSearch}>
-          Buscar Crítica (/search)
+          Buscar superfície crítica
         </button>
       </div>
     </aside>
