@@ -1,8 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 8 implementada** — sismo pseudoestático e sobrecarga na crista (8.1 a 8.5).
+* **Etapa atual:** **Etapa 9 em andamento** — camadas inclinadas. Subetapas 9.1 e 9.2 (núcleo, buscas, API e navegador) implementadas.
+* **Última etapa concluída:** Etapa 8 (tag `etapa-8`); site `0.10.0` conferido em produção, inclusive a cena 3D.
 * **Última atualização:** 2026-12-31
-* **Versão:** frontend `0.10.0`, núcleo/API `0.6.0`.
+* **Versão:** frontend `0.10.0`, núcleo/API `0.7.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -11,6 +12,7 @@
 * **Busca da superfície crítica (`D017`):** faixa proporcional ao talude, refino local, limites opcionais e avisos.
 * **Rebaixamento rápido (`D018`):** níveis inicial e final, FS antes e depois lado a lado e busca na condição rebaixada. Nível d'água também por pontos `(x, cota)`.
 * **Sismo e sobrecarga (`D020`, `D021`):** `kh` e carga uniforme em faixa da crista, no cálculo, nas buscas, no site, no arquivo e no relatório, combináveis com camadas e água. FS com e sem sismo lado a lado.
+* **Camadas inclinadas (`D022`, `D023`):** topo de cada camada por pontos `(x, z)`, no cálculo, nas buscas e na API, combinável com água, sismo e sobrecarga. Ainda sem painel, cena 3D, arquivo e relatório.
 * **Arquivo e relatório (`D019`, `D021`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -19,8 +21,11 @@
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2026-12-31)
-* `pytest`: 153 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 186 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Sem sismo nem sobrecarga: FS, iterações, valores por coluna e buscas dos 7 exemplos anteriores idênticos aos da versão 0.9.0.
+* Camadas horizontais ou solo homogêneo: 74 casos (análises, buscas e valores por coluna) idênticos aos da `main` da Etapa 8.
+* Camadas inclinadas, ACADS 1(c) e 1(d) (Giam e Donald, 1989): 2D `FS = 1.403` e `1.014` (Slide: `1.405` e `1.014`); busca 3D `FS = 1.523` e `1.097` (Slide3: `1.519` e `1.093`; Scoops3D e CLARA-W: `1.51` e `1.09`).
+* Camadas inclinadas com água, `ru`, sismo e sobrecarga: diferença de até 0,04% em relação ao `xslope` 1.2.2 (2D, 18 combinações) e a uma integração numérica independente (3D, 6 casos).
 * Sismo: Loukidis et al. (2003), 2D, `FS = 0.991` (seco) e `0.986` (`ru = 0,5`), contra `0.991` e `0.987` no Slide.
 * Sismo e sobrecarga, com camadas e água: diferença de até 0,05% em relação ao `xslope` 1.2.2 (2D, 11 combinações).
 * Sobrecarga: `Nc = 5,52` com `φ = 0`. Em 3D, integração numérica independente com diferença menor que 0,3%.
@@ -42,9 +47,10 @@
 * Arquivo JSON: não guarda o resultado da busca nem os valores por coluna; a busca precisa ser refeita.
 * Água acima do terreno: tratada como água parada (hidrostática).
 * Rebaixamento rápido: tensões efetivas, sem dissipação de poropressão e com nível inicial horizontal. Não inclui análise não drenada em estágios.
-* Sismo: sem componente vertical, sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa. Sem caso 3D publicado para comparação (`D020`).
+* Sismo: sem componente vertical, sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
+* Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
 * Sobrecarga: só na crista, uniforme e com comprimento ilimitado em y; não altera a poropressão.
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Depois da incorporação à `main`: criar a tag `etapa-8`, conferir o site em produção e definir com o usuário o escopo da próxima etapa.
+* Subetapas 9.3 e 9.4, em outro PR (site `0.11.0`): painel, cena 3D, arquivo JSON formato 3, relatório e roteiros 12 e 13. Gerar antes, com o código da tag `etapa-8`, as análises de teste da versão `0.10.0`.

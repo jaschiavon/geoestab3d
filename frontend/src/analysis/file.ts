@@ -69,7 +69,7 @@ export function normalizeCase({
       x_toe: slope.x_toe,
       z_base: slope.z_base,
     },
-    // com camadas, este solo ainda dá o peso do trecho acima da camada mais alta
+    // com camadas, este solo não entra no cálculo; fica guardado para quando elas forem desligadas
     soil: soilOf(soil),
     surface: normalizeSurface(surface),
     grid: {

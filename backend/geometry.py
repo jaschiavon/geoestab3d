@@ -51,22 +51,23 @@ def ellipsoid_base_elevation(x: float, y: float, ellipsoid: EllipsoidSurface) ->
     return ellipsoid.z0 - ellipsoid.rz * math.sqrt(rem)
 
 
+def profile_elevation(x: float, profile: Sequence[Tuple[float, float]]) -> float:
+    """Cota em x de um perfil de trechos retos, prolongado na horizontal além dos extremos."""
+    pts = sorted(profile, key=lambda p: p[0])
+    if x <= pts[0][0]:
+        return pts[0][1]
+    for (x1, z1), (x2, z2) in zip(pts[:-1], pts[1:]):
+        if x < x2:
+            return z1 + (x - x1) / (x2 - x1) * (z2 - z1)
+    return pts[-1][1]
+
+
 def water_elevation(x: float, pore_pressure: Optional[PorePressureParams]) -> float | None:
     """Retorna a cota do nível d'água em x (apenas para mode='piezometric')."""
     if pore_pressure is None or pore_pressure.mode != "piezometric":
         return None
     if pore_pressure.water_profile:
-        pts = sorted(pore_pressure.water_profile, key=lambda p: p[0])
-        if x <= pts[0][0]:
-            return pts[0][1]
-        if x >= pts[-1][0]:
-            return pts[-1][1]
-        for (x1, z1), (x2, z2) in zip(pts[:-1], pts[1:]):
-            if x1 <= x <= x2:
-                if abs(x2 - x1) <= 1e-12:
-                    return 0.5 * (z1 + z2)
-                t = (x - x1) / (x2 - x1)
-                return z1 + t * (z2 - z1)
+        return profile_elevation(x, pore_pressure.water_profile)
     return pore_pressure.z_water
 
 
@@ -123,8 +124,15 @@ def _external_water(
     return load, load * (rise / dx) * (z0 - z_top) / r
 
 
+Strata = List[Tuple[float, SoilLayer]]  # (cota do topo na coluna, camada), de cima para baixo
+
+
 def _sorted_layers(soil: SoilParams, layers: Optional[Sequence[SoilLayer]]) -> List[SoilLayer]:
-    """Retorna camadas ordenadas do topo para a base (z_top decrescente)."""
+    """Camadas de cima para baixo.
+
+    Só com topos horizontais, a ordem é a das cotas. Com algum topo por pontos, a cota não define a
+    ordem (as camadas podem se cruzar) e vale a ordem da lista.
+    """
     if not layers:
         return [
             SoilLayer(
@@ -135,42 +143,69 @@ def _sorted_layers(soil: SoilParams, layers: Optional[Sequence[SoilLayer]]) -> L
                 unit_weight=soil.unit_weight,
             )
         ]
+    if any(lyr.top_profile for lyr in layers):
+        return list(layers)
     return sorted(layers, key=lambda lyr: lyr.z_top, reverse=True)
 
 
+def _declared_top(x: float, layer: SoilLayer) -> float:
+    """Topo informado da camada em x, sem os cortes."""
+    return profile_elevation(x, layer.top_profile) if layer.top_profile else layer.z_top
+
+
+def _strata_at(x: float, ordered_layers: List[SoilLayer]) -> Strata:
+    """Topos em x. A primeira camada vai até o terreno; as demais são cortadas pela de cima."""
+    strata: Strata = [(math.inf, ordered_layers[0])]
+    for lyr in ordered_layers[1:]:
+        strata.append((min(_declared_top(x, lyr), strata[-1][0]), lyr))
+    return strata
+
+
+LAYER_TOL = 1e-6  # [m] diferença de cota tratada como topos coincidentes
+
+
+def layer_warnings(
+    columns: Sequence[ColumnData], soil: SoilParams, layers: Optional[Sequence[SoilLayer]]
+) -> List[str]:
+    """Avisos sobre topos que o cálculo precisou ajustar dentro da cunha."""
+    if not layers:
+        return []
+    ordered = _sorted_layers(soil, layers)
+    warnings = []
+    terrain = {c.x: c.z_top for c in columns}
+    if any(_declared_top(x, ordered[0]) < z - LAYER_TOL for x, z in terrain.items()):
+        warnings.append(
+            f"O topo da primeira camada ('{ordered[0].name}') está abaixo do terreno em parte da cunha. "
+            "A camada foi estendida até o terreno."
+        )
+    crossed = set()
+    for x, z in terrain.items():
+        strata = _strata_at(x, ordered)
+        for k in range(2, len(ordered)):
+            if min(_declared_top(x, ordered[k]), z) > strata[k - 1][0] + LAYER_TOL:
+                crossed.add(k)
+    for k in sorted(crossed):
+        warnings.append(
+            f"O topo da camada '{ordered[k].name}' passa acima de uma camada superior em parte da cunha. "
+            "Nesse trecho, vale a camada superior. Confira a ordem das camadas, de cima para baixo."
+        )
+    return warnings
+
+
 def _column_weight_and_base_soil(
-    z_base: float,
-    z_top: float,
-    area_plan: float,
-    ordered_layers: List[SoilLayer],
-    fallback_soil: SoilParams,
+    z_base: float, z_top: float, area_plan: float, strata: Strata
 ) -> Tuple[float, float, float, str]:
     """Integra o peso da coluna através das camadas e obtém (c', phi', nome) na base."""
-    if len(ordered_layers) == 1 and math.isinf(ordered_layers[0].z_top):
-        lyr = ordered_layers[0]
-        weight = (z_top - z_base) * area_plan * lyr.unit_weight
-        return weight, lyr.cohesion, lyr.phi_deg, lyr.name
-
     weight = 0.0
-    n = len(ordered_layers)
-    base_layer = ordered_layers[-1]
-
-    for idx, lyr in enumerate(ordered_layers):
-        layer_top = lyr.z_top
-        layer_bottom = ordered_layers[idx + 1].z_top if idx + 1 < n else -math.inf
-
+    base_layer = strata[-1][1]
+    for idx, (layer_top, lyr) in enumerate(strata):
+        layer_bottom = strata[idx + 1][0] if idx + 1 < len(strata) else -math.inf
         seg_top = min(z_top, layer_top)
         seg_bot = max(z_base, layer_bottom)
         if seg_top > seg_bot:
             weight += (seg_top - seg_bot) * area_plan * lyr.unit_weight
-
         if layer_bottom <= z_base <= layer_top:
             base_layer = lyr
-
-    # Se z_top estiver acima do topo da primeira camada, completa com fallback_soil
-    if z_top > ordered_layers[0].z_top:
-        weight += (z_top - ordered_layers[0].z_top) * area_plan * fallback_soil.unit_weight
-
     return weight, base_layer.cohesion, base_layer.phi_deg, base_layer.name
 
 
@@ -209,17 +244,14 @@ def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeP
         )
 
 
-def _column_centroid(
-    z_base: float, z_top: float, ordered_layers: List[SoilLayer], fallback_soil: SoilParams
-) -> float:
+def _column_centroid(z_base: float, z_top: float, strata: Strata) -> float:
     """Cota do centro de gravidade da coluna, ponderada pelo peso das camadas."""
-    bounds = [(math.inf, fallback_soil.unit_weight)] + [(l.z_top, l.unit_weight) for l in ordered_layers]
     weight = moment = 0.0
-    for idx, (top, gamma) in enumerate(bounds):
+    for idx, (top, lyr) in enumerate(strata):
         seg_top = min(z_top, top)
-        seg_bot = max(z_base, bounds[idx + 1][0] if idx + 1 < len(bounds) else -math.inf)
+        seg_bot = max(z_base, strata[idx + 1][0] if idx + 1 < len(strata) else -math.inf)
         if seg_top > seg_bot:
-            part = (seg_top - seg_bot) * gamma
+            part = (seg_top - seg_bot) * lyr.unit_weight
             weight += part
             moment += part * 0.5 * (seg_top + seg_bot)
     return moment / weight
@@ -236,8 +268,7 @@ def _extra_loads(
     z0: float,
     kh: float,
     surcharge: Optional[SurchargeParams],
-    ordered_layers: List[SoilLayer],
-    soil: SoilParams,
+    strata: Strata,
 ) -> dict:
     """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
 
@@ -251,7 +282,7 @@ def _extra_loads(
         load = surcharge.q * max(0.0, covered) * dy
     if kh == 0.0:
         return {"surcharge_load": load}
-    z_cg = _column_centroid(z_base, z_top, ordered_layers, soil)
+    z_cg = _column_centroid(z_base, z_top, strata)
     moment = kh * (weight * (z0 - z_cg) + load * (z0 - z_top))
     return {
         "surcharge_load": load,
@@ -268,9 +299,8 @@ def _eval_ellipsoid_column(
     dx: float,
     dy: float,
     slope: SlopeParams,
-    soil: SoilParams,
     ellipsoid: EllipsoidSurface,
-    ordered_layers: List[SoilLayer],
+    strata: Strata,
     pore_pressure: Optional[PorePressureParams] = None,
     is_refined: bool = False,
     kh: float = 0.0,
@@ -296,8 +326,7 @@ def _eval_ellipsoid_column(
         z_base=z_base,
         z_top=z_top,
         area_plan=area_plan,
-        ordered_layers=ordered_layers,
-        fallback_soil=soil,
+        strata=strata,
     )
     u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
     water_load, water_resisting = _external_water(
@@ -344,7 +373,7 @@ def _eval_ellipsoid_column(
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
-            x, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, ordered_layers, soil
+            x, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata
         ),
     )
 
@@ -408,6 +437,7 @@ def discretize_ellipsoid(
 
     for i in range(grid.nx):
         x = x_min + (i + 0.5) * dx
+        column_strata = _strata_at(x, ordered_layers)  # não varia em y
         for j in range(grid.ny // 2 if half else grid.ny):
             y = y_min + (j + 0.5) * dy
 
@@ -419,6 +449,7 @@ def discretize_ellipsoid(
                 y0_cell = y - 0.5 * dy
                 for si in range(n_sub):
                     sx = x0_cell + (si + 0.5) * sub_dx
+                    strata = _strata_at(sx, ordered_layers)
                     for sj in range(n_sub):
                         sy = y0_cell + (sj + 0.5) * sub_dy
                         col = _eval_ellipsoid_column(
@@ -429,9 +460,8 @@ def discretize_ellipsoid(
                             dx=sub_dx,
                             dy=sub_dy,
                             slope=slope,
-                            soil=soil,
                             ellipsoid=ellipsoid,
-                            ordered_layers=ordered_layers,
+                            strata=strata,
                             pore_pressure=pore_pressure,
                             is_refined=True,
                             kh=kh,
@@ -451,9 +481,8 @@ def discretize_ellipsoid(
                 dx=dx,
                 dy=dy,
                 slope=slope,
-                soil=soil,
                 ellipsoid=ellipsoid,
-                ordered_layers=ordered_layers,
+                strata=column_strata,
                 pore_pressure=pore_pressure,
                 is_refined=False,
                 kh=kh,
@@ -532,12 +561,12 @@ def discretize_cylinder(
             continue
 
         volume = h * area_plan
+        strata = _strata_at(x, ordered_layers)
         weight, cohesion, phi_deg, layer_name = _column_weight_and_base_soil(
             z_base=z_base,
             z_top=z_top,
             area_plan=area_plan,
-            ordered_layers=ordered_layers,
-            fallback_soil=soil,
+            strata=strata,
         )
         u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
         water_load, water_resisting = _external_water(
@@ -576,7 +605,7 @@ def discretize_cylinder(
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
-                x, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, ordered_layers, soil
+                x, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata
             ),
         )
         columns.append(col)

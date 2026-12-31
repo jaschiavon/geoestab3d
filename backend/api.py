@@ -27,10 +27,10 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.6.0",
+    version="0.7.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
-        "Simplificado (esfera/elipsoide, múltiplas camadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
+        "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
         "payload didático e suporte CORS para frontend web)."
     ),
 )
@@ -65,7 +65,12 @@ class SoilRequest(BaseModel):
 
 class SoilLayerRequest(BaseModel):
     name: str = Field(..., min_length=1, description="Identificação da camada")
-    z_top: float = Field(..., description="Cota superior da camada [m]")
+    z_top: Optional[float] = Field(None, description="Cota do topo, se horizontal [m]")
+    top_profile: Optional[List[Tuple[float, float]]] = Field(
+        None,
+        description="Topo por pontos [(x1, z1), (x2, z2), ...]; prevalece sobre z_top. Com alguma camada "
+        "assim, a lista deve estar na ordem de cima para baixo",
+    )
     cohesion: float = Field(..., ge=0, description="Coesão efetiva c' [kPa]")
     phi_deg: float = Field(..., ge=0, lt=90, description="Ângulo de atrito efetivo phi' [graus]")
     unit_weight: float = Field(..., gt=0, description="Peso específico gamma [kN/m³]")
@@ -268,7 +273,13 @@ def _to_domain_surcharge(s: Optional[SurchargeRequest]) -> Optional[SurchargePar
 def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List[SoilLayer]]:
     if not layers:
         return None
-    return [SoilLayer(**lyr.model_dump()) for lyr in layers]
+    try:
+        return [
+            SoilLayer(**{**lyr.model_dump(), "top_profile": tuple(lyr.top_profile) if lyr.top_profile is not None else None})
+            for lyr in layers
+        ]
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _search_response(res: GridSearchResult) -> SearchResponse:
@@ -286,7 +297,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.6.0"}
+    return {"status": "ok", "version": "0.7.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
