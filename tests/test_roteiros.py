@@ -35,7 +35,10 @@ def tabela_entradas(ex) -> str:
         ("Talude", f"H = {t['height']} m; β = {t['slope_angle_deg']}°; x pé = {t['x_toe']} m; z base = {t['z_base']} m")
     ]
     if e.get("layers"):
-        linhas += [(f"Camada: {c['name']}", f"z_top = {c['z_top']} m; {solo(c)}") for c in e["layers"]]
+        for c in e["layers"]:
+            pontos = ", ".join(f"({x}; {z})" for x, z in c.get("top_profile", []))
+            topo = f"topo por pontos (x; z), em m: {pontos}" if pontos else f"z_top = {c['z_top']} m"
+            linhas.append((f"Camada: {c['name']}", f"{topo}; {solo(c)}"))
     else:
         linhas.append(("Solo", solo(e["soil"])))
     p = e.get("pore_pressure")
@@ -177,16 +180,74 @@ def test_exemplo_11_sobrecarga():
     assert f"{run('search_auto', {**e, 'kh': 0.1})['critical']['fs']:.4f}" in texto
 
 
-def test_arquivos_da_versao_0_9_0_mantem_o_fs():
-    """Análises salvas pela versão 0.9.0: o FS recalculado é o que está no arquivo."""
-    arquivos = json.loads((ROOT / "tests/fixtures/analises-0.9.0.json").read_text(encoding="utf-8"))
-    assert len(arquivos) == 8
+def _busca(e):
+    return run("search_auto", {k: v for k, v in e.items() if k not in ("surface", "grid")})["critical"]
+
+
+def _confere_com_a_busca(e):
+    """A superfície do exemplo é a da busca, arredondada."""
+    c, s = _busca(e), e["surface"]
+    assert (c["x0"], c["z0"], c["rx"]) == pytest.approx((s["x0"], s["z0"], s["radius"]), abs=0.006)
+    return c["fs"]
+
+
+def test_exemplo_12_camadas_inclinadas():
+    e, texto = EXEMPLOS[12]["entradas"], secao(12)
+    s1, s2, s3 = e["layers"]
+
+    def analise(*layers):
+        return run("analyze", {**e, "layers": layers})
+
+    def horizontal(camada, z):
+        return {k: v for k, v in camada.items() if k != "top_profile"} | {"z_top": z}
+
+    busca = _confere_com_a_busca(e)
+    assert f"FS = {busca:.4f}" in texto
+    assert busca == pytest.approx(1.519, rel=0.005)  # Slide3
+    fraco = analise(s1, {**s3, "name": "Solo 2", "top_profile": s2["top_profile"]}, s3)
+    assert f"FS deve ser {fraco['fs']:.4f}" in texto
+    assert f"FS deve ser {analise(s1, horizontal(s2, 29), horizontal(s3, 24))['fs']:.4f}" in texto
+    assert f"deve ser {analise(s1, horizontal(s2, 27), horizontal(s3, 26))['fs']:.4f}" in texto
+    trocadas = analise(s1, s3, s2)
+    assert f"FS deve ser {trocadas['fs']:.4f}, com um aviso" in texto
+    assert len(trocadas["warnings"]) == 1
+
+
+def test_exemplo_13_camadas_inclinadas_e_sismo():
+    e, texto = EXEMPLOS[13]["entradas"], secao(13)
+    assert e["layers"] == EXEMPLOS[12]["entradas"]["layers"]
+
+    def fs(**mudancas):
+        return run("analyze", {**e, **mudancas})["fs"]
+
+    busca = _confere_com_a_busca(e)
+    assert f"FS = {busca:.4f}" in texto
+    assert busca == pytest.approx(1.093, rel=0.005)  # Slide3
+    assert f"FS = {fs(kh=0):.4f}" in texto
+    assert lista(fs(kh=k) for k in (0, 0.05, 0.1, 0.15, 0.2)) in texto
+    assert "cerca de 0.199" in texto and fs(kh=0.198) > 1 > fs(kh=0.2)
+    agua = {"pore_pressure": {"mode": "piezometric", "water_profile": [[30, 25], [50, 31]]}}
+    assert f"FS deve ser {fs(**agua):.4f}, e sem sismo, {fs(**agua, kh=0):.4f}" in texto
+
+
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13)])
+def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
+    """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
+    arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
+    assert len(arquivos) == total
     for a in arquivos:
         e, salvo = a["entradas"], a["resultado"]
+        if "D023" in a["identificacao"]["titulo"]:
+            # única diferença esperada: a primeira camada agora vai até o terreno
+            novo = run("analyze", e)
+            assert abs(novo["fs"] - salvo["fs"]) > 1e-3 and "abaixo do terreno" in novo["warnings"][0]
+            continue
         assert run("analyze", e)["fs"] == pytest.approx(salvo["fs"], abs=1e-9)
         if "fs_antes" in salvo:
             antes = {**e, "pore_pressure": {**e["pore_pressure"], "mode": "piezometric"}}
             assert run("analyze", antes)["fs"] == pytest.approx(salvo["fs_antes"], abs=1e-9)
+        if "fs_sem_sismo" in salvo:
+            assert run("analyze", {**e, "kh": None})["fs"] == pytest.approx(salvo["fs_sem_sismo"], abs=1e-9)
 
 
 def test_exemplo_8_confere_com_a_literatura():

@@ -7,6 +7,7 @@ import type {
   SeismicComparison,
 } from "../types/geolem";
 import type { Identification } from "./file";
+import { hasProfile, orderLayers } from "./layers.ts";
 
 /** Cópia congelada da análise no momento em que o relatório foi pedido. */
 export interface ReportData {
@@ -34,16 +35,19 @@ const solo = (c: { cohesion: number; phi_deg: number; unit_weight: number }) =>
 /** Arredonda sem deixar zeros à direita (superfícies vindas da busca têm muitas casas). */
 const n = (v: number | null | undefined) => (v == null ? "—" : String(Number(v.toFixed(3))));
 
+const pointsText = (points: Array<[number, number]>) =>
+  [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
+
 export function inputRows(inputs: CaseInputs): Row[] {
   const { slope, soil, layers, pore_pressure: p, kh, surcharge: q, surface: s, grid } = inputs;
   const rows: Row[] = [
     ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
   ];
   if (layers?.length) {
-    const sorted = [...layers].sort((a, b) => b.z_top - a.z_top);
-    for (const l of sorted) rows.push([`Camada: ${l.name}`, `topo em z = ${l.z_top} m; ${solo(l)}`]);
-    if (sorted[0].z_top < slope.z_base + slope.height) {
-      rows.push([`Acima de z = ${sorted[0].z_top} m`, `sem camada definida; peso calculado com γ = ${soil.unit_weight} kN/m³`]);
+    // de cima para baixo
+    for (const l of orderLayers(layers)) {
+      const top = l.top_profile ? `topo por pontos (x; z), em m: ${pointsText(l.top_profile)}` : `topo em z = ${l.z_top} m`;
+      rows.push([`Camada: ${l.name}`, `${top}; ${solo(l)}`]);
     }
   } else {
     rows.push(["Solo", solo(soil)]);
@@ -57,8 +61,7 @@ export function inputRows(inputs: CaseInputs): Row[] {
       `Rebaixamento rápido: nível inicial = ${p.z_water} m; nível final = ${p.z_drawdown} m; γw = ${p.gamma_water} kN/m³`,
     ]);
   } else if (p.water_profile) {
-    const points = [...p.water_profile].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`);
-    rows.push(["Poropressão", `Nível d'água por pontos (x; cota), em m: ${points.join(", ")}; γw = ${p.gamma_water} kN/m³`]);
+    rows.push(["Poropressão", `Nível d'água por pontos (x; cota), em m: ${pointsText(p.water_profile)}; γw = ${p.gamma_water} kN/m³`]);
   } else {
     rows.push(["Poropressão", `Nível d'água horizontal em z = ${p.z_water} m; γw = ${p.gamma_water} kN/m³`]);
   }
@@ -106,7 +109,14 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   if (surface.type === "ellipsoid" && surface.rx !== surface.rz) {
     out.push("Elipsoide com rx ≠ rz: o braço do momento motor e o do empuxo da água externa são aproximados.");
   }
-  if (layers?.length) out.push("Camadas horizontais; a resistência é a da camada em que está a base de cada coluna.");
+  if (layers?.length) {
+    out.push(
+      hasProfile(layers)
+        ? "Topos das camadas em trechos retos, constantes na direção y. Onde duas camadas se cruzam, prevalece a de cima."
+        : "Camadas horizontais.",
+      "A primeira camada vai até o terreno. A resistência é a da camada em que está a base de cada coluna."
+    );
+  }
   if (p?.mode === "piezometric" || p?.mode === "drawdown") {
     out.push("Água acima do terreno tratada como água parada (hidrostática).");
   }

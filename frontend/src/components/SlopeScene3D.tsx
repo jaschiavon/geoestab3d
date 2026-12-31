@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { layerBands, orderLayers } from "../analysis/layers";
 import type {
   DidacticColumn,
   PorePressureParams,
@@ -49,7 +50,8 @@ function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: numbe
 
 const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
-const CAMERA_TARGET = new THREE.Vector3(6, 5, 0);
+const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
+const layerColor = (idx: number) => LAYER_COLORS[idx % LAYER_COLORS.length];
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
 
 export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
@@ -116,10 +118,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     // Reference grid & axes (mapping geo X->X, Z->Y, Y->-Z)
     const gridHelper = new THREE.GridHelper(60, 30, 0x334155, 0x1e293b);
-    gridHelper.position.set(5, slope.z_base - 0.05, 0);
+    gridHelper.position.set(slope.x_toe + 5, slope.z_base - 0.05, 0);
     scene.add(gridHelper);
     const axes = new THREE.AxesHelper(6);
-    axes.position.set(-14, slope.z_base, 14);
+    axes.position.set(slope.x_toe - 14, slope.z_base, 14);
     scene.add(axes);
 
     const dynamicGroup = new THREE.Group();
@@ -197,15 +199,19 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       captureRef.current = null;
       viewRef.current = null;
     };
-  }, [slope.z_base, captureRef]);
+  }, [slope.x_toe, slope.z_base, captureRef]);
 
   useEffect(() => {
     if (!viewRef.current) return;
     const { camera, controls } = viewRef.current;
-    controls.target.copy(CAMERA_TARGET);
-    camera.position.copy(CAMERA_OFFSET).multiplyScalar(yHalfWidth / HALF_WIDTH).add(CAMERA_TARGET);
+    // o alvo acompanha a posição do talude, e a distância cresce com o comprimento e a largura
+    const run = slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180);
+    if (!Number.isFinite(run) || run <= 0) return;
+    controls.target.set(slope.x_toe + run / 2 + 1, slope.z_base + slope.height / 2, 0);
+    const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30) / 40);
+    camera.position.copy(CAMERA_OFFSET).multiplyScalar(scale).add(controls.target);
     controls.update();
-  }, [slope.z_base, yHalfWidth]);
+  }, [slope, yHalfWidth]);
 
   useEffect(() => {
     const group = sceneGroupRef.current;
@@ -255,21 +261,39 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       group.add(line);
     }
 
-    // 2. Horizontal soil layers planes
+    // 2. Camadas: faixas nas duas faces laterais e o topo de cada uma no interior do talude
     if (visibility.layers && layers.length > 0) {
-      const layerPalette = [0xf59e0b, 0xa855f7, 0x10b981, 0xec4899];
-      layers.forEach((lyr, idx) => {
-        const planeGeo = new THREE.PlaneGeometry(xRight - xLeft, yHalfWidth * 2);
-        planeGeo.rotateX(-Math.PI / 2);
-        const planeMat = new THREE.MeshStandardMaterial({
-          color: layerPalette[idx % layerPalette.length],
+      const addQuads = (quads: number[][], color: string, opacity: number) => {
+        if (!quads.length) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(quads.flat(), 3));
+        geo.setIndex(quads.flatMap((_, i) => [0, 2, 1, 1, 2, 3].map((k) => 4 * i + k)));
+        const mat = new THREE.MeshBasicMaterial({
+          color,
           transparent: true,
-          opacity: 0.16,
+          opacity,
           side: THREE.DoubleSide,
+          depthWrite: false,
         });
-        const mesh = new THREE.Mesh(planeGeo, planeMat);
-        mesh.position.set((xLeft + xRight) / 2, lyr.z_top, 0);
-        group.add(mesh);
+        group.add(new THREE.Mesh(geo, mat));
+      };
+      const bands = layerBands(slope, layers, xLeft, xRight, zBottom);
+      const side = yHalfWidth + 0.03; // fora do terreno, para as faces não se confundirem
+      layers.forEach((_, idx) => {
+        const own = bands.filter((b) => b.layer === idx);
+        const color = layerColor(idx);
+        for (const y of [side, -side]) {
+          const face = own.map(({ x, top, bottom }) => [
+            x[0], top[0], y, x[0], bottom[0], y, x[1], top[1], y, x[1], bottom[1], y,
+          ]);
+          addQuads(face, color, 0.3);
+        }
+        const tops = own
+          .filter((b) => b.buried)
+          .map(({ x, top }) => [
+            x[0], top[0], yHalfWidth, x[0], top[0], -yHalfWidth, x[1], top[1], yHalfWidth, x[1], top[1], -yHalfWidth,
+          ]);
+        addQuads(tops, color, 0.22);
       });
     }
 
@@ -446,6 +470,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         {porePressure.mode === "drawdown" && (
           <span><i style={{ background: "#0ea5e9" }} /> Água (faixa clara: nível inicial)</span>
         )}
+        {visibility.layers &&
+          orderLayers(layers)
+            .slice(0, LAYER_COLORS.length)
+            .map((l, i) => <span key={i}><i style={{ background: layerColor(i) }} /> {l.name}</span>)}
         {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
         {visibility.loads && !!kh && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>

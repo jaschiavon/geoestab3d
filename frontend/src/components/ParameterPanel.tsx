@@ -1,4 +1,5 @@
 import React from "react";
+import { hasProfile, orderLayers } from "../analysis/layers";
 import { EXAMPLES, type Example } from "../examples";
 import type {
   GridParams,
@@ -10,6 +11,7 @@ import type {
   SurchargeParams,
   SurfaceParams,
 } from "../types/geolem";
+import { PointsEditor } from "./PointsEditor";
 
 interface ParameterPanelProps {
   /** Seção de arquivo e relatório, logo depois dos exemplos. */
@@ -96,8 +98,27 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
     porePressure.mode === "piezometric" && porePressure.water_profile ? "profile" : porePressure.mode;
   const setProfile = (points: Array<[number, number]>) =>
     onPorePressureChange({ ...porePressure, water_profile: points });
-  const setPoint = (idx: number, point: [number, number]) =>
-    setProfile(profile.map((p, i) => (i === idx ? point : p)));
+
+  const layerPoints = hasProfile(layers);
+  const setLayer = (idx: number, change: Partial<SoilLayer>, list = layers) =>
+    onLayersChange(list.map((l, i) => (i === idx ? { ...l, ...change } : l)));
+  const setLayerTop = (lyr: SoilLayer, byPoints: boolean) => {
+    // a lista passa a valer como ordem: parte da ordem das cotas, que valia até aqui
+    const list = orderLayers(layers);
+    const idx = list.indexOf(lyr);
+    if (byPoints) {
+      const z = lyr.z_top ?? slope.z_base;
+      setLayer(idx, { top_profile: [[slope.x_toe, z], [slope.x_toe + 2 * slope.height, z]] }, list);
+    } else {
+      const z = lyr.z_top ?? Math.max(...(lyr.top_profile ?? []).map((p) => p[1]));
+      setLayer(idx, { z_top: z, top_profile: null }, list);
+    }
+  };
+  const moveLayer = (idx: number, step: 1 | -1) => {
+    const next = [...layers];
+    [next[idx], next[idx + step]] = [next[idx + step], next[idx]];
+    onLayersChange(next);
+  };
 
   return (
     <aside id="painel-dados" className="panel panel-left">
@@ -192,17 +213,37 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 <div className="layer-title">
                   <input
                     value={lyr.name}
-                    onChange={(e) => {
-                      const next = [...layers];
-                      next[idx] = { ...lyr, name: e.target.value };
-                      onLayersChange(next);
-                    }}
+                    aria-label={`Nome da camada ${idx + 1}`}
+                    onChange={(e) => setLayer(idx, { name: e.target.value })}
                   />
+                  {layerPoints && (
+                    <>
+                      <button
+                        className="btn-icon btn-move"
+                        disabled={idx === 0}
+                        onClick={() => moveLayer(idx, -1)}
+                        title="Mover para cima"
+                        aria-label={`Mover ${lyr.name} para cima`}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        className="btn-icon btn-move"
+                        disabled={idx === layers.length - 1}
+                        onClick={() => moveLayer(idx, 1)}
+                        title="Mover para baixo"
+                        aria-label={`Mover ${lyr.name} para baixo`}
+                      >
+                        ↓
+                      </button>
+                    </>
+                  )}
                   {layers.length > 1 && (
                     <button
                       className="btn-icon"
                       onClick={() => onLayersChange(layers.filter((_, i) => i !== idx))}
                       title="Remover camada"
+                      aria-label={`Remover ${lyr.name}`}
                     >
                       ×
                     </button>
@@ -210,40 +251,53 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 </div>
                 <div className="grid-2">
                   <label className="field">
-                    <span>z_top (m)</span>
-                    <input type="number" step="0.5" value={lyr.z_top} onChange={(e) => {
-                      const next = [...layers];
-                      next[idx] = { ...lyr, z_top: num(e) };
-                      onLayersChange(next);
-                    }} />
+                    <span>Topo</span>
+                    <select
+                      value={lyr.top_profile ? "points" : "flat"}
+                      onChange={(e) => setLayerTop(lyr, e.target.value === "points")}
+                    >
+                      <option value="flat">Horizontal</option>
+                      <option value="points">Por pontos</option>
+                    </select>
                   </label>
+                  {!lyr.top_profile && (
+                    <label className="field">
+                      <span>z_top (m)</span>
+                      <input type="number" step="0.5" value={lyr.z_top ?? 0} onChange={(e) => setLayer(idx, { z_top: num(e) })} />
+                    </label>
+                  )}
+                </div>
+                {lyr.top_profile && (
+                  <div className="layer-points">
+                    <PointsEditor
+                      points={lyr.top_profile}
+                      onChange={(top_profile) => setLayer(idx, { top_profile })}
+                      zLabel="Cota do topo (m)"
+                    />
+                  </div>
+                )}
+                <div className="grid-3">
                   <label className="field">
                     <span>c' (kPa)</span>
-                    <input type="number" step="1" value={lyr.cohesion} onChange={(e) => {
-                      const next = [...layers];
-                      next[idx] = { ...lyr, cohesion: num(e) };
-                      onLayersChange(next);
-                    }} />
+                    <input type="number" step="1" value={lyr.cohesion} onChange={(e) => setLayer(idx, { cohesion: num(e) })} />
                   </label>
                   <label className="field">
                     <span>φ' (°)</span>
-                    <input type="number" step="1" value={lyr.phi_deg} onChange={(e) => {
-                      const next = [...layers];
-                      next[idx] = { ...lyr, phi_deg: num(e) };
-                      onLayersChange(next);
-                    }} />
+                    <input type="number" step="1" value={lyr.phi_deg} onChange={(e) => setLayer(idx, { phi_deg: num(e) })} />
                   </label>
                   <label className="field">
                     <span>γ (kN/m³)</span>
-                    <input type="number" step="0.5" value={lyr.unit_weight} onChange={(e) => {
-                      const next = [...layers];
-                      next[idx] = { ...lyr, unit_weight: num(e) };
-                      onLayersChange(next);
-                    }} />
+                    <input type="number" step="0.5" value={lyr.unit_weight} onChange={(e) => setLayer(idx, { unit_weight: num(e) })} />
                   </label>
                 </div>
               </div>
             ))}
+            {layerPoints && (
+              <p className="example-note">
+                Informe as camadas de cima para baixo: onde duas se cruzam, prevalece a de cima. Entre os pontos, a cota
+                é interpolada; fora deles, permanece constante.
+              </p>
+            )}
             <button
               className="btn-secondary btn-sm"
               onClick={() =>
@@ -344,36 +398,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
         )}
         {poreOption === "profile" && (
           <>
-            {profile.map(([x, z], idx) => (
-              <div key={idx} className="profile-row">
-                <label className="field">
-                  <span>x (m)</span>
-                  <input type="number" step="0.5" value={x} onChange={(e) => setPoint(idx, [num(e), z])} />
-                </label>
-                <label className="field">
-                  <span>Cota da água (m)</span>
-                  <input type="number" step="0.5" value={z} onChange={(e) => setPoint(idx, [x, num(e)])} />
-                </label>
-                <button
-                  className="btn-icon"
-                  disabled={profile.length <= 2}
-                  onClick={() => setProfile(profile.filter((_, i) => i !== idx))}
-                  title="Remover ponto"
-                  aria-label={`Remover ponto ${idx + 1}`}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-            <button
-              className="btn-secondary btn-sm"
-              onClick={() => {
-                const [x, z] = profile.reduce((a, b) => (b[0] > a[0] ? b : a));
-                setProfile([...profile, [x + 5, z]]);
-              }}
-            >
-              + Adicionar ponto
-            </button>
+            <PointsEditor points={profile} onChange={setProfile} zLabel="Cota da água (m)" />
             <p className="example-note">Entre os pontos, a cota é interpolada; fora deles, permanece constante.</p>
           </>
         )}
