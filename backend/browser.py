@@ -1,0 +1,133 @@
+"""Ponte entre o frontend e o núcleo numérico quando o Python roda no navegador (Pyodide).
+
+Recebe e devolve JSON com o mesmo formato de /analyze e /search da API FastAPI,
+sem depender de FastAPI ou Pydantic. As validações ficam nas dataclasses de models.py.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import fields
+from typing import Any, Optional
+
+from backend.models import (
+    EllipsoidSurface,
+    GridParams,
+    GridSearchConfig,
+    PorePressureParams,
+    SlopeParams,
+    SoilLayer,
+    SoilParams,
+    SphereSurface,
+)
+from backend.search import grid_search_critical_surface
+from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
+
+_ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
+_SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
+
+
+def _build(cls: type, data: dict) -> Any:
+    """Cria a dataclass ignorando campos extras e campos nulos."""
+    names = {f.name for f in fields(cls)}
+    return cls(**{k: v for k, v in data.items() if k in names and v is not None})
+
+
+def _options(req: dict, names: tuple) -> dict:
+    return {k: req[k] for k in names if req.get(k) is not None}
+
+
+def _common(req: dict) -> dict:
+    layers = [_build(SoilLayer, lyr) for lyr in req.get("layers") or []]
+    pore: Optional[PorePressureParams] = None
+    if req.get("pore_pressure"):
+        data = dict(req["pore_pressure"])
+        if data.get("water_profile"):
+            data["water_profile"] = tuple(tuple(p) for p in data["water_profile"])
+        pore = _build(PorePressureParams, data)
+    return {
+        "slope": _build(SlopeParams, req["slope"]),
+        "soil": _build(SoilParams, req["soil"]),
+        "layers": layers or None,
+        "pore_pressure": pore,
+    }
+
+
+def _grid(req: dict, default: GridParams) -> GridParams:
+    data = req.get("grid")
+    if not data:
+        return default
+    for name in ("nx", "ny", "refine_subdiv"):
+        if name in data and data[name] != int(data[name]):
+            raise ValueError(f"O campo '{name}' da malha deve ser inteiro.")
+    ints = {k: int(data[k]) for k in ("nx", "ny", "refine_subdiv") if k in data}
+    return _build(GridParams, {**data, **ints})
+
+
+def analyze(req: dict) -> dict:
+    """Equivalente a POST /analyze."""
+    kwargs = {
+        **_common(req),
+        **_options(req, _ANALYZE_OPTIONS),
+        "grid": _grid(req, GridParams()),
+        "include_didactic": bool(req.get("include_didactic", False)),
+    }
+    surface = req["surface"]
+    if surface.get("type", "sphere") == "sphere":
+        if surface.get("radius") is None:
+            raise ValueError("Para superfície esférica, o raio é obrigatório.")
+        res = solve_bishop_3d(sphere=_build(SphereSurface, surface), **kwargs)
+    else:
+        if any(surface.get(k) is None for k in ("rx", "ry", "rz")):
+            raise ValueError("Para superfície elipsoidal, os semieixos rx, ry e rz são obrigatórios.")
+        res = solve_bishop_3d_ellipsoid(ellipsoid=_build(EllipsoidSurface, surface), **kwargs)
+
+    return {
+        "fs": res.fs,
+        "converged": res.converged,
+        "status": res.status,
+        "surface_type": res.surface_type,
+        "iterations": res.iterations,
+        "total_volume": res.total_volume,
+        "total_weight": res.total_weight,
+        "n_active_columns": res.n_active_columns,
+        "oscillation_detected": res.oscillation_detected,
+        "warnings": res.warnings,
+        "history": [vars(rec) for rec in res.history],
+        "didactic": res.didactic,
+    }
+
+
+def search(req: dict) -> dict:
+    """Equivalente a POST /search."""
+    config = GridSearchConfig(
+        x0_values=tuple(req["x0_values"]),
+        y0_values=tuple(req["y0_values"]),
+        z0_values=tuple(req["z0_values"]),
+        radius_values=tuple(req["radius_values"]),
+        ry_ratio=req.get("ry_ratio", 1.0),
+        rz_ratio=req.get("rz_ratio", 1.0),
+        surface_type=req.get("surface_type", "sphere"),
+    )
+    res = grid_search_critical_surface(
+        config=config,
+        grid=_grid(req, GridParams(nx=20, ny=20)),
+        **_common(req),
+        **_options(req, _SEARCH_OPTIONS),
+    )
+    return {
+        "critical": vars(res.critical),
+        "n_total": res.n_total,
+        "n_valid": res.n_valid,
+        "n_discarded": res.n_discarded,
+        "candidates": [vars(c) for c in res.candidates],
+    }
+
+
+def run_json(kind: str, payload: str) -> str:
+    """Ponto de entrada usado pelo Web Worker. Erros de cálculo voltam em {"error": ...}."""
+    handlers = {"analyze": analyze, "search": search}
+    try:
+        return json.dumps({"result": handlers[kind](json.loads(payload))})
+    except (Bishop3DError, ValueError) as exc:
+        return json.dumps({"error": str(exc)})

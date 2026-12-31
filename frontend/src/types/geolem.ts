@@ -100,6 +100,8 @@ export interface DidacticColumn {
   m_alpha?: number;
   resisting_term?: number;
   driving_term?: number;
+  /** Nome da parcela resistente no payload do núcleo Python. */
+  shear_resistance?: number;
 }
 
 export interface DidacticPayload {

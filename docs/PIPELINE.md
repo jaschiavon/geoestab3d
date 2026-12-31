@@ -7,16 +7,16 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 * **Alterações:** sempre em uma branch, com PR. O usuário aprova a incorporação na `main`.
 * **O usuário é acionado apenas para:**
   1. **Decisões** (plano e escopo de etapa, escolhas técnicas, aprovação de PR);
-  2. **Ações externas** que o assistente não consegue executar (ex.: contas GitHub e Render).
+  2. **Ações externas** que o assistente não consegue executar (ex.: configurações da conta GitHub).
 
 ## Ciclo de cada etapa
-1. Ler `PIPELINE.md`, `ESTADO.md` e `DECISOES.md` em `docs/`, na `main` atualizada.
+1. Abrir uma sessão nova (para economizar tokens) e ler `PIPELINE.md`, `ESTADO.md` e `DECISOES.md` em `docs/`, na `main` atualizada.
 2. Apresentar um plano sucinto e aguardar a confirmação do usuário.
 3. Implementar em uma branch, com testes, e comparar com referência independente.
 4. Rodar `pytest` e o build do frontend.
 5. Atualizar os documentos em `docs/` na mesma branch e abrir o PR.
 6. Incorporar à `main` apenas com aprovação do usuário.
-7. Registrar a versão/tag no `ESTADO.md`.
+7. Registrar a versão/tag e o próximo passo no `ESTADO.md` e encerrar a sessão.
 
 ## Etapas do projeto
 * **Etapa 0 (`etapa-0`) — Concluída:** Fundação do projeto no Drive + esqueleto e smoke test no Colab.
@@ -24,4 +24,4 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 * **Etapa 2 (`etapa-2`) — Concluída:** Correção de fragilidades e robustez numérica (elipsoide, refino de borda, tratamento de `m_alpha`, detecção de oscilação/*auto-damping*, API REST FastAPI documentada e testes de estresse).
 * **Etapa 3 (`etapa-3`) — Concluída:** Recursos essenciais ao uso real e didático (poropressão / nível d'água, múltiplas camadas geotécnicas, busca da superfície crítica via Grid Search e payload didático passo a passo).
 * **Etapa 4 (`etapa-4`) — Concluída:** MVP Web interativo (React + TypeScript + Vite + Three.js), validado visualmente em `http://localhost:5173/`.
-* **Etapa 5 (`etapa-5`) — Em andamento:** Publicação na Web (Render + GitHub Pages, conforme `D010` e `D012`), validação ponta a ponta em produção, documentação final (`README.md`, `LICENSE` MIT) e exemplos acadêmicos (`EXEMPLOS_ACADEMICOS.md`).
+* **Etapa 5 (`etapa-5`) — Em andamento:** Publicação na Web (GitHub Pages, com cálculo no navegador, conforme `D012` e `D014`), validação ponta a ponta em produção, documentação final (`README.md`, `LICENSE` MIT) e exemplos acadêmicos (`EXEMPLOS_ACADEMICOS.md`).

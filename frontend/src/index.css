@@ -58,9 +58,22 @@ body, #root {
   background: rgba(16, 185, 129, 0.16);
   color: #34d399;
 }
-.status-pill.mock {
+.status-pill.loading {
   background: rgba(245, 158, 11, 0.16);
   color: #fbbf24;
+}
+.status-pill.error {
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+}
+.error-box {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.12);
+  color: #fecdd3;
+  font-size: 13px;
 }
 
 .workspace {
