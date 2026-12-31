@@ -244,6 +244,11 @@ def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeP
         )
 
 
+def loads_are_symmetric(surcharge: Optional[SurchargeParams], y0: float) -> bool:
+    """A sobrecarga é simétrica em relação ao plano y = y0?"""
+    return surcharge is None or surcharge.length is None or surcharge.y_center == y0
+
+
 def _column_centroid(z_base: float, z_top: float, strata: Strata) -> float:
     """Cota do centro de gravidade da coluna, ponderada pelo peso das camadas."""
     weight = moment = 0.0
@@ -259,6 +264,7 @@ def _column_centroid(z_base: float, z_top: float, strata: Strata) -> float:
 
 def _extra_loads(
     x: float,
+    y: float,
     z_base: float,
     z_top: float,
     dx: float,
@@ -272,14 +278,18 @@ def _extra_loads(
 ) -> dict:
     """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
 
-    A sobrecarga conta só na parte da coluna coberta pela faixa. O sismo age no sentido do
+    A sobrecarga conta só na parte da coluna coberta pela área carregada. O sismo age no sentido do
     deslizamento (-x): kh*W no centro de gravidade e kh*Q no topo. O momento em relação ao eixo é
     dividido por r, como o empuxo da água, para ficar na mesma base de W * sin(alpha_x).
     """
     load = 0.0
     if surcharge is not None:
         covered = min(x + 0.5 * dx, surcharge.x_end) - max(x - 0.5 * dx, surcharge.x_start)
-        load = surcharge.q * max(0.0, covered) * dy
+        covered_y = dy
+        if surcharge.length is not None:
+            y1 = surcharge.y_center - 0.5 * surcharge.length
+            covered_y = max(0.0, min(y + 0.5 * dy, y1 + surcharge.length) - max(y - 0.5 * dy, y1))
+        load = surcharge.q * max(0.0, covered) * covered_y
     if kh == 0.0:
         return {"surcharge_load": load}
     z_cg = _column_centroid(z_base, z_top, strata)
@@ -373,7 +383,7 @@ def _eval_ellipsoid_column(
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
-            x, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata
+            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata
         ),
     )
 
@@ -414,11 +424,14 @@ def discretize_ellipsoid(
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
 
-    Com half=True (ny par), gera só a metade y < y0. O problema é simétrico em relação a y0,
-    então o FS é o mesmo, com metade do custo; volume e peso são os da metade.
+    Com half=True (ny par), gera só a metade y < y0. Se o problema for simétrico em relação a
+    y0, o FS é o mesmo, com metade do custo; volume e peso são os da metade. Uma sobrecarga de
+    comprimento finito centrada fora de y0 quebra a simetria.
     """
     if half and grid.ny % 2:
         raise ValueError("half=True exige ny par.")
+    if half and not loads_are_symmetric(surcharge, ellipsoid.y0):
+        raise ValueError("half=True exige sobrecarga centrada em y0.")
     validate_loads(slope, kh, surcharge)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
@@ -536,6 +549,8 @@ def discretize_cylinder(
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
     validate_loads(slope, kh, surcharge)
+    if surcharge is not None and surcharge.length is not None:
+        raise ValueError("No caso 2D, a sobrecarga tem comprimento ilimitado em y.")
     ordered_layers = _sorted_layers(soil, layers)
     x_min = x0 - radius
     x_max = x0 + radius
@@ -605,7 +620,7 @@ def discretize_cylinder(
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
-                x, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata
+                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata
             ),
         )
         columns.append(col)
