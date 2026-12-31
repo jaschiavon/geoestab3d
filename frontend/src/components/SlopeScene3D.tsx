@@ -240,23 +240,45 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       });
     }
 
-    // 3. Water table / piezometric plane
-    if (
-      visibility.waterTable &&
-      porePressure.mode === "piezometric" &&
-      porePressure.z_water != null
-    ) {
-      const waterGeo = new THREE.PlaneGeometry(xRight - xLeft, yHalfWidth * 2);
-      waterGeo.rotateX(-Math.PI / 2);
-      const waterMat = new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        transparent: true,
-        opacity: 0.24,
-        side: THREE.DoubleSide,
-      });
-      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-      waterMesh.position.set((xLeft + xRight) / 2, porePressure.z_water, 0);
-      group.add(waterMesh);
+    // 3. Water table: faixas entre os pontos do perfil, prolongado na horizontal até as bordas
+    if (visibility.waterTable) {
+      const addWater = (points: Array<[number, number]>, opacity: number) => {
+        const sorted = [...points].sort((a, b) => a[0] - b[0]);
+        const line: Array<[number, number]> = [
+          [Math.min(xLeft, sorted[0][0]), sorted[0][1]],
+          ...sorted,
+          [Math.max(xRight, sorted[sorted.length - 1][0]), sorted[sorted.length - 1][1]],
+        ];
+        // 3 cm acima da cota, para não se confundir com a face do talude
+        const vertices = line.flatMap(([x, z]) => [x, z + 0.03, yHalfWidth, x, z + 0.03, -yHalfWidth]);
+        const index = line.slice(1).flatMap((_, i) => [0, 2, 1, 1, 2, 3].map((k) => 2 * i + k));
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+        geo.setIndex(index);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x0ea5e9,
+          transparent: true,
+          opacity,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.renderOrder = -1; // antes do terreno, que esconderia a água no interior do talude
+        group.add(mesh);
+      };
+
+      const { mode, z_water: z0, z_drawdown: z1, water_profile: profile } = porePressure;
+      if (mode === "piezometric" && profile?.length) {
+        addWater(profile, 0.3);
+      } else if (mode === "piezometric" && z0 != null) {
+        addWater([[slope.x_toe, z0]], 0.3);
+      } else if (mode === "drawdown" && z0 != null && z1 != null && z1 <= z0) {
+        // mesma regra de drawdown_pore_pressure (backend/geometry.py)
+        const level = (z: number) => Math.min(z0, Math.max(z, z1));
+        const onFace = [z1, z0].map((z) => Math.min(Math.max(z, slope.z_base), zCrest));
+        addWater(onFace.map((z) => [slope.x_toe + (z - slope.z_base) / Math.tan(rad), level(z)]), 0.4);
+        addWater([[slope.x_toe, z0]], 0.12); // nível inicial, como referência
+      }
     }
 
     // 4. Failure surface (sphere / ellipsoid wireframe)
@@ -359,6 +381,9 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         <span><i style={{ background: "#38bdf8" }} /> Peso (W)</span>
         <span><i style={{ background: "#10b981" }} /> Resistência</span>
         <span><i style={{ background: "#f43f5e" }} /> Superfície</span>
+        {porePressure.mode === "drawdown" && (
+          <span><i style={{ background: "#0ea5e9" }} /> Água (faixa clara: nível inicial)</span>
+        )}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
         <span className="legend-hint">Clique em uma coluna para inspecionar</span>
       </div>

@@ -11,7 +11,9 @@ import { SlopeScene3D } from "./components/SlopeScene3D";
 import { analyzeInBrowser, searchInBrowser } from "./engine";
 import { findExample, type CaseInputs, type Example } from "./examples";
 import type {
+  AnalyzeRequest,
   AnalyzeResponse,
+  DrawdownComparison,
   GridParams,
   PorePressureParams,
   SceneVisibility,
@@ -84,6 +86,7 @@ export const App: React.FC = () => {
     mode: "none",
     ru: 0.2,
     z_water: 6,
+    z_drawdown: 0,
     gamma_water: 9.81,
   });
 
@@ -117,6 +120,7 @@ export const App: React.FC = () => {
   });
 
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [drawdown, setDrawdown] = useState<DrawdownComparison | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
 
@@ -133,15 +137,28 @@ export const App: React.FC = () => {
     async (caseInputs: CaseInputs) => {
       setLoading(true);
       setError(null);
-      const payload = { ...caseInputs, include_didactic: true };
+      const analyze = (payload: AnalyzeRequest) =>
+        useApi ? analyzeSlope(payload, apiUrl) : analyzeInBrowser(payload);
+      const pore = caseInputs.pore_pressure;
       try {
-        const res = useApi ? await analyzeSlope(payload, apiUrl) : await analyzeInBrowser(payload);
+        const res = await analyze({ ...caseInputs, include_didactic: true });
+        let comparison: DrawdownComparison | null = null;
+        if (pore?.mode === "drawdown") {
+          const before = await analyze({
+            ...caseInputs,
+            pore_pressure: { ...pore, mode: "piezometric", water_profile: null },
+            include_didactic: false,
+          });
+          comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: before.fs };
+        }
         if (!useApi) setEngineReady(true);
         setResult(res);
+        setDrawdown(comparison);
         setSelectedColumnIndex(null);
       } catch (err) {
         // sem resultado antigo na tela: ele não corresponde aos parâmetros atuais
         setResult(null);
+        setDrawdown(null);
         setSelectedColumnIndex(null);
         setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -197,7 +214,7 @@ export const App: React.FC = () => {
     setSoil(entradas.soil);
     setUseLayers(entradas.layers != null);
     if (entradas.layers) setLayers(entradas.layers);
-    setPorePressure((prev) => ({ ...prev, ...(entradas.pore_pressure ?? { mode: "none" }) }));
+    setPorePressure((prev) => ({ ...prev, water_profile: null, ...(entradas.pore_pressure ?? { mode: "none" }) }));
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits({});
@@ -328,6 +345,7 @@ export const App: React.FC = () => {
           {rightTab === "results" ? (
             <ResultsPanel
               result={result}
+              drawdown={drawdown}
               searchResult={searchResult}
               onApplyCandidate={handleApplyCandidate}
             />

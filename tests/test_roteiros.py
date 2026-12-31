@@ -43,6 +43,12 @@ def tabela_entradas(ex) -> str:
         linhas.append(("Poropressão", "Seco"))
     elif p["mode"] == "ru":
         linhas.append(("Poropressão", f"Coeficiente ru = {p['ru']}"))
+    elif p["mode"] == "drawdown":
+        linhas.append((
+            "Poropressão",
+            f"Rebaixamento rápido: nível inicial = {p['z_water']} m; nível final = {p['z_drawdown']} m; "
+            f"γw = {p['gamma_water']} kN/m³",
+        ))
     else:
         linhas.append(("Poropressão", f"Nível d'água z = {p['z_water']} m; γw = {p['gamma_water']} kN/m³"))
     centro = f"centro ({s['x0']}; {s['y0']}; {s['z0']}) m"
@@ -114,6 +120,23 @@ def test_exemplo_3_agua_limitada_ao_terreno():
     e = EXEMPLOS[3]["entradas"]
     pore = {"mode": "piezometric", "water_profile": [[0, 0], [6, 6], [40, 6]]}
     assert f"FS = {run('analyze', {**e, 'pore_pressure': pore})['fs']:.3f}" in secao(3)
+
+
+def test_exemplo_9_antes_e_depois():
+    e, texto = EXEMPLOS[9]["entradas"], secao(9)
+    pore = e["pore_pressure"]
+
+    def fs(**mudancas):
+        return run("analyze", {**e, "pore_pressure": {**pore, **mudancas}})["fs"]
+
+    assert fs(mode="piezometric") == pytest.approx(EXEMPLOS[3]["gabarito"]["fs"], abs=1e-6)
+    parciais = [f"{fs(z_drawdown=z):.4f}" for z in (6, 4, 2, 0)]
+    assert f"{', '.join(parciais[:-1])} e {parciais[-1]}" in texto
+    iniciais = [f"{fs(z_water=z):.4f}" for z in (2, 4, 6, 8, 10)]
+    assert f"{', '.join(iniciais[:-1])} e {iniciais[-1]}" in texto
+    for p in (pore, {**pore, "mode": "piezometric"}):
+        critica = run("search_auto", {**e, "pore_pressure": p})["critical"]["fs"]
+        assert f"FS = {critica:.4f}" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

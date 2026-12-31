@@ -96,3 +96,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Restrições:** centro na cota da crista ou acima (evita parede vertical no topo da cunha) e espessura mínima de `0,1·H` (evita rupturas "de casca" em solo sem coesão).
 * **API:** novo `POST /search/auto`. O `POST /search`, com grade informada pelo usuário, continua igual.
 * **Validação:** problema 1(a) da ACADS (Giam e Donald, 1989), em 2D e 3D, e taludes semelhantes com o mesmo `c/(γH)`.
+
+### D018 — Rebaixamento rápido em tensões efetivas
+* **Data:** 2026-12-31
+* **Motivo:** O núcleo já aceitava um perfil de nível d'água, mas o usuário teria de montar o perfil à mão para simular o rebaixamento.
+* **Como:** novo modo `drawdown` na API e no navegador, com nível inicial (`z_water`) e final (`z_drawdown`). `drawdown_pore_pressure` (`backend/geometry.py`) gera o perfil `z_w = min(inicial, max(terreno, final))`. O site calcula também o FS antes do rebaixamento, com a mesma superfície e malha.
+* **Hipóteses:** sem dissipação de poropressão, nível inicial horizontal e parâmetros `c'` e `φ'`.
+* **Perfil por pontos:** opção separada no site. Pontos com o mesmo `x` passam a ser recusados, porque a cota seria ambígua.
+* **Validação:** sem rebaixamento, igual ao nível horizontal; rebaixamento total, igual a `ru = γw/γ`; ábacos de Morgenstern (1963), em 2D, com diferença de até 2%.
+* **Alternativa descartada:** análise não drenada em estágios (Duncan, Wright e Wong, 1990), que exige parâmetros de resistência não drenada e outro procedimento de cálculo.

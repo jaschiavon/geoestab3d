@@ -193,6 +193,16 @@ details > summary {
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
+.profile-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  align-items: end;
+}
+.btn-icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

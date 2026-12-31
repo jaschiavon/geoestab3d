@@ -10,6 +10,7 @@ import json
 from dataclasses import fields
 from typing import Any, Optional
 
+from backend.geometry import drawdown_pore_pressure
 from backend.models import (
     AutoSearchConfig,
     EllipsoidSurface,
@@ -41,14 +42,20 @@ def _options(req: dict, names: tuple) -> dict:
 
 def _common(req: dict) -> dict:
     layers = [_build(SoilLayer, lyr) for lyr in req.get("layers") or []]
+    slope = _build(SlopeParams, req["slope"])
     pore: Optional[PorePressureParams] = None
-    if req.get("pore_pressure"):
+    if (req.get("pore_pressure") or {}).get("mode") == "drawdown":
+        data = req["pore_pressure"]
+        pore = drawdown_pore_pressure(
+            slope, data.get("z_water"), data.get("z_drawdown"), data.get("gamma_water", 9.81)
+        )
+    elif req.get("pore_pressure"):
         data = dict(req["pore_pressure"])
         if data.get("water_profile"):
             data["water_profile"] = tuple(tuple(p) for p in data["water_profile"])
         pore = _build(PorePressureParams, data)
     return {
-        "slope": _build(SlopeParams, req["slope"]),
+        "slope": slope,
         "soil": _build(SoilParams, req["soil"]),
         "layers": layers or None,
         "pore_pressure": pore,

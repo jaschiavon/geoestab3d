@@ -19,12 +19,16 @@ export interface SoilLayer {
   unit_weight: number;
 }
 
-export type PorePressureMode = "none" | "ru" | "piezometric";
+export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown";
 
 export interface PorePressureParams {
   mode: PorePressureMode;
   ru: number;
+  /** Cota do nível d'água; em "drawdown", antes do rebaixamento. */
   z_water?: number | null;
+  /** Cota do nível d'água depois do rebaixamento rápido (modo "drawdown"). */
+  z_drawdown?: number | null;
+  /** Perfil livre (x, cota) no modo "piezometric"; tem prioridade sobre z_water. */
   water_profile?: Array<[number, number]> | null;
   gamma_water: number;
 }
@@ -129,6 +133,13 @@ export interface AnalyzeResponse {
   warnings: string[];
   history: IterationRecord[];
   didactic?: DidacticPayload | null;
+}
+
+/** Condição antes do rebaixamento, para a mesma superfície e malha do resultado. */
+export interface DrawdownComparison {
+  z_initial: number;
+  z_final: number;
+  fs_initial: number;
 }
 
 /** Limites opcionais da busca; os omitidos são calculados pela geometria do talude. */

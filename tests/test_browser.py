@@ -33,6 +33,7 @@ def run(kind, payload):
         ({"pore_pressure": {"mode": "ru", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.380155),
         ({"pore_pressure": {"mode": "piezometric", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.728234),
         ({"pore_pressure": {"mode": "piezometric", "water_profile": [[-10, 2], [20, 8]]}}, None),
+        ({"pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0}}, 1.222226),
         ({"layers": LAYERS}, None),
         ({"grid": {**GRID, "refine_border": True}}, 1.637535),
         ({"surface": {"type": "ellipsoid", "x0": 2, "y0": 0, "z0": 14, "rx": 15, "ry": 10, "rz": 15}}, 1.775291),
@@ -63,7 +64,11 @@ def test_search_igual_a_api(surface_type):
 
 @pytest.mark.parametrize(
     "extra",
-    [{}, {"search": {"surface_type": "ellipsoid", "ry_ratio": 0.8, "x0_min": 2, "z_low_min": -1}, "layers": LAYERS}],
+    [
+        {},
+        {"search": {"surface_type": "ellipsoid", "ry_ratio": 0.8, "x0_min": 2, "z_low_min": -1}, "layers": LAYERS},
+        {"pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 2}},
+    ],
 )
 def test_search_auto_igual_a_api(extra):
     payload = {**BASE, **extra}
@@ -77,6 +82,8 @@ def test_search_auto_igual_a_api(extra):
         {"grid": {**GRID, "nx": 24.5}},
         {"surface": {"type": "sphere", "x0": 0, "y0": 0, "z0": 100, "radius": 5}},
         {"surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14}},
+        {"pore_pressure": {"mode": "drawdown", "z_water": 3, "z_drawdown": 6}},
+        {"pore_pressure": {"mode": "piezometric", "water_profile": [[0, 2], [0, 6]]}},
     ],
 )
 def test_entrada_invalida_retorna_mensagem(extra):

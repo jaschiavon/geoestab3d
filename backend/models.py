@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import List, Literal, Optional, Tuple
 
@@ -95,6 +96,11 @@ class PorePressureParams:
                 )
             if self.water_profile is not None and len(self.water_profile) < 2:
                 raise ValueError("water_profile deve conter ao menos 2 pontos (x, z_w).")
+            if self.water_profile is not None:
+                if not all(math.isfinite(v) for p in self.water_profile for v in p):
+                    raise ValueError("Os pontos do perfil do nível d'água devem ser números finitos.")
+                if len({p[0] for p in self.water_profile}) < len(self.water_profile):
+                    raise ValueError("O perfil do nível d'água tem pontos com o mesmo x. Use valores de x diferentes.")
 
 
 @dataclass(frozen=True)

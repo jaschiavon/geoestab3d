@@ -77,6 +77,19 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 2.173961, "iterations": 5, "n_active_columns": 1004, "total_volume": 12098.43}
+    },
+    {
+      "id": 9,
+      "titulo": "Rebaixamento rápido (de z = 6 m para 0 m)",
+      "objetivo": "Comparar o FS antes e depois do rebaixamento do reservatório.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 45, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
+        "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
+        "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
+        "pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0, "gamma_water": 9.81}
+      },
+      "gabarito": {"fs": 1.222226, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
     }
   ],
   "busca": {

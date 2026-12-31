@@ -73,6 +73,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 }) => {
   const num = (e: React.ChangeEvent<HTMLInputElement>) => parseFloat(e.target.value) || 0;
 
+  const profile = porePressure.water_profile ?? [];
+  const poreOption =
+    porePressure.mode === "piezometric" && porePressure.water_profile ? "profile" : porePressure.mode;
+  const setProfile = (points: Array<[number, number]>) =>
+    onPorePressureChange({ ...porePressure, water_profile: points });
+  const setPoint = (idx: number, point: [number, number]) =>
+    setProfile(profile.map((p, i) => (i === idx ? point : p)));
+
   return (
     <aside id="painel-dados" className="panel panel-left">
       <div className="panel-section">
@@ -236,14 +244,30 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
         <label className="field">
           <span>Modelo</span>
           <select
-            value={porePressure.mode}
-            onChange={(e) =>
-              onPorePressureChange({ ...porePressure, mode: e.target.value as PorePressureParams["mode"] })
-            }
+            value={poreOption}
+            onChange={(e) => {
+              const option = e.target.value;
+              if (option === "profile") {
+                const z = porePressure.z_water ?? 6;
+                onPorePressureChange({
+                  ...porePressure,
+                  mode: "piezometric",
+                  water_profile: [[slope.x_toe, z], [slope.x_toe + 2 * slope.height, z]],
+                });
+              } else {
+                onPorePressureChange({
+                  ...porePressure,
+                  mode: option as PorePressureParams["mode"],
+                  water_profile: null,
+                });
+              }
+            }}
           >
             <option value="none">Seco (none)</option>
             <option value="ru">Coeficiente ru</option>
-            <option value="piezometric">Nível d'água (piezometric)</option>
+            <option value="piezometric">Nível d'água horizontal</option>
+            <option value="profile">Nível d'água por pontos</option>
+            <option value="drawdown">Rebaixamento rápido</option>
           </select>
         </label>
         {porePressure.mode === "ru" && (
@@ -259,7 +283,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             />
           </label>
         )}
-        {porePressure.mode === "piezometric" && (
+        {poreOption === "piezometric" && (
           <label className="field">
             <span>Cota NA z_water (m)</span>
             <input
@@ -269,6 +293,69 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               onChange={(e) => onPorePressureChange({ ...porePressure, z_water: num(e) })}
             />
           </label>
+        )}
+        {poreOption === "drawdown" && (
+          <>
+            <div className="grid-2">
+              <label className="field">
+                <span>Nível inicial (m)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={porePressure.z_water ?? 6}
+                  onChange={(e) => onPorePressureChange({ ...porePressure, z_water: num(e) })}
+                />
+              </label>
+              <label className="field">
+                <span>Nível final (m)</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={porePressure.z_drawdown ?? 0}
+                  onChange={(e) => onPorePressureChange({ ...porePressure, z_drawdown: num(e) })}
+                />
+              </label>
+            </div>
+            <p className="example-note">
+              Tensões efetivas, sem dissipação: no trecho exposto da face, a poropressão corresponde à água no nível do
+              terreno.
+            </p>
+          </>
+        )}
+        {poreOption === "profile" && (
+          <>
+            {profile.map(([x, z], idx) => (
+              <div key={idx} className="profile-row">
+                <label className="field">
+                  <span>x (m)</span>
+                  <input type="number" step="0.5" value={x} onChange={(e) => setPoint(idx, [num(e), z])} />
+                </label>
+                <label className="field">
+                  <span>Cota da água (m)</span>
+                  <input type="number" step="0.5" value={z} onChange={(e) => setPoint(idx, [x, num(e)])} />
+                </label>
+                <button
+                  className="btn-icon"
+                  disabled={profile.length <= 2}
+                  onClick={() => setProfile(profile.filter((_, i) => i !== idx))}
+                  title="Remover ponto"
+                  aria-label={`Remover ponto ${idx + 1}`}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => {
+                const [x, z] = profile.reduce((a, b) => (b[0] > a[0] ? b : a));
+                setProfile([...profile, [x + 5, z]]);
+              }}
+            >
+              + Adicionar ponto
+            </button>
+            <p className="example-note">Entre os pontos, a cota é interpolada; fora deles, permanece constante.</p>
+          </>
         )}
       </div>
 
