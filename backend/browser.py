@@ -14,6 +14,7 @@ from backend.geometry import drawdown_pore_pressure
 from backend.models import (
     AutoSearchConfig,
     BedrockParams,
+    DirectionParams,
     EllipsoidSurface,
     GridParams,
     GridSearchConfig,
@@ -28,7 +29,7 @@ from backend.models import (
     TensionCrackParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
-from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
+from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
 
 _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
 _SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
@@ -84,6 +85,7 @@ def _common(req: dict) -> dict:
         "surcharge": _build(SurchargeParams, req["surcharge"]) if req.get("surcharge") else None,
         "bedrock": _build(BedrockParams, _points(req["bedrock"], "top_profile")) if req.get("bedrock") else None,
         "crack": None if req.get("tension_crack") is None else _build(TensionCrackParams, req["tension_crack"]),
+        "direction": DirectionParams(req.get("kh_angle_deg") or 0.0, bool(req.get("sliding_direction", False))),
     }
 
 
@@ -120,6 +122,8 @@ def analyze(req: dict) -> dict:
 
     critical = None
     if req.get("critical_kh"):
+        if kwargs["direction"] != DirectionParams():
+            raise ValueError(OBLIQUE_CRITICAL_KH)
         names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock", "crack")
         ratio = 0.0 if req.get("kv_ratio") is None else req["kv_ratio"]
         critical = vars(solve_critical_kh(surface=shape, kv_ratio=ratio, **{k: kwargs[k] for k in names}))
@@ -138,6 +142,7 @@ def analyze(req: dict) -> dict:
         "history": [vars(rec) for rec in res.history],
         "didactic": res.didactic,
         "stages": res.stages,
+        "direction_deg": res.direction_deg,
         "tension_crack": res.tension_crack,
         "critical_seismic": critical,
     }

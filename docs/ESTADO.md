@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 15** — trinca de tração na crista. As 15.1 e 15.2 (PR #24) estão na `main`; as 15.3 e 15.4 estão implementadas, e falta incorporar o PR e conferir o site em produção.
-* **Última etapa concluída:** Etapa 14 (PRs #21, #22 e #23, tag `etapa-14` no commit `449a3f6`); site `0.17.0` conferido em produção.
+* **Etapa atual:** **Etapa 16** — direção de deslizamento e sismo em qualquer direção. As 16.1 e 16.2 (núcleo, buscas, API e navegador) estão implementadas; faltam as 16.3 e 16.4 (site, roteiro e documentos).
+* **Última etapa concluída:** Etapa 15 (PRs #24 e #25, tag `etapa-15` no commit `861ea6d`); site `0.18.0` conferido em produção pelo usuário.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.18.0`, núcleo/API `0.14.0`.
+* **Versão:** frontend `0.18.0`, núcleo/API `0.15.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -22,6 +22,7 @@
 * **Braço de momento (`D035`):** o FS 3D vem do equilíbrio de momentos em torno do eixo de rotação, e não da soma das forças.
 * **Camada fraca ou topo rochoso (`D037`, `D038`):** limite inferior horizontal ou por pontos, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
 * **Trinca de tração (`D039` a `D041`):** vertical, seca ou com água, com profundidade informada ou calculada, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
+* **Direção de deslizamento (`D042`):** sismo em qualquer direção em planta e direção única de deslizamento, no cálculo, nas buscas e na API. Ainda não aparece no site.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -34,9 +35,11 @@
 * Braço de momento: esfera em argila, `FS = 1.402` (solução exata: `1.402`); talude de 60° com elipsoide, `1.250` (analítica: `1.25`) e `1.260` (SLOPE3D: `1.262`). Sem o braço, as 77 análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, salvo as afetadas pelas `D023` e `D032`.
 * Camada fraca: Fredlund e Krahn (1977), 2D, `1.377`, `1.118` e `1.237`, contra `1.377`, `1.124` e `1.248`; Lam e Fredlund (1993), 3D, `1.606` e `1.511`, contra `1.607` e `1.511`. Integração independente em 3D (10 casos), até 0,4%; Spencer, em 2D, com limite de até 15°, até 2%.
 * Trinca de tração: ACADS 1(b), 2D, com busca, `1.593` com a trinca cheia, contra `1.596` (Slide); `1.659` com ela seca (ver a ressalva da `D040`). `xslope` 1.2.2, em 2D (9 casos), até 0,01%. Integração independente em 3D (11 casos), até 0,04%.
+* Direção de deslizamento (`D043`): Wan et al. (2018), Exemplo 1, 8 superfícies até 0,2%; Exemplo 4, com `Ry` deduzido, `F/F0` até 2% e direção até 3,2°. Integração independente em 3D (9 casos), FS até 0,3% e direção até 0,1°.
+* Sem sismo oblíquo: 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
 * Sem trinca: 108 análises, com valores por coluna, e 17 buscas idênticas às da tag `etapa-14`.
 * Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
-* `pytest`: 539 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 585 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -91,7 +94,8 @@
 * Sismo: sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
 * Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
 * Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão.
-* Carga descentrada em relação à cunha: o método considera só o equilíbrio na direção do deslizamento (x) e ignora a tendência de giro em planta.
+* Carga descentrada em relação à cunha: por padrão, o método considera só o equilíbrio no sentido -x. A opção de calcular a direção de deslizamento (`D042`) considera o desvio, mas não a rotação em torno do eixo vertical.
+* Sismo oblíquo (`D042`): não combina com `rx ≠ rz`, limite inferior, trinca, canto ou arco em planta, três estágios nem `kh` crítico. Os eixos do elipsoide ficam em x e y.
 * Proporções do elipsoide: a busca testa só 0,5, 1, 1,5, 2 e 4. No caso de Cheng, com L/B = 4, a proporção 0,75 deu FS 1% mais baixo.
 * Elipsoide com `rx ≠ rz`: não há eixo de rotação, e o FS é aproximado (`D035`).
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
@@ -99,6 +103,6 @@
 * Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. A profundidade calculada pode não ser a mais desfavorável: no ACADS 1(b), em 3D e com trinca seca, o menor FS ocorre entre 2 e 3 m, e não a 3,8 m. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 15.3 e 15.4, após aprovação do usuário, e conferir o site `0.18.0` em produção.
-* Criar a tag `etapa-15` e definir, em nova sessão, o escopo da Etapa 16.
-* As opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.
+* Incorporar à `main` o PR das subetapas 16.1 e 16.2, após aprovação do usuário.
+* Implementar as 16.3 (site, arquivo no formato 10 e relatório) e 16.4 (Roteiro 21 e documentos).
+* As demais opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

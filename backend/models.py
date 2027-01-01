@@ -300,6 +300,27 @@ def check_kv_ratio(kv_ratio: float) -> None:
 
 
 @dataclass(frozen=True)
+class DirectionParams:
+    """Direção do sismo horizontal e cálculo da direção de deslizamento.
+
+    `kh_angle_deg` é o ângulo em planta entre a força sísmica e o sentido de descida do talude (-x),
+    positivo para +y. Com ele diferente de zero e kh > 0, a direção de deslizamento é sempre calculada;
+    `find` pede o cálculo nos demais casos, como o de carga descentrada.
+    """
+
+    kh_angle_deg: float = 0.0
+    find: bool = False
+
+    def __post_init__(self) -> None:
+        if not (-90.0 <= self.kh_angle_deg <= 90.0):  # também recusa NaN
+            raise ValueError("O ângulo do sismo em planta deve estar entre -90° e 90°.")
+
+    def is_active(self, kh: float) -> bool:
+        """A direção de deslizamento é uma incógnita do cálculo?"""
+        return self.find or (kh != 0.0 and self.kh_angle_deg != 0.0)
+
+
+@dataclass(frozen=True)
 class SurchargeParams:
     """Sobrecarga vertical uniforme na crista.
 
@@ -426,6 +447,7 @@ class ColumnData:
     on_bedrock: bool = False  # base no limite inferior, e não na esfera ou no elipsoide
     at_crack: bool = False  # coluna encostada na parede da trinca de tração
     crack_driving: float = 0.0  # empuxo da água da trinca no momento motor, já dividido pelo braço [kN]
+    alpha_slide_deg: Optional[float] = None  # inclinação da base na direção de deslizamento, se calculada
     staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
 
 
@@ -461,6 +483,7 @@ class Bishop3DResult:
     surface_type: str = "sphere"
     didactic: Optional[dict] = None
     tension_crack: Optional[dict] = None  # profundidade e cota do fundo usadas no cálculo
+    direction_deg: Optional[float] = None  # direção de deslizamento em planta, de -x para +y, se calculada
     stages: Optional[dict] = None  # FS e contagem de colunas do rebaixamento em três estágios
 
 
@@ -516,6 +539,7 @@ class SurfaceCandidateResult:
     ny: Optional[int] = None
     kh_critical: Optional[float] = None  # só na busca do kh crítico; nesse caso, fs é o FS com esse kh
     kv_critical: Optional[float] = None
+    direction_deg: Optional[float] = None  # direção de deslizamento, se calculada
 
 
 @dataclass

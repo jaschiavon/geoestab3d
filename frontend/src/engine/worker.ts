@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 // Roda o núcleo Python (../../../backend) no navegador, fora da thread da interface.
+import directionPy from "../../../backend/direction.py?raw";
 import drawdownPy from "../../../backend/drawdown.py?raw";
 import geometryPy from "../../../backend/geometry.py?raw";
 import initPy from "../../../backend/__init__.py?raw";
@@ -13,6 +14,7 @@ const NUMPY_WHEEL = "numpy-2.6.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl";
 const SOURCES: Record<string, string> = {
   "__init__.py": initPy,
   "browser.py": browserPy,
+  "direction.py": directionPy,
   "drawdown.py": drawdownPy,
   "geometry.py": geometryPy,
   "models.py": modelsPy,

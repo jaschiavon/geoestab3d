@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from typing import List, Optional, Sequence
 
+from backend.direction import solve_direction, validate_direction
 from backend.drawdown import solve_staged, stage_levels, validate_staged
 from backend.geometry import (
     SEPARATE_MASS_WARNING,
@@ -21,6 +22,7 @@ from backend.models import (
     Bishop3DResult,
     ColumnData,
     CriticalSeismic,
+    DirectionParams,
     EllipsoidSurface,
     GridParams,
     IterationRecord,
@@ -77,7 +79,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
     driving_sum = sum(col.driving_term * col.arm for col in result.columns)
     rebuilt_fs = resisting_sum / driving_sum if abs(driving_sum) > 1e-12 else 0.0
 
-    return {
+    payload = {
         "equations": {
             "fs_formula": "FS = sum(R_i * b_i) / sum(D_i * b_i)",
             "moment_arm": "b_i = raio da seção da superfície na posição y da coluna (braço em relação ao eixo de rotação); no limite inferior, b_i = (z0 - z_base_i) / cos(alpha_x_i)",
@@ -141,12 +143,23 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "driving_term": c.driving_term,
                 "arm": c.arm,
                 "on_bedrock": c.on_bedrock,
+                **({} if c.alpha_slide_deg is None else {"alpha_slide_deg": c.alpha_slide_deg}),
                 "is_refined": c.is_refined,
                 **({"staged": c.staged} if c.staged else {}),
             }
             for c in result.columns
         ],
     }
+    if result.direction_deg is not None:
+        payload["summary"]["direction_deg"] = result.direction_deg
+        payload["equations"].update({
+            "moment_arm": "b_i = (z0 - z_base_i) / cos(alpha_i), com alpha_i = inclinação da base na direção de deslizamento",
+            "driving_term": "D_i = V_i * sin(alpha_i) + [Ms_i * cos(theta_e - a) - Mw_i * cos(a)] / b_i, com V_i = W_i + Pw_i + Q_i + kv * (W_i + Q_i)",
+            "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_i) * tan(phi'_i)] / FS",
+            "seismic": "Ms_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)]; theta_e = ângulo do sismo em planta",
+            "direction": "a = direção em que se anula o momento transversal: sum[(z0 - z_base_i) * (V_i - R_i * sin(alpha_i) / FS) * dz/dp_i] = sum[Ms_i * sin(theta_e - a) + Mw_i * sin(a)]",
+        })
+    return payload
 
 
 def solve_bishop_3d_columns(
@@ -315,6 +328,7 @@ def solve_surface_columns(
     kv: float = 0.0,
     accept=None,
     include_didactic: bool = False,
+    direction: Optional[DirectionParams] = None,
     **options,
 ) -> Optional[Bishop3DResult]:
     """Discretiza a cunha e resolve, em um ou três estágios.
@@ -328,6 +342,9 @@ def solve_surface_columns(
         return None
 
     def solve(cols: List[ColumnData]) -> Bishop3DResult:
+        if direction is not None and direction.is_active(kh):
+            accepted = {k: v for k, v in options.items() if k not in ("damping", "auto_damping")}
+            return solve_direction(cols, soil, volume, weight, x0, z0, direction, **accepted)
         return solve_bishop_3d_columns(cols, soil, volume, weight, **options)
 
     result = solve_staged(solve, columns, slope, x0, z0, pore_pressure) if staged else solve(columns)
@@ -369,8 +386,10 @@ def solve_bishop_3d(
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
+    direction: Optional[DirectionParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
+    validate_direction(slope, direction, kh, True, bedrock, crack, pore_pressure)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
         lambda pore: discretize_sphere(
@@ -386,6 +405,7 @@ def solve_bishop_3d(
         kh=kh,
         kv=kv,
         include_didactic=include_didactic,
+        direction=direction,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -425,8 +445,10 @@ def solve_bishop_3d_ellipsoid(
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
+    direction: Optional[DirectionParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
+    validate_direction(slope, direction, kh, ellipsoid.rx == ellipsoid.rz, bedrock, crack, pore_pressure)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
         lambda pore: discretize_ellipsoid(
@@ -442,6 +464,7 @@ def solve_bishop_3d_ellipsoid(
         kh=kh,
         kv=kv,
         include_didactic=include_didactic,
+        direction=direction,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -494,6 +517,7 @@ def critical_kh_value(
 
 
 NO_STATIC_STABILITY = "O FS sem sismo é menor que 1: não há kh crítico."
+OBLIQUE_CRITICAL_KH = "O kh crítico só é calculado com o sismo no sentido de descida do talude."
 NO_CRITICAL_KH = "O FS não chega a 1 com kh menor que 1: não há kh crítico nessa faixa."
 
 

@@ -391,3 +391,38 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `9`, com `tension_crack` opcional (`water` e, se informada, `depth`). Os formatos `1` a `8` continuam abrindo. A versão 0.17.0 recusa o formato `9`.
 * **Profundidade mais desfavorável:** no ACADS 1(b), em 3D e com trinca seca, a busca dá 1,871, 1,854, 1,854, 1,864 e 1,916 para 1, 2, 3, 3,64 e 5 m. Uma trinca funda e seca também retira peso da parte alta da cunha. O Exemplo 20 trata disso; com ela cheia, o FS só diminui nessa faixa.
 * **Testes:** `tests/fixtures/analises-0.17.0.json` guarda 14 análises geradas pelo código da tag `etapa-14`.
+
+### D042 — Direção de deslizamento e sismo em qualquer direção
+* **Data:** 2027-01-01
+* **Escopo (escolha do usuário):** direção de deslizamento, com o método de Bishop. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** o método supunha deslizamento sempre no sentido -x. Com sismo oblíquo ou transversal, a massa se desvia. O uso principal é a retroanálise; em talude reto, o sismo no sentido da descida continua sendo o mais desfavorável.
+* **Hipótese:** todas as colunas deslizam na mesma direção em planta, que é uma incógnita, como em Cheng e Yip (2007) e Wan et al. (2018). A rotação em torno do eixo vertical não é verificada.
+* **Equação do FS:** a mesma, `FS = Σ (R·b) / Σ (D·b)`, com `α` medido na direção de deslizamento `a` e `b = (z0 − z_base) / cos α`, como na `D037`. Sismo: `Ms·cos(θe − a)`; empuxo da água externa: `Mw·cos a`.
+* **Equação da direção:** momento transversal nulo, `Σ (z0 − z_base)·(V − R·sen α / FS)·dz/dp = Σ [Ms·sen(θe − a) + Mw·sen a]`, com `dz/dp` igual à declividade da base na perpendicular ao deslizamento.
+* **Solução:** Newton com duas incógnitas e partidas alternativas. Em 1.689 casos aleatórios, todos convergiram, em até 12 iterações.
+* **API:** `kh_angle_deg` (de -90° a 90°, da descida do talude para +y) e `sliding_direction`, que pede a direção sem sismo oblíquo. A resposta traz `direction_deg`.
+* **Por que `sliding_direction` vem desligada:** manter o FS dos arquivos salvos com carga descentrada. O efeito dessa carga foi pequeno nos casos testados, com duas superfícies fixas: FS com diferença menor que 1% e direção de até 3,6°.
+* **Busca:** com sismo oblíquo, calcula a cunha inteira, porque as duas metades deixam de ser iguais. Levou cerca de 5 s, contra 3 s com sismo frontal (Python local). O FS ficou até 0,5% acima do de um refino contínuo com malha fina, tanto com sismo oblíquo quanto frontal.
+* **Combina com:** camadas, água, `ru`, `kv` e sobrecarga.
+* **Combinações recusadas:** `rx ≠ rz` (sem eixo de rotação, `D035`), limite inferior, trinca, canto ou arco em planta, três estágios e `kh` crítico.
+
+### D043 — Validação da direção de deslizamento
+* **Data:** 2027-01-01
+* **Referência:** Wan, Gao e Zhang (2018, *Mathematical Problems in Engineering*, 2381370), Spencer 3D simplificado.
+* **Exemplo 1 (Bishop, sem sismo):** com o centro e os raios publicados, 8 superfícies com diferença de até 0,2%. A nota das tabelas diz `Ry = Rx`, mas os valores só fazem sentido com `Rz = Rx`, e é com essa leitura que o FS coincide.
+* **Exemplo 4 (talude 2H:1V de 12,2 m, com sismo oblíquo):** o artigo só dá `F/F0` e a direção, em gráficos, e não informa a superfície nem `Ry`.
+
+| `kh` | `θe` | `F/F0` | Publicado | Direção | Publicada |
+|---|---|---|---|---|---|
+| 0,1 | 45° | 1,053 | 1,047 | 8,9° | 9,4° |
+| 0,1 | 90° | 1,207 | 1,200 | 14,4° | 15,2° |
+| 0,2 | 45° | 1,075 | 1,073 | 15,5° | 16,5° |
+| 0,2 | 90° | 1,347 | 1,335 | 27,3° | 29,2° |
+| 0,3 | 45° | 1,091 | 1,088 | 20,2° | 21,3° |
+| 0,3 | 90° | 1,430 | 1,405 | 37,6° | 40,8° |
+
+* **Ressalva:** `Ry = 30 m` é uma **dedução**, e não um dado do artigo. Com ele, o FS do Exemplo 3 (mesmo talude, sem sismo) dá 2,196 em um cálculo de Spencer à parte, contra 2,199; com 50 m, daria 2,137. As superfícies críticas vieram de uma busca à parte, com `rx = rz`.
+* **Origem da diferença:** com as mesmas hipóteses, o cálculo de Spencer à parte ficou a até 0,5% em `F/F0` e 1,1° na direção. O restante é a diferença entre os métodos.
+* **Integração independente:** 9 casos em 3D, com a normal e os momentos de todas as forças explícitos e outro polo, com água, `ru`, `kv`, camadas e carga descentrada: FS até 0,3% e direção até 0,1°.
+* **Sem sismo oblíquo:** 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
+* **Lacuna:** não foi encontrado caso publicado com carga descentrada nem com a superfície crítica sob sismo oblíquo.
