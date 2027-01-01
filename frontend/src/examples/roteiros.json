@@ -205,6 +205,18 @@
         "pore_pressure": {"mode": "drawdown_staged", "z_water": 22, "z_drawdown": 11.3, "gamma_water": 9.81}
       },
       "gabarito": {"fs": 1.070889, "iterations": 3, "n_active_columns": 294, "total_volume": 2861.96}
+    },
+    {
+      "id": 17,
+      "titulo": "Caso publicado: pilha em forma de cone truncado",
+      "objetivo": "Analisar um talude com forma em planta e comparar com o talude reto de mesma seção.",
+      "entradas": {
+        "slope": {"height": 6, "slope_angle_deg": 26.565, "x_toe": 0, "z_base": 0, "plan": {"shape": "arc", "curvature": "convex", "radius": 7.5}},
+        "soil": {"cohesion": 9.81, "phi_deg": 20, "unit_weight": 16.68},
+        "surface": {"type": "sphere", "x0": 3.35, "y0": 0, "z0": 14.38, "radius": 14.38},
+        "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 2.095461, "iterations": 5, "n_active_columns": 1324, "total_volume": 291.55}
     }
   ],
   "busca": {

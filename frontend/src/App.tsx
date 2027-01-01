@@ -234,7 +234,8 @@ export const App: React.FC = () => {
       ry_ratio: tryRatios ? 1 : surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
       rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
       // sem y0, o núcleo centra a cunha na carga de comprimento finito
-      y0: ground.surcharge?.length != null ? undefined : surface.y0,
+      // com canto ou arco em planta, a cunha fica no eixo de simetria
+      y0: ground.slope.plan || ground.surcharge?.length != null ? undefined : surface.y0,
     },
   };
 
@@ -268,7 +269,7 @@ export const App: React.FC = () => {
   };
 
   const loadCase = (entradas: CaseInputs, limits: SearchOptions) => {
-    setSlope((prev) => ({ ...prev, profile: null, ...entradas.slope }));
+    setSlope((prev) => ({ ...prev, profile: null, plan: null, ...entradas.slope }));
     setSoil(entradas.soil);
     setUseLayers(entradas.layers != null);
     if (entradas.layers) setLayers(entradas.layers);
@@ -511,6 +512,7 @@ export const App: React.FC = () => {
               result={result}
               drawdown={drawdown}
               seismic={seismic}
+              plan={resultInputs?.slope.plan}
               searchResult={searchResult}
               onApplyCandidate={handleApplyCandidate}
             />

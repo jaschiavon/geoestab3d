@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Dezesseis roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Dezessete roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -594,3 +594,49 @@ O FS em 3D é maior que o 2D porque a superfície tem comprimento finito.
 * Duncan, J. M.; Wright, S. G.; Wong, K. S. (1990). *Slope stability during rapid drawdown*. Proceedings of the H. Bolton Seed Memorial Symposium, 2, 235–272. O artigo não foi consultado; o FS e os parâmetros vêm de um exemplo do GeoStudio. Confira o original antes de citá-lo.
 * *Rapid Drawdown Analysis using Strength Reduction* (ISSMGE, p. 829–832): geometria, peso específico e níveis d'água. https://www.issmge.org/uploads/publications/1/2/829-832.pdf
 * USACE (2003). *Slope Stability*, EM 1110-2-1902, apêndice G.
+
+---
+
+## Exemplo 17 — Caso publicado: pilha em forma de cone truncado
+
+**Objetivo:** analisar um talude com forma em planta e comparar com o talude reto de mesma seção.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 6 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Forma em planta | Arco convexo com raio da crista de 7.5 m |
+| Solo | c' = 9.81 kPa; φ' = 20°; γ = 16.68 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (3.35; 0; 14.38) m; R = 14.38 m |
+| Malha | 80 × 80, sem refino de borda |
+
+### Resultado esperado
+**FS = 2.0955** (5 iterações; 1324 colunas ativas; volume 291.6 m³)
+
+A pilha é um cone truncado de 6 m de altura, com raio de 7,5 m no topo e de 19,5 m na base, e talude 1V:2H. A superfície é a crítica da busca, com a ruptura contida no cone e com centro e raio arredondados.
+
+### Forma em planta
+* Em **Talude → Forma em planta**, escolha canto ou arco, convexo (o maciço avança) ou côncavo (o maciço recua).
+* A altura e o ângulo continuam sendo os da seção perpendicular à face.
+* A superfície de ruptura fica no eixo de simetria (y0 = 0). A ruptura em um dos lados de um canto não é analisada; por isso, a busca calcula também o talude reto de mesma seção.
+
+### Comparação com a literatura
+| Análise (superfície crítica) | FS |
+| :--- | :---: |
+| Huang et al. (2002), métodos simplificados | 2.348 a 2.361 |
+| Slide3, Bishop | 2.099 |
+| GeoLEM3D | 2.094 |
+
+O resultado concorda com o do Slide3. A causa da diferença dos dois programas em relação ao artigo não foi identificada.
+
+### Atividade
+1. Em **Limites da busca**, informe 0 em **Cota mais baixa, mín.**, para manter a ruptura dentro do cone, e use **Buscar superfície crítica**. Os valores esperados são FS = 2.0941 para o cone e FS = 2.0854 para o talude reto.
+2. Apague o limite e repita a busca. O FS do cone cai para 2.0222, e o do talude reto, para 1.9992. Por onde passa a nova superfície?
+3. Mude o raio da crista para 3, 7.5, 20 e 100 m, sem limites na busca. Os valores esperados são 2.0882, 2.0222, 1.9935 e 1.9860. Para que valor o FS tende quando o raio cresce? Diferenças menores que 1% são da ordem do erro da malha e da busca.
+4. Mude a forma para **Canto convexo**, com ângulos de 135°, 90° e 60°. Os valores esperados são 2.0571, 2.4101 e 3.0979. Faça o mesmo com **Canto côncavo**, com 135° e 90°: 2.1551 e 2.7325.
+5. Os cantos têm FS maior que o do talude reto. Em um aterro com canto de 90° e lados longos, onde se espera a ruptura? Que FS deve ser adotado?
+
+### Referências
+* Huang, C. C.; Tsai, C. C.; Chen, Y. H. (2002). *Generalized method for three-dimensional slope stability analysis*. Journal of Geotechnical and Geoenvironmental Engineering, 128(10), 836–848. O artigo não foi consultado; os dados e o FS vêm do manual do Slide3. Confira o original antes de citá-lo.
+* Rocscience (Slide3). *Slope Stability Verification 2D Swept*, problema 10. https://www.rocscience.com/assets/verification-and-theory/Slide3/Slope-Stability-Verification-2D-Swept.pdf

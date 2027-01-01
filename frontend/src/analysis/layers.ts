@@ -35,6 +35,15 @@ export interface Band {
 
 const TOL = 1e-6;
 
+/** Topo de cada camada em x, cortado pelas de cima; a primeira vai até o terreno (Infinity). */
+export function layerTops(x: number, ordered: SoilLayer[]): number[] {
+  let z = Infinity;
+  return ordered.map((l, i) => {
+    if (i > 0) z = Math.min(z, l.top_profile ? profileAt(x, l.top_profile) : (l.z_top ?? 0));
+    return z;
+  });
+}
+
 /** Trechos com espessura de cada camada, já cortados pelo terreno e pela camada de cima (D022, D023). */
 export function layerBands(slope: SlopeParams, layers: SoilLayer[], xMin: number, xMax: number, zMin: number): Band[] {
   if (!layers.length) return [];

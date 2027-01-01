@@ -1,5 +1,6 @@
 import type { CaseInputs } from "../examples";
 import type {
+  PlanShape,
   PorePressureParams,
   SearchOptions,
   SlopeParams,
@@ -15,7 +16,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 3 (0.11.0): a camada pode ter "top_profile" no lugar de "z_top".
 // 4 (0.12.0): a sobrecarga pode ter "y_center" e "length"; "limites_busca" pode ter "try_ry_ratios".
 // 5: o talude pode ter só "profile"; modo "drawdown_staged", com "c_r" e "phi_r_deg" nos solos.
-export const FILE_VERSION = 5;
+// 6 (0.14.0): o talude pode ter "plan", com a forma em planta.
+export const FILE_VERSION = 6;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -98,8 +100,15 @@ export function normalizeCase({
   return out;
 }
 
-function normalizeSlope({ height, slope_angle_deg, x_toe, z_base, profile }: SlopeParams): SlopeParams {
-  return profile ? { profile } : { height, slope_angle_deg, x_toe, z_base };
+function normalizeSlope({ height, slope_angle_deg, x_toe, z_base, profile, plan }: SlopeParams): SlopeParams {
+  return {
+    ...(profile ? { profile } : { height, slope_angle_deg, x_toe, z_base }),
+    ...(plan && { plan: normalizePlan(plan) }),
+  };
+}
+
+function normalizePlan({ shape, curvature, angle_deg, radius }: PlanShape): PlanShape {
+  return shape === "corner" ? { shape, curvature, angle_deg } : { shape, curvature, radius };
 }
 
 function normalizeSurface({ type, x0, y0, z0, radius, rx, ry, rz }: SurfaceParams): SurfaceParams {
@@ -234,6 +243,20 @@ function parsePore(value: unknown): PorePressureParams | undefined {
   return pore;
 }
 
+function parsePlan(value: unknown): { plan?: PlanShape } {
+  if (value == null) return {};
+  const path = "entradas.slope.plan";
+  const p = dict(value, path);
+  const shape = oneOf(p, "shape", path, ["corner", "arc"]);
+  const curvature = oneOf(p, "curvature", path, ["convex", "concave"]);
+  return {
+    plan:
+      shape === "corner"
+        ? { shape, curvature, angle_deg: num(p, "angle_deg", path) }
+        : { shape, curvature, radius: num(p, "radius", path) },
+  };
+}
+
 function parseSurcharge(value: unknown): SurchargeParams | undefined {
   if (value == null) return undefined;
   const path = "entradas.surcharge";
@@ -269,15 +292,17 @@ function parseCase(value: unknown): CaseInputs {
           return { name: text(l.name, 100), ...top, ...parseSoil(l, path) };
         });
   return normalizeCase({
-    slope:
-      slope.profile != null
+    slope: {
+      ...parsePlan(slope.plan),
+      ...(slope.profile != null
         ? { profile: points(slope.profile, "entradas.slope.profile") }
         : {
             height: num(slope, "height", "entradas.slope"),
             slope_angle_deg: num(slope, "slope_angle_deg", "entradas.slope"),
             x_toe: num(slope, "x_toe", "entradas.slope"),
             z_base: num(slope, "z_base", "entradas.slope"),
-          },
+          }),
+    },
     soil: parseSoil(dict(e.soil, "entradas.soil"), "entradas.soil"),
     layers,
     pore_pressure: parsePore(e.pore_pressure),

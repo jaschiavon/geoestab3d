@@ -1,9 +1,10 @@
 import React from "react";
 import { hasProfile, orderLayers } from "../analysis/layers";
-import { slopeShape } from "../analysis/slope";
+import { planGeometry, slopeShape } from "../analysis/slope";
 import { EXAMPLES, type Example } from "../examples";
 import type {
   GridParams,
+  PlanShape,
   PorePressureParams,
   SearchLimits,
   SearchOptions,
@@ -72,6 +73,14 @@ const EnvelopeFields: React.FC<{ value: UndrainedEnvelope; onChange: (change: Un
   );
 };
 
+const PLAN_OPTIONS: Array<[string, string]> = [
+  ["", "Reta"],
+  ["corner-convex", "Canto convexo (ex.: aterro, pilha)"],
+  ["corner-concave", "Canto côncavo (ex.: escavação)"],
+  ["arc-convex", "Arco convexo (ex.: pilha cônica)"],
+  ["arc-concave", "Arco côncavo (ex.: cava)"],
+];
+
 const LIMIT_FIELDS: Array<[keyof SearchLimits, string]> = [
   ["x0_min", "x0 mín. (m)"],
   ["x0_max", "x0 máx. (m)"],
@@ -128,8 +137,43 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             x_toe: shape.xToe,
             z_base: shape.zBase,
             profile: null,
+            plan: slope.plan,
           }
     );
+  };
+  const { plan } = slope;
+  const setPlan = (option: string) => {
+    if (!option) return onSlopeChange({ ...slope, plan: null });
+    const [form, curvature] = option.split("-") as [PlanShape["shape"], PlanShape["curvature"]];
+    const faceWidth = shape.xCrest - shape.xToe;
+    onSlopeChange({
+      ...slope,
+      plan:
+        form === "corner"
+          ? { shape: form, curvature, angle_deg: plan?.angle_deg ?? 90 }
+          : {
+              shape: form,
+              curvature,
+              // no côncavo, o raio tem de ser maior que a largura da face
+              radius: curvature === "concave" ? Math.max(plan?.radius ?? 0, Math.ceil(2 * faceWidth)) : (plan?.radius ?? 20),
+            },
+    });
+    // exigências do núcleo: superfície no eixo de simetria e carga de comprimento finito
+    if (surface.y0 !== 0) onSurfaceChange({ ...surface, y0: 0 });
+    if (surcharge && surcharge.length == null) {
+      onSurchargeChange({ ...surcharge, y_center: 0, length: shape.height });
+    }
+  };
+  const newSurcharge = (): SurchargeParams => {
+    const load = { q: 20, x_start: xCrest, x_end: xCrest + shape.height };
+    if (!plan) return load;
+    // afastada até caber toda na crista, que se estreita no convexo
+    const size = plan.shape === "arc" && plan.curvature === "convex" ? Math.min(shape.height, 0.8 * (plan.radius ?? 0)) : shape.height;
+    const length = Number(size.toFixed(1));
+    const { line } = planGeometry(plan, shape.xCrest);
+    const edge = Math.max(xCrest, line(shape.xCrest, length / 2) ?? shape.xCrest + (plan.radius ?? 0));
+    const x_start = Math.ceil(edge * 10) / 10;
+    return { ...load, x_start, x_end: Number((x_start + length).toFixed(1)), y_center: 0, length };
   };
   const staged = porePressure.mode === "drawdown_staged";
 
@@ -241,6 +285,35 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             <input type="number" step="0.5" value={slope.z_base} onChange={(e) => onSlopeChange({ ...slope, z_base: num(e) })} />
           </label>
         </div>
+        )}
+        <label className="field">
+          <span>Forma em planta</span>
+          <select value={plan ? `${plan.shape}-${plan.curvature}` : ""} onChange={(e) => setPlan(e.target.value)}>
+            {PLAN_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </label>
+        {plan && (
+          <>
+            {plan.shape === "corner" ? (
+              <label className="field">
+                <span>Ângulo do canto (°)</span>
+                <input type="number" step="5" min="30" max="180" value={plan.angle_deg ?? 90} onChange={(e) => onSlopeChange({ ...slope, plan: { ...plan, angle_deg: num(e) } })} />
+              </label>
+            ) : (
+              <label className="field">
+                <span>Raio da crista (m)</span>
+                <input type="number" step="1" min="0" value={plan.radius ?? 20} onChange={(e) => onSlopeChange({ ...slope, plan: { ...plan, radius: num(e) } })} />
+              </label>
+            )}
+            <p className="example-note">
+              {plan.shape === "corner" &&
+                `O ângulo é o do ${plan.curvature === "convex" ? "maciço" : "vazio"}, em planta. `}
+              A seção acima é a perpendicular à face. No eixo (y = 0), a crista fica em x = {xCrest} m, e a superfície de
+              ruptura é centrada nele. A busca calcula também o talude reto de mesma seção.
+            </p>
+          </>
         )}
       </div>
 
@@ -488,7 +561,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             type="checkbox"
             checked={surcharge != null}
             onChange={(e) =>
-              onSurchargeChange(e.target.checked ? { q: 20, x_start: xCrest, x_end: xCrest + shape.height } : null)
+              onSurchargeChange(e.target.checked ? newSurcharge() : null)
             }
           />
           <span>Sobrecarga na crista</span>
@@ -510,13 +583,14 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               </label>
             </div>
             <p className="example-note">
-              A crista começa em x = {xCrest} m.
+              A crista começa em x = {xCrest} m{plan && ", no eixo. Toda a área carregada deve ficar na crista"}.
               {surcharge.length == null && " A faixa tem comprimento ilimitado na direção y."}
             </p>
             <label className="toggle-inline mt-6">
               <input
                 type="checkbox"
                 checked={surcharge.length != null}
+                disabled={plan != null && surcharge.length != null}
                 onChange={(e) =>
                   onSurchargeChange({
                     ...surcharge,
@@ -539,7 +613,9 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     <input type="number" step="0.5" value={surcharge.y_center ?? 0} onChange={(e) => onSurchargeChange({ ...surcharge, y_center: num(e) })} />
                   </label>
                 </div>
-                <p className="example-note">A busca centra a superfície na carga, qualquer que seja o y0 informado.</p>
+                <p className="example-note">{plan
+                    ? "Com canto ou arco em planta, a superfície fica no eixo, mesmo com a carga fora dele."
+                    : "A busca centra a superfície na carga, qualquer que seja o y0 informado."}</p>
               </>
             )}
           </>
@@ -573,7 +649,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           </label>
           <label className="field">
             <span>y0 (m)</span>
-            <input type="number" step="0.5" value={surface.y0} onChange={(e) => onSurfaceChange({ ...surface, y0: num(e) })} />
+            <input type="number" step="0.5" value={surface.y0} disabled={plan != null && surface.y0 === 0} onChange={(e) => onSurfaceChange({ ...surface, y0: num(e) })} />
           </label>
           <label className="field">
             <span>z0 (m)</span>
