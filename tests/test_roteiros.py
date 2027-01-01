@@ -51,6 +51,8 @@ def tabela_entradas(ex) -> str:
         linhas.append(("Solo", solo(e["soil"])))
     if b := e.get("bedrock"):
         linhas.append(("Limite inferior", f"Horizontal, z = {b['z_top']} m"))
+    if k := e.get("tension_crack"):
+        linhas.append(("Trinca de tração", f"Profundidade de {k['depth']} m; água em {100 * k['water']:g}% da profundidade"))
     p = e.get("pore_pressure")
     if p is None:
         linhas.append(("Poropressão", "Seco"))
@@ -351,12 +353,12 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
-    if versao == "0.16.0":  # já com o braço: nada muda
+    if versao in ("0.16.0", "0.17.0"):  # já com o braço: nada muda
         for a in arquivos:
             e, kv = a["entradas"], a["entradas"].get("kv", 0)
             fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
@@ -409,6 +411,27 @@ def test_exemplo_19_camada_fraca():
     assert lista(fs(layers=[argila, {**fraca, "z_top": round(0.3 - d, 2)}], bedrock={"z_top": -d}) for d in (0.3, 0.91, 1.52)) in texto
     assert f"FS deve ser {fs(layers=None):.4f}" in texto
     assert f"FS = {run('search_auto', {**base, 'search': {'surface_type': 'sphere'}})['critical']['fs']:.4f}" in texto
+
+
+def test_exemplo_20_trinca_de_tracao():
+    e, texto = EXEMPLOS[20]["entradas"], secao(20)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+
+    def fs(trinca):
+        return run("analyze", {**e, "tension_crack": trinca})["fs"]
+
+    def busca(trinca, caso=base):
+        return run("search_auto", {**caso, "tension_crack": trinca, "search": {}})["critical"]["fs"]
+
+    assert lista(fs({"depth": 3.64, "water": w}) for w in (0, 0.25, 0.5, 0.75, 1)) in texto
+    assert f"sobe para {fs(None):.4f}" in texto
+    sem, seca, cheia = busca(None), busca({"depth": 3.64, "water": 0}), busca(e["tension_crack"])
+    assert sem > seca > cheia and f"FS = {cheia:.4f}" in texto
+    for condicao, v2d, v3d in (("Sem trinca | —", 1.681, sem), ("Trinca seca | —", 1.659, seca), ("Trinca cheia | 1.596 (Slide)", 1.593, cheia)):
+        assert f"| {condicao} | {v2d} | {v3d:.3f} |" in texto
+    assert lista([busca({"depth": d, "water": 0}) for d in (1, 2, 3)] + [seca] + [busca({"depth": 5, "water": 0})]) in texto
+    um = {k: EXEMPLOS[1]["entradas"][k] for k in ("slope", "soil")}
+    assert f"passa de {busca(None, um):.4f}, sem trinca, para {busca({'water': 1}, um):.4f}" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

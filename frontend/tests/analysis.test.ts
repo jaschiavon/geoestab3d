@@ -9,6 +9,7 @@ import {
   parseAnalysisFile,
   sameCase,
 } from "../src/analysis/file.ts";
+import { automaticDepth, crackDepth, crackFloor } from "../src/analysis/crack.ts";
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
@@ -63,7 +64,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 9)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 10)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -261,7 +262,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 8);
+  assert.equal(file.versao_formato, 9);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -402,6 +403,51 @@ test("abre os arquivos salvos na versão 0.16.0", () => {
     const file = parseAnalysisFile(JSON.stringify(raw));
     assert.equal(file.versao_formato, 7);
     assert.equal(file.entradas.bedrock, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+  }
+});
+
+const trinca = exemplos.find((e: any) => e.id === 20).entradas;
+
+test("trinca de tração: salva, abre, compara e entra no relatório", () => {
+  const auto = { ...trinca, tension_crack: { depth: undefined, water: 0 } };
+  assert.deepEqual(parseAnalysisFile(save(trinca)).entradas.tension_crack, { depth: 3.64, water: 1 });
+  assert.deepEqual(parseAnalysisFile(save(auto)).entradas.tension_crack, { water: 0 });
+  assert.ok(!sameCase(trinca, { ...trinca, tension_crack: undefined }));
+  assert.ok(!sameCase(trinca, { ...trinca, tension_crack: { depth: 3.64, water: 0.5 } }));
+  assert.ok(!sameCase(trinca, auto));
+
+  assert.match(Object.fromEntries(inputRows(trinca))["Trinca de tração"], /3\.64 m de profundidade, informada; água em 100%/);
+  assert.match(Object.fromEntries(inputRows(trinca))["Malha"], /linha de corte/);
+  assert.match(Object.fromEntries(inputRows(auto))["Trinca de tração"], /3\.814 m de profundidade, calculada.*; seca/);
+  assert.ok(assumptions(trinca, false).some((a) => a.includes("empuxo hidrostático")));
+  assert.ok(assumptions(auto, false).some((a) => a.includes("√Ka")));
+  const sem = exemplos[0].entradas;
+  assert.ok(assumptions(sem, false).some((a) => a.startsWith("Sem trinca de tração")));
+  assert.ok(!assumptions({ ...sem, soil: { ...sem.soil, cohesion: 0 } }, false).some((a) => /trinca/i.test(a)));
+});
+
+test("profundidade calculada da trinca usa o solo da crista", () => {
+  const camadas = [
+    { name: "Base", z_top: 4, cohesion: 99, phi_deg: 0, unit_weight: 20 },
+    { name: "Topo", z_top: 10, cohesion: 15, phi_deg: 25, unit_weight: 18 },
+  ];
+  assert.ok(Math.abs(automaticDepth(trinca.soil) - 3.8136) < 1e-3);
+  assert.ok(Math.abs(automaticDepth(trinca.soil, camadas) - 2.6163) < 1e-3);
+  assert.equal(crackDepth(trinca.tension_crack, trinca.soil), 3.64);
+  assert.ok(Math.abs(crackFloor(trinca.tension_crack, { ...trinca.slope, z_base: 5 }, trinca.soil) - 11.36) < 1e-9);
+});
+
+test("recusa trinca inválida e abre os arquivos da versão 0.17.0", () => {
+  for (const crack of [{}, { water: "1" }, { water: 1, depth: "3" }, [1]]) {
+    assert.throws(() => parseAnalysisFile(edited((f) => (f.entradas.tension_crack = crack), trinca)), /entradas\.tension_crack/);
+  }
+  const files = fixture("0.17.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 8);
+    assert.equal(file.entradas.tension_crack, undefined);
     assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
   }
 });

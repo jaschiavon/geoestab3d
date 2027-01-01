@@ -290,6 +290,12 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
             <strong>{onBedrock}</strong>
           </div>
         )}
+        {result.tension_crack && (
+          <div className="metric-box">
+            <span>Trinca de tração: profundidade e cota do fundo</span>
+            <strong>{result.tension_crack.depth.toFixed(2)} m; z = {result.tension_crack.z_bottom.toFixed(2)} m</strong>
+          </div>
+        )}
         <div className="metric-box">
           <span>Volume</span>
           <strong>{result.total_volume.toFixed(1)} m³</strong>

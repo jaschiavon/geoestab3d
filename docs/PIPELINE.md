@@ -72,11 +72,11 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **14.3** Buscas, API e cálculo no navegador (implementada).
   * **14.4** Site (painel e cena 3D), arquivo JSON (formato 8) e relatório (implementada).
   * **14.5** Roteiro 19 (Fredlund e Krahn, 1977; Lam e Fredlund, 1993) e documentos (implementada).
-* **Etapa 15 (`etapa-15`) — Em andamento:** Trinca de tração na crista.
+* **Etapa 15 (`etapa-15`) — Implementada, aguardando a incorporação à `main`:** Trinca de tração na crista.
   * **15.1** Trinca vertical, seca ou com água, no núcleo (implementada).
   * **15.2** Buscas, API e cálculo no navegador (implementada).
-  * **15.3** Site (painel e cena 3D), arquivo JSON (formato 9) e relatório.
-  * **15.4** Roteiro 20 (ACADS 1(b)) e documentos.
+  * **15.3** Site (painel e cena 3D), arquivo JSON (formato 9) e relatório (implementada).
+  * **15.4** Roteiro 20 (ACADS 1(b)) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 15, a fazer por decisão do usuário. A ordem não está definida.

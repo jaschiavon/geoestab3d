@@ -59,6 +59,11 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.seismic_vertical}</code>
           </div>
         )}
+        {columns.some((c) => c.crack_driving) && (
+          <div className="eq-box">
+            <code>{didactic?.equations?.tension_crack}</code>
+          </div>
+        )}
         {columns.some((c) => c.staged) && (
           <div className="eq-box">
             <code>
@@ -84,6 +89,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             {columns.some((c) => c.on_bedrock) && (
               <div><span>Base da coluna</span><strong>{selected.on_bedrock ? "No limite inferior" : "Na esfera ou no elipsoide"}</strong></div>
             )}
+            {columns.some((c) => c.at_crack) && (
+              <div><span>Parede da trinca de tração</span><strong>{selected.at_crack ? "Encosta na coluna" : "Não"}</strong></div>
+            )}
             <div><span>Peso W</span><strong>{(selected.weight ?? 0).toFixed(2)} kN</strong></div>
             <div><span>Poropressão u</span><strong>{(selected.pore_pressure ?? selected.u ?? 0).toFixed(2)} kPa</strong></div>
             {(selected.water_load ?? 0) > 0 && (
@@ -104,6 +112,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             )}
             {!!selected.seismic_vertical && (
               <div><span>Sismo vertical V (positivo para baixo)</span><strong>{selected.seismic_vertical.toFixed(2)} kN</strong></div>
+            )}
+            {!!selected.crack_driving && (
+              <div><span>Empuxo da água da trinca T</span><strong>{selected.crack_driving.toFixed(2)} kN</strong></div>
             )}
             {selected.staged && (
               <>

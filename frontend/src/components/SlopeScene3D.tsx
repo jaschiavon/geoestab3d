@@ -12,6 +12,7 @@ import type {
   SoilLayer,
   SurchargeParams,
   SurfaceParams,
+  TensionCrackParams,
 } from "../types/geolem";
 
 interface SlopeScene3DProps {
@@ -24,6 +25,9 @@ interface SlopeScene3DProps {
   kv: number;
   surcharge: SurchargeParams | null;
   bedrock: BedrockParams | null;
+  crack: TensionCrackParams | null;
+  /** Cota do fundo da trinca de tração; null sem ela. */
+  crackBottom: number | null;
   columns: DidacticColumn[];
   selectedColumnIndex: number | null;
   onSelectColumn: (index: number | null) => void;
@@ -57,6 +61,7 @@ const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
 const BEDROCK_COLOR = "#a8a29e";
+const CRACK_COLOR = "#e879f9";
 const layerColor = (idx: number) => LAYER_COLORS[idx % LAYER_COLORS.length];
 const PLAN_CELLS = [110, 72] as const; // divisões em x e em y do terreno com canto ou arco
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
@@ -70,6 +75,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   kv,
   surcharge,
   bedrock,
+  crack,
+  crackBottom,
   columns,
   selectedColumnIndex,
   onSelectColumn,
@@ -124,6 +131,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       setNoWebGL(true);
       return;
     }
+    renderer.localClippingEnabled = true; // a superfície termina no fundo da trinca
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.innerHTML = "";
@@ -567,10 +575,39 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         wireframe: true,
         transparent: true,
         opacity: 0.45,
+        clippingPlanes: crackBottom != null ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), crackBottom)] : [],
       });
       const surfMesh = new THREE.Mesh(sphereGeo, surfMat);
       surfMesh.position.set(surface.x0, surface.z0, -surface.y0);
       group.add(surfMesh);
+
+      // Parede da trinca: curva de nível da superfície na cota do fundo, onde há terreno acima dela
+      const k2 = crackBottom != null ? 1 - ((surface.z0 - crackBottom) / rz) ** 2 : 0;
+      if (crack && crackBottom != null && k2 > 0) {
+        const n = 240;
+        const ring = Array.from({ length: n + 1 }, (_, i) => {
+          const a = (2 * Math.PI * i) / n;
+          const [x, y] = [surface.x0 + rx * Math.sqrt(k2) * Math.cos(a), surface.y0 + ry * Math.sqrt(k2) * Math.sin(a)];
+          return { x, y, height: Math.max(0, ground(x, y) - crackBottom) };
+        });
+        const addWall = (from: number, to: number, color: string | number, opacity: number) => {
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute(
+            "position",
+            new THREE.Float32BufferAttribute(ring.flatMap(({ x, y, height }) => [x, crackBottom + from * height, -y, x, crackBottom + to * height, -y]), 3)
+          );
+          geo.setIndex(
+            ring.slice(1).flatMap((p, i) => (p.height > 0 || ring[i].height > 0 ? [0, 2, 1, 1, 2, 3].map((v) => 2 * i + v) : []))
+          );
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+          const wall = new THREE.Mesh(geo, mat);
+          wall.renderOrder = -1; // antes do terreno, que a esconderia
+          group.add(wall);
+        };
+        const level = Math.min(1, Math.max(0, crack.water));
+        if (level < 1) addWall(level, 1, CRACK_COLOR, 0.7);
+        if (level > 0) addWall(0, level, 0x0ea5e9, 0.8);
+      }
     }
 
     // 5. Discretized columns + force vectors
@@ -631,7 +668,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, kv, surcharge, bedrock, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, kv, surcharge, bedrock, crack, crackBottom, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
 
   if (noWebGL) {
     return (
@@ -662,6 +699,9 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             .slice(0, LAYER_COLORS.length)
             .map((l, i) => <span key={i}><i style={{ background: layerColor(i) }} /> {l.name}</span>)}
         {visibility.layers && bedrock && <span><i style={{ background: BEDROCK_COLOR }} /> Limite inferior</span>}
+        {visibility.surface && crack && (
+          <span><i style={{ background: CRACK_COLOR }} /> Trinca de tração{crack.water > 0 && " (azul: água)"}</span>
+        )}
         {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
         {visibility.loads && (!!kh || !!kv) && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
