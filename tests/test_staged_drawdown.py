@@ -137,10 +137,10 @@ def _tres_estagios_por_integracao(ry, camadas, q, z_i, z_f):
 
     def bishop(coh, tan, zw):
         u, p = 9.81 * np.maximum(0, zw - zb), 9.81 * np.maximum(0, zw - zt)
-        motor = (da * ((w + p) * sen - p * face * (z0 - zt) / braco)).sum()
+        motor = (da * braco * ((w + p) * sen - p * face * (z0 - zt) / braco)).sum()
         fs = 1.5
         for _ in range(200):
-            fs = (da * (coh + (w + p - u) * tan) / (cos + sen * tan / fs)).sum() / motor
+            fs = (da * braco * (coh + (w + p - u) * tan) / (cos + sen * tan / fs)).sum() / motor
         # por unidade de área inclinada
         normal = (w + p - u - coh * sen / cos / fs) / (cos + sen * tan / fs) * cos
         return fs, normal

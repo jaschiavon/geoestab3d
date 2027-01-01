@@ -131,7 +131,7 @@ def integrated_fs(slope, s, kh=0.0, zw=None, load=None, n=1600):
     fs = 1.0
     for _ in range(100):
         m_alpha = depth / s.radius + lever / r * tan / fs
-        fs = float(((SOIL.cohesion + (vertical - u) * tan) / m_alpha).sum() / (moment / r).sum())
+        fs = float(((SOIL.cohesion + (vertical - u) * tan) / m_alpha * r).sum() / moment.sum())
     return fs
 
 

@@ -185,10 +185,10 @@ def integrated_3d(kh, kv, water=None, ru=0.0, q=0.0, layers=None, n=700):
     ct, sa = 1 / np.sqrt(1 + gx**2 + gy**2), gx / np.sqrt(1 + gx**2)
     arm = np.hypot(dx, 14.0 - base)
     vertical = (w + load) * (1 + kv)
-    driving = (area * (vertical * sa + kh * (w * (14.0 - zg) + load * (14.0 - top)) / arm)).sum()
+    driving = (area * arm * (vertical * sa + kh * (w * (14.0 - zg) + load * (14.0 - top)) / arm)).sum()
     fs = 1.0
     for _ in range(200):
-        fs = (area * (c + (vertical - u) * t) / (ct + sa * t / fs)).sum() / driving
+        fs = (area * arm * (c + (vertical - u) * t) / (ct + sa * t / fs)).sum() / driving
     return fs
 
 

@@ -32,8 +32,8 @@ def test_didactic_payload_reconstructs_fs_exactly():
         m_a = c["cos_theta"] + (c["sin_alpha_x"] * tan_phi) / res.fs
         r_i = (c["cohesion"] * area_plan + (c["weight"] - c["pore_pressure"] * area_plan) * tan_phi) / m_a
         d_i = c["weight"] * c["sin_alpha_x"]
-        res_sum += r_i
-        drv_sum += d_i
+        res_sum += r_i * c["arm"]
+        drv_sum += d_i * c["arm"]
 
     manual_fs = res_sum / drv_sum
     assert abs(manual_fs - res.fs) < 1e-4  # diferença limitada pela tolerância do ponto fixo (tol=1e-4)

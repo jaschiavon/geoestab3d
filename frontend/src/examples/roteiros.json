@@ -10,7 +10,7 @@
         "surface": {"type": "sphere", "x0": 2, "y0": 0, "z0": 14, "radius": 15},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 1.644087, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.624906, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 2,
@@ -23,7 +23,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "pore_pressure": {"mode": "ru", "ru": 0.2, "gamma_water": 9.81}
       },
-      "gabarito": {"fs": 1.380155, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.362191, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 3,
@@ -36,7 +36,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "pore_pressure": {"mode": "piezometric", "z_water": 6, "gamma_water": 9.81}
       },
-      "gabarito": {"fs": 1.728234, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.703311, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 4,
@@ -52,7 +52,7 @@
           {"name": "Argila mole", "z_top": 4, "cohesion": 5, "phi_deg": 15, "unit_weight": 17}
         ]
       },
-      "gabarito": {"fs": 0.990223, "iterations": 4, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 0.965271, "iterations": 5, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 7,
@@ -64,7 +64,7 @@
         "surface": {"type": "ellipsoid", "x0": 2, "y0": 0, "z0": 14, "rx": 15, "ry": 10, "rz": 15},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 1.775291, "iterations": 7, "n_active_columns": 972, "total_volume": 920.61}
+      "gabarito": {"fs": 1.741816, "iterations": 7, "n_active_columns": 972, "total_volume": 920.61}
     },
     {
       "id": 8,
@@ -76,7 +76,7 @@
         "surface": {"type": "ellipsoid", "x0": 6.1, "y0": 0, "z0": 21.3, "rx": 24.4, "ry": 66.9, "rz": 24.4},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 2.173961, "iterations": 5, "n_active_columns": 1004, "total_volume": 12098.43}
+      "gabarito": {"fs": 2.155701, "iterations": 5, "n_active_columns": 1004, "total_volume": 12098.43}
     },
     {
       "id": 9,
@@ -89,7 +89,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0, "gamma_water": 9.81}
       },
-      "gabarito": {"fs": 1.222226, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.199672, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 10,
@@ -102,7 +102,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "kh": 0.1
       },
-      "gabarito": {"fs": 1.406173, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.389229, "iterations": 6, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 11,
@@ -115,7 +115,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "surcharge": {"q": 20, "x_start": 10, "x_end": 20}
       },
-      "gabarito": {"fs": 1.513404, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
+      "gabarito": {"fs": 1.497169, "iterations": 7, "n_active_columns": 972, "total_volume": 1380.91}
     },
     {
       "id": 12,
@@ -140,7 +140,7 @@
         "surface": {"type": "sphere", "x0": 33.63, "y0": 0, "z0": 43.94, "radius": 20.28},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 1.523068, "iterations": 6, "n_active_columns": 770, "total_volume": 1440.71}
+      "gabarito": {"fs": 1.515666, "iterations": 6, "n_active_columns": 770, "total_volume": 1440.71}
     },
     {
       "id": 13,
@@ -166,7 +166,7 @@
         "surface": {"type": "sphere", "x0": 34.02, "y0": 0, "z0": 44.5, "radius": 20.84},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 1.097304, "iterations": 6, "n_active_columns": 776, "total_volume": 1606.24}
+      "gabarito": {"fs": 1.091811, "iterations": 6, "n_active_columns": 776, "total_volume": 1606.24}
     },
     {
       "id": 14,
@@ -179,7 +179,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "surcharge": {"q": 100, "x_start": 7, "x_end": 9, "y_center": 0, "length": 4}
       },
-      "gabarito": {"fs": 1.605407, "iterations": 7, "n_active_columns": 506, "total_volume": 88.96}
+      "gabarito": {"fs": 1.56852, "iterations": 7, "n_active_columns": 506, "total_volume": 88.96}
     },
     {
       "id": 15,
@@ -188,10 +188,10 @@
       "entradas": {
         "slope": {"profile": [[0, 0], [5, 5], [9, 5], [14, 10]]},
         "soil": {"cohesion": 15, "phi_deg": 25, "unit_weight": 18},
-        "surface": {"type": "sphere", "x0": 0.72, "y0": 0, "z0": 20.75, "radius": 21.25},
+        "surface": {"type": "sphere", "x0": 1.0, "y0": 0, "z0": 20.75, "radius": 21.09},
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 1.931523, "iterations": 6, "n_active_columns": 616, "total_volume": 1204.55}
+      "gabarito": {"fs": 1.909527, "iterations": 6, "n_active_columns": 604, "total_volume": 1180.11}
     },
     {
       "id": 16,
@@ -204,7 +204,7 @@
         "grid": {"nx": 50, "ny": 50, "refine_border": false, "refine_subdiv": 2},
         "pore_pressure": {"mode": "drawdown_staged", "z_water": 22, "z_drawdown": 11.3, "gamma_water": 9.81}
       },
-      "gabarito": {"fs": 1.070889, "iterations": 3, "n_active_columns": 294, "total_volume": 2861.96}
+      "gabarito": {"fs": 1.07007, "iterations": 3, "n_active_columns": 294, "total_volume": 2861.96}
     },
     {
       "id": 17,
@@ -216,7 +216,7 @@
         "surface": {"type": "sphere", "x0": 3.35, "y0": 0, "z0": 14.38, "radius": 14.38},
         "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
       },
-      "gabarito": {"fs": 2.095461, "iterations": 5, "n_active_columns": 1324, "total_volume": 291.55}
+      "gabarito": {"fs": 2.082259, "iterations": 5, "n_active_columns": 1324, "total_volume": 291.55}
     },
     {
       "id": 18,
@@ -242,8 +242,8 @@
           "type": "sphere",
           "x0": 17.74,
           "y0": 0,
-          "z0": 115.92,
-          "radius": 119.25
+          "z0": 104.06,
+          "radius": 107.39
         },
         "grid": {
           "nx": 80,
@@ -253,14 +253,14 @@
         }
       },
       "gabarito": {
-        "fs": 1.048557,
+        "fs": 1.049756,
         "iterations": 4,
-        "n_active_columns": 1040,
-        "total_volume": 73655.81
+        "n_active_columns": 1138,
+        "total_volume": 62849.83
       }
     }
   ],
   "busca": {
-    "gabarito": {"fs": 1.489642, "x0": -0.883, "z0": 15.657, "radius": 15.657, "nx": 80, "ny": 62}
+    "gabarito": {"fs": 1.477461, "x0": -0.669, "z0": 14.243, "radius": 14.243, "nx": 80, "ny": 60}
   }
 }

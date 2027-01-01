@@ -127,7 +127,7 @@ def test_exemplo_5_busca():
     fs_semelhante = run("search_auto", {**alto, "soil": {**base["soil"], "cohesion": 30}})["critical"]["fs"]
     limitada = run("search_auto", {**base, "search": {"x0_min": 2}})
     assert f"FS = {fs_alto:.4f}" in texto
-    assert fs_semelhante == pytest.approx(gab["fs"], abs=5e-5)
+    assert f"{fs_semelhante:.4f}" == f"{gab['fs']:.4f}"
     assert f"FS = {limitada['critical']['fs']:.4f}" in texto
     assert limitada["warnings"]
 
@@ -168,7 +168,7 @@ def test_exemplo_10_sismo():
         return run("analyze", {**e, **mudancas})["fs"]
 
     assert lista(fs(kh=k) for k in (0, 0.05, 0.1, 0.15, 0.2)) in texto
-    assert "cerca de 0.358" in texto and fs(kh=0.357) > 1 > fs(kh=0.359)
+    assert "cerca de 0.348" in texto and fs(kh=0.347) > 1 > fs(kh=0.349)
     assert f"FS = {run('search_auto', e)['critical']['fs']:.4f}" in texto
     assert f"{fs(pore_pressure=EXEMPLOS[3]['entradas']['pore_pressure']):.4f}" in texto
 
@@ -235,7 +235,7 @@ def test_exemplo_13_camadas_inclinadas_e_sismo():
     assert busca == pytest.approx(1.093, rel=0.005)  # Slide3
     assert f"FS = {fs(kh=0):.4f}" in texto
     assert lista(fs(kh=k) for k in (0, 0.05, 0.1, 0.15, 0.2)) in texto
-    assert "cerca de 0.199" in texto and fs(kh=0.198) > 1 > fs(kh=0.2)
+    assert "cerca de 0.196" in texto and fs(kh=0.195) > 1 > fs(kh=0.197)
     agua = {"pore_pressure": {"mode": "piezometric", "water_profile": [[30, 25], [50, 31]]}}
     assert f"FS deve ser {fs(**agua):.4f}, e sem sismo, {fs(**agua, kh=0):.4f}" in texto
 
@@ -350,10 +350,14 @@ def test_exemplo_18_kh_critico():
 
 
 @pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14)])
-def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
-    """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
+def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
+    """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
+    for a in arquivos:  # com o braço, o FS 3D diminui; só no estágio final de alguns rebaixamentos ele quase não muda
+        assert 0.9 * a["resultado"]["fs"] < run("analyze", a["entradas"])["fs"] < 1.002 * a["resultado"]["fs"] or "D0" in a[
+            "identificacao"]["titulo"]
+    monkeypatch.setattr("backend.geometry._section_arm", lambda uy, radius: 1.0)
     for a in arquivos:
         e, salvo = a["entradas"], a["resultado"]
         if "D023" in a["identificacao"]["titulo"]:

@@ -287,3 +287,32 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Código:** a escolha do sentido fica em `frontend/src/analysis/run.ts`, com testes, e vale para o cálculo no navegador e para a API.
 * **Arquivo:** formato `7`, com `kv` (módulo), `critical` (`kv_ratio`) e `kh_critico`, todos opcionais. Os formatos `1` a `6` continuam abrindo. A versão 0.14.0 recusa o formato `7`.
 * **Testes:** `tests/fixtures/analises-0.14.0.json` guarda 14 análises geradas pelo código da tag `etapa-12`. Uma delas é afetada pela `D032` e confere o aviso de FS diferente.
+
+### D035 — Braço de momento no FS 3D
+* **Data:** 2027-01-01
+* **Erro corrigido:** o FS vinha da soma das forças, `Σ R / Σ D`, e não dos momentos em torno do eixo de rotação. Em 3D, as colunas longe do plano central têm braço menor, e ignorá-lo deixava o FS **contra a segurança**. Cheng e Yip (2007, eqs. 27 e 28) apontam o mesmo erro em Hungr (1987).
+* **Como:** `FS = Σ (R·b) / Σ (D·b)`, em que `b` é o raio da seção da superfície na posição `y` da coluna. Vale também para o `kh` crítico, as buscas e os três estágios.
+* **Elipsoide com `rx ≠ rz`:** não há eixo de rotação. O mesmo fator pondera as seções, e dentro de cada uma a soma é a de antes. Em 2D, três seções elípticas ficaram a até 2% de Spencer; tomar momentos em torno do centro do elipsoide levaria a diferenças de até 7%.
+* **Validação publicada:**
+
+| Caso | Antes | GeoLEM3D | Referência |
+|---|---|---|---|
+| Esfera em argila, `φ = 0` (Hungr et al., 1989, ex. 1) | 1,469 | 1,402 | 1,402 (exata) |
+| Talude de 60°, `ry/rx = 0,66` (Hungr et al., 1989, ex. 2) | 1,268 | 1,250 | 1,25 (analítica); 1,23 (CLARA) |
+| O mesmo, com a superfície do GeoStudio (item 3.2) | 1,280 | 1,260 | 1,262 (SLOPE3D); 1,251 (PLAXIS-LE) |
+| ACADS 1(c), busca | 1,523 | 1,515 | 1,519 (Slide3); 1,51 (Scoops3D) |
+| ACADS 1(d), busca | 1,097 | 1,092 | 1,093 (Slide3); 1,09 (Scoops3D) |
+| Cheng et al. (2015), L/B de 1 a 10 | até 5,5% | até 2,7% | FLAC3D |
+
+* **Por que não foi notado antes:** as integrações independentes das etapas anteriores usavam a mesma soma de forças. Foram corrigidas, e todas conferem com o núcleo.
+* **Consequência:** o FS 3D diminui de 0,1% a 2,6% nos exemplos do site e até 6% em um caso de teste com solo fraco. Os casos 2D com superfície circular não mudam. Sem o braço, as análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, o que mostra que nada mais mudou.
+* **Valores anteriores:** os FS 3D citados nas decisões D016 a D034 são anteriores a esta correção; os atuais estão em `EXEMPLOS_ACADEMICOS.md` e no `ESTADO.md`.
+* **Site:** a aba **Didático** mostra o braço e os momentos. Ao abrir um arquivo anterior à versão 0.16.0, o aviso de FS diferente explica a causa.
+
+### D036 — Escopo da Etapa 14 e referências do caso com camada fraca
+* **Data:** 2027-01-01
+* **Escopo (escolha do usuário):** superfície cortada por camada fraca ou topo rochoso. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Referência 2D:** Fredlund e Krahn (1977), com a camada fraca entre as cotas 15 e 16 ft (manual do Slide, problema 22), coerente com a figura 8 do artigo original. Um cálculo à parte deu `1.380` (seco), `1.121` (`ru = 0,25`) e `1.240` (nível d'água), contra `1.377`, `1.124` e `1.248`.
+* **Referência 3D:** Lam e Fredlund (1993) e Hungr et al. (1989), Bishop, com o volume da cunha informado. A cota da camada não é dada no texto; na figura 17 de Lam e Fredlund, a base está a cerca de 17 ft. Com 17 ft e camada de 1 ft, o cálculo à parte deu `1.608` (seco) e `1.512` (nível d'água), contra `1.607` e `1.511` (Lam e Fredlund) e `1.62` e `1.54` (Hungr et al.).
+* **Limitação do método:** segundo Hungr et al. (1989), é adequado quando a parte fraca é pouco inclinada; com grande resistência interna e superfície muito distante da circular, pode subestimar o FS.
+* **Zhang (1988):** o artigo original não foi encontrado. Os dados vêm de Lam e Fredlund (1993) e de Hungr et al. (1989), que o citam como Xing (1988).

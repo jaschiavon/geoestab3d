@@ -178,12 +178,13 @@ def _fs_por_integracao(rx, ry, rz, kh, faixa):
     gx = rz * (x - 2.0) / (rx**2 * s)
     gy = rz * dy / (ry**2 * s)
     sen, cos = gx / np.sqrt(1 + gx**2), 1 / np.sqrt(1 + gx**2 + gy**2)
-    motor = (area * ((w + q) * sen + kh * (m + q * (14 - zt)) / np.hypot(x - 2.0, 14 - zb))).sum()
+    braco = np.hypot(x - 2.0, 14 - zb)  # momento em torno do eixo, e não soma de forças
+    motor = (area * braco * ((w + q) * sen + kh * (m + q * (14 - zt)) / braco)).sum()
     c = np.where(zb < 4, 5.0, 15.0)
     tan = np.tan(np.radians(np.where(zb < 4, 15.0, 25.0)))
     fs = 1.0
     for _ in range(100):
-        fs = (area * (c + (w + q) * tan) / (cos + sen * tan / fs)).sum() / motor
+        fs = (area * braco * (c + (w + q) * tan) / (cos + sen * tan / fs)).sum() / motor
     return fs
 
 

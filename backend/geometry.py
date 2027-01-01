@@ -472,6 +472,16 @@ def _extra_loads(
     }
 
 
+def _section_arm(uy: float, radius: float) -> float:
+    """Braço de momento das colunas da seção y, em relação ao eixo horizontal que passa pelo centro.
+
+    Com rx = rz, a seção é um círculo de raio R * sqrt(1 - uy^2), menor longe do plano central, e esse
+    é o braço exato da resistência. Com rx != rz não há eixo de rotação; o mesmo fator pondera as
+    seções, e dentro de cada uma a soma é a de sempre.
+    """
+    return radius * math.sqrt(1.0 - uy * uy)
+
+
 def _eval_ellipsoid_column(
     i: int,
     j: int,
@@ -548,6 +558,7 @@ def _eval_ellipsoid_column(
         alpha_y_deg=alpha_y_deg,
         sin_alpha_x=sin_alpha_x,
         cos_theta=cos_theta,
+        arm=_section_arm(uy, ellipsoid.rz),
         is_refined=is_refined,
         cohesion=base_layer.cohesion,
         phi_deg=base_layer.phi_deg,
@@ -803,6 +814,7 @@ def discretize_cylinder(
             alpha_y_deg=0.0,
             sin_alpha_x=sin_alpha,
             cos_theta=cos_alpha,
+            arm=_section_arm(0.0, radius),
             cohesion=base_layer.cohesion,
             phi_deg=base_layer.phi_deg,
             pore_pressure=u,

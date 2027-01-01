@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 13** — sismo vertical, `kh` crítico e correção dos taludes íngremes. As cinco subetapas estão implementadas; falta incorporar o PR das 13.4 e 13.5 e conferir o site em produção.
-* **Última etapa concluída:** Etapa 12 (PRs #17 e #18, tag `etapa-12` no commit `dd98b7d`); site `0.14.0` conferido em produção.
+* **Etapa atual:** **Etapa 14** — camada fraca ou topo rochoso cortando a superfície. A 14.1 (braço de momento) está implementada; falta incorporar o PR.
+* **Última etapa concluída:** Etapa 13 (PRs #19 e #20, tag `etapa-13` no commit `b4e1a48`); site `0.15.0` conferido em produção.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.15.0`, núcleo/API `0.11.0`.
+* **Versão:** frontend `0.16.0`, núcleo/API `0.12.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -19,6 +19,7 @@
 * **Canto e arco em planta (`D030`, `D031`):** convexos e côncavos, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, com comparação com o talude reto.
 * **Massas separadas (`D032`):** a parte da superfície que volta a passar sob o terreno, à frente do pé, não entra no cálculo nem nas buscas.
 * **Sismo vertical e `kh` crítico (`D033`, `D034`):** no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório. O site calcula o `kv` nos dois sentidos e adota o menor FS.
+* **Braço de momento (`D035`):** o FS 3D vem do equilíbrio de momentos em torno do eixo de rotação, e não da soma das forças.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -27,29 +28,32 @@
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2027-01-01)
-* `pytest`: 427 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* **Os FS 3D desta lista já incluem o braço de momento (`D035`)**, exceto os das linhas que comparam versões ou registram conferências de versões anteriores.
+* Braço de momento: esfera em argila, `FS = 1.402` (solução exata: `1.402`); talude de 60° com elipsoide, `1.250` (analítica: `1.25`) e `1.260` (SLOPE3D: `1.262`). Sem o braço, as 77 análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, salvo as afetadas pelas `D023` e `D032`.
+* `pytest`: 438 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
 * `kh` crítico: Loukidis et al. (2003), 2D, `0.426` (seco) e `0.127` (`ru = 0,5`), contra `0.432` e `0.132` (Spencer).
 * Comparação com a tag `etapa-12`, sem `kv`: as análises dos arquivos salvos e dos exemplos são idênticas, com valores por coluna. Das 81 buscas em taludes de 20° a 80°, mudam as que saem pelo pé, com FS menor ou igual (`D032`).
-* Canto e arco em planta: cone de Huang et al. (2002), `FS = 2.094`, contra `2.099` no Slide3; integração numérica independente (9 casos), até 0,24%.
+* Canto e arco em planta: cone de Huang et al. (2002), `FS = 2.081`, contra `2.099` no Slide3; integração numérica independente (9 casos), até 0,24%.
 * Sem forma em planta: 100 análises, com valores por coluna, e 14 buscas idênticas às da tag `etapa-11`.
 * Sem face por pontos nem três estágios: 64 análises, com valores por coluna, e 12 buscas idênticas às da tag `etapa-10`.
-* Sobrecarga retangular, Cheng et al. (2015), L/B de 1 a 10: diferença de até 5,5% em relação ao FLAC3D. Integração numérica independente, com carga centrada e descentrada, sismo, camadas e água (16 casos): até 0,16%.
+* Sobrecarga retangular, Cheng et al. (2015), L/B de 1 a 10: diferença de até 2,7% em relação ao FLAC3D. Integração numérica independente, com carga centrada e descentrada, sismo, camadas e água (16 casos): até 0,16%.
 * Sem comprimento em y: 32 análises, com valores por coluna, e 64 buscas idênticas às da tag `etapa-9`.
 * Sem sismo nem sobrecarga: FS, iterações, valores por coluna e buscas dos 7 exemplos anteriores idênticos aos da versão 0.9.0.
 * Camadas horizontais ou solo homogêneo: 74 casos (análises, buscas e valores por coluna) idênticos aos da `main` da Etapa 8.
-* Camadas inclinadas, ACADS 1(c) e 1(d) (Giam e Donald, 1989): 2D `FS = 1.403` e `1.014` (Slide: `1.405` e `1.014`); busca 3D `FS = 1.523` e `1.097` (Slide3: `1.519` e `1.093`; Scoops3D e CLARA-W: `1.51` e `1.09`).
+* Camadas inclinadas, ACADS 1(c) e 1(d) (Giam e Donald, 1989): 2D `FS = 1.403` e `1.014` (Slide: `1.405` e `1.014`); busca 3D `FS = 1.515` e `1.092` (Slide3: `1.519` e `1.093`; Scoops3D e CLARA-W: `1.51` e `1.09`).
 * Camadas inclinadas com água, `ru`, sismo e sobrecarga: diferença de até 0,04% em relação ao `xslope` 1.2.2 (2D, 18 combinações) e a uma integração numérica independente (3D, 6 casos).
 * Sismo: Loukidis et al. (2003), 2D, `FS = 0.991` (seco) e `0.986` (`ru = 0,5`), contra `0.991` e `0.987` no Slide.
 * Sismo e sobrecarga, com camadas e água: diferença de até 0,05% em relação ao `xslope` 1.2.2 (2D, 11 combinações).
 * Sobrecarga: `Nc = 5,52` com `φ = 0`. Em 3D, integração numérica independente com diferença menor que 0,3%.
-* Água externa (`D016`): talude todo submerso `FS = 2.396` (malha 160×160), contra `2.399` do cálculo equivalente com peso submerso.
+* Água externa (`D016`): talude todo submerso `FS = 2.352` (malha 160×160), contra `2.355` do cálculo equivalente com peso submerso.
 * Rebaixamento total (2D, 3H:1V): `FS = 1.200`, contra `1.20` nos ábacos de Morgenstern (1963). Rebaixamento parcial: diferença de até 2%.
-* Busca: ACADS 1(a), 3D `FS = 1.042` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4896` (antes, `1.5212`).
+* Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4775`.
 * Tempo da busca no talude padrão: cerca de 4 s no Chrome. No Python local, 1,5 s (antes, 0,02 s, com 27 superfícies).
-* Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.174` (Zhang, 1988: `2.122`).
+* Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.156` (Zhang, 1988: `2.122`).
+* Chrome (build local, versão `0.16.0`): os 16 exemplos do seletor retornam o FS esperado. Conferidos a aba **Didático**, com o braço e os momentos, e o aviso ao abrir um arquivo da versão 0.14.0.
 * Chrome (build local, versão `0.15.0`): os 16 exemplos do seletor retornam o FS esperado. Das 36 análises das versões 0.9.0, 0.13.0 e 0.14.0, 35 abrem com o mesmo FS; a outra, afetada pela `D032`, abre com o aviso esperado. Conferidos: `kv` nos dois sentidos, `kh` crítico, as duas buscas, **Aplicar**, salvar e abrir, e relatório. Layout sem rolagem lateral em 380 px.
 * Chrome (build local, versão `0.14.0`): os 15 exemplos do seletor retornam o FS esperado. Conferidos: as quatro formas em planta, a busca com o talude reto, **Aplicar**, salvar e abrir, relatório, e canto combinado com camadas, rebaixamento e sobrecarga. Layout sem rolagem lateral em 380 px.
 * Chrome (build local, versão `0.13.0`): os 14 exemplos do seletor retornam o FS esperado. Das 49 análises salvas pelas versões 0.9.0 a 0.12.0, 48 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Busca em três estágios em cerca de 14 s; troca do modo da face, mensagens de erro, salvar e abrir, e relatório conferidos.
@@ -81,9 +85,10 @@
 * Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão.
 * Carga descentrada em relação à cunha: o método considera só o equilíbrio na direção do deslizamento (x) e ignora a tendência de giro em planta.
 * Proporções do elipsoide: a busca testa só 0,5, 1, 1,5, 2 e 4. No caso de Cheng, com L/B = 4, a proporção 0,75 deu FS 1% mais baixo.
+* Elipsoide com `rx ≠ rz`: não há eixo de rotação, e o FS é aproximado (`D035`).
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 13.4 e 13.5, após aprovação do usuário, e conferir o site `0.15.0` em produção.
-* Criar a tag `etapa-13` e definir, em nova sessão, o escopo da Etapa 14.
+* Incorporar à `main` o PR da subetapa 14.1, após aprovação do usuário, e conferir o site `0.16.0` em produção.
+* Implementar as subetapas 14.2 e 14.3 (corte da superfície no núcleo, nas buscas, na API e no cálculo no navegador), conforme a `D036`.
 * As outras opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

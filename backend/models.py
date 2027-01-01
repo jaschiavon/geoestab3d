@@ -361,6 +361,7 @@ class ColumnData:
     alpha_y_deg: float
     sin_alpha_x: float
     cos_theta: float
+    arm: float = 1.0  # braço de momento da coluna em relação ao eixo de rotação [m]
     m_alpha: float = 0.0
     shear_resistance: float = 0.0
     driving_term: float = 0.0
@@ -388,8 +389,8 @@ class IterationRecord:
     fs_prev: float
     fs_new: float
     delta_fs: float
-    resisting_sum: float
-    driving_sum: float
+    resisting_sum: float  # momento resistente [kN·m]
+    driving_sum: float  # momento motor [kN·m]
     min_m_alpha: float
     damping_used: float = 1.0
 

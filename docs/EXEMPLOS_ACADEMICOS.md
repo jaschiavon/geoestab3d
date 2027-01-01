@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Dezessete roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Dezoito roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -30,10 +30,10 @@ Em telas com menos de 1100 px, use os botões **Dados** e **Resultados**, no top
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.6441** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.6249** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
 ### Atividade
-1. Mude a malha para `24 × 24` e clique em **Analisar**. O resultado deve ser FS = 1.6530, com 226 colunas.
+1. Mude a malha para `24 × 24` e clique em **Analisar**. O resultado deve ser FS = 1.6315, com 226 colunas.
 2. Compare os dois valores de FS. A diferença justifica usar a malha mais fina?
 3. Na cena 3D, ative **Colunas** e **Vetores**. Onde estão as colunas mais pesadas? E as de menor `m_α` (cores mais próximas do vermelho)?
 
@@ -53,12 +53,12 @@ Em telas com menos de 1100 px, use os botões **Dados** e **Resultados**, no top
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.3802** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.3622** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
 A redução em relação ao Exemplo 1 é de cerca de 16%.
 
 ### Atividade
-1. Calcule o FS para `ru` = 0, 0.1, 0.2 e 0.3. Os valores esperados são 1.6441, 1.5119, 1.3802 e 1.2490.
+1. Calcule o FS para `ru` = 0, 0.1, 0.2 e 0.3. Os valores esperados são 1.6249, 1.4933, 1.3622 e 1.2317.
 2. Faça o gráfico de FS em função de `ru`. A relação é aproximadamente linear? Por quê?
 3. Com `ru = 0`, o resultado é igual ao do Exemplo 1? Explique.
 
@@ -78,7 +78,7 @@ A redução em relação ao Exemplo 1 é de cerca de 16%.
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.7282** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.7033** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
 
 O nível d'água fica 6 m acima do pé, como em um talude à beira de um reservatório. O programa considera:
 * **Poropressão na base:** `u = γw · (z_água − z_base da coluna)`.
@@ -87,10 +87,10 @@ O nível d'água fica 6 m acima do pé, como em um talude à beira de um reserva
 O FS é maior que o do caso seco (Exemplo 1) porque o apoio da água supera a perda de resistência.
 
 ### Atividade
-1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6217, 1.5874, 1.6097 e 1.7282.
+1. Calcule o FS para `z` = 0, 2, 4 e 6 m. Os valores esperados são 1.6011, 1.5651, 1.5870 e 1.7033.
 2. Faça o gráfico de FS em função de `z`. Por que o FS primeiro diminui e depois aumenta?
 3. Na aba **Didático**, clique em uma coluna próxima ao pé e veja `Pw` e `Hw`. Que efeito cada um tem sobre a parcela solicitante?
-4. Se o reservatório baixar depressa, a água externa some, mas parte da poropressão permanece. Mantendo a poropressão e limitando a água ao terreno, o núcleo calcula FS = 1.222. Por que o rebaixamento rápido é perigoso? (O Exemplo 9 trata desse caso.)
+4. Se o reservatório baixar depressa, a água externa some, mas parte da poropressão permanece. Mantendo a poropressão e limitando a água ao terreno, o núcleo calcula FS = 1.200. Por que o rebaixamento rápido é perigoso? (O Exemplo 9 trata desse caso.)
 
 ---
 
@@ -109,7 +109,7 @@ O FS é maior que o do caso seco (Exemplo 1) porque o apoio da água supera a pe
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 0.9902** (4 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 0.9653** (5 iterações; 972 colunas ativas; volume 1380.9 m³)
 
 A opção **Multicamadas** precisa estar marcada; o seletor de exemplos já faz isso.
 
@@ -134,13 +134,13 @@ As mesmas do Exemplo 1. O botão **Buscar superfície crítica** faz a busca em 
 O raio é a distância vertical entre o centro e o ponto mais baixo: `R = z0 − cota mais baixa`.
 
 ### Resultado esperado
-**FS = 1.4896** para x0 = -0.883 m, z0 = 15.657 m e R = 15.657 m. O ponto mais baixo da esfera fica na cota do pé.
+**FS = 1.4775** para x0 = -0.669 m, z0 = 14.243 m e R = 14.243 m. O ponto mais baixo da esfera fica na cota do pé.
 
 ### Atividade
 1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar**. O site usa a malha da busca, e o FS da análise é igual ao da tabela.
-2. Compare com o FS do Exemplo 1 (1.6441). O que mudou na posição da superfície?
-3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0815. Depois mude `c'` para 30 kPa: o FS volta a 1.4896. Que grandeza adimensional explica isso?
-4. Volte ao Exemplo 1 e, em **Limites da busca**, preencha `x0 mín.` com 2 m. O resultado deve ser FS = 1.5678, com um aviso. O que o aviso indica?
+2. Compare com o FS do Exemplo 1 (1.6249). O que mudou na posição da superfície?
+3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0757. Depois mude `c'` para 30 kPa: o FS volta a 1.4775. Que grandeza adimensional explica isso?
+4. Volte ao Exemplo 1 e, em **Limites da busca**, preencha `x0 mín.` com 2 m. O resultado deve ser FS = 1.5488, com um aviso. O que o aviso indica?
 
 ### Comparação com a literatura
 Problema 1(a) da ACADS (Giam e Donald, 1989): H = 10 m, talude 2H:1V, `c' = 3 kPa`, `φ' = 19,6°` e `γ = 20 kN/m³`.
@@ -148,7 +148,7 @@ Problema 1(a) da ACADS (Giam e Donald, 1989): H = 10 m, talude 2H:1V, `c' = 3 kP
 | Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
 | :--- | :---: | :---: |
 | 2D, circular | 0.987 (Slide 7.0); valor de referência: 1.00 | 0.985 |
-| 3D, esférica | 1.045 (Slide3) | 1.042 |
+| 3D, esférica | 1.045 (Slide3) | 1.040 |
 
 * Os valores do Slide e do Slide3 vêm do manual de verificação da Rocscience (*Slope Stability Verification 2D Extruded*, problema 1).
 * O valor 2D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
@@ -166,21 +166,24 @@ As mesmas do Exemplo 1.
 * Parcela resistente: `R = [c' · A_p + (W + Pw + Q − u · A_p) · tan φ'] / m_α`
 * Fator geométrico: `m_α = cos θ + (sen α_x · tan φ') / FS`
 * Parcela solicitante: `D = (W + Pw + Q) · sen α_x − Hw + S`
-* Fator de segurança: `FS = Σ R / Σ D`
+* Braço de momento: `b`, raio da seção da esfera na posição `y` da coluna: `b = √(R² − y²)`
+* Fator de segurança: `FS = Σ (R · b) / Σ (D · b)`
 * `Pw` e `Hw` representam a água acima do terreno; `Q`, a sobrecarga (Exemplo 11); `S`, o sismo (Exemplo 10). Todos são zero neste exemplo.
 
 ### Atividade
 1. Carregue o Exemplo 1 e abra a aba **Didático**.
 2. Clique em uma coluna central na cena 3D e anote `W`, `u`, `A_p`, `α_x` e `cos θ`.
-3. Calcule `m_α`, `R` e `D` e compare com os valores do painel.
-4. Confira `FS = Σ R / Σ D` no quadro **Somatórios**.
+3. Calcule `m_α`, `R`, `D` e `b` e compare com os valores do painel.
+4. Confira `FS = Σ (R · b) / Σ (D · b)` no quadro **Somatórios**.
+5. O FS vem do equilíbrio de momentos em torno de um eixo horizontal. Por que as colunas longe do plano central têm braço menor? Em uma análise 2D, o braço faria diferença?
 
 ### Resultado esperado
-* Somatórios: `Σ R = 18979.23 kN`, `Σ D = 11543.93 kN` e FS = 1.6441.
+* Somatórios: `Σ (R · b) = 261278 kN·m`, `Σ (D · b) = 160796 kN·m` e FS = 1.6249.
 * Exemplo resolvido, coluna em (4.70; 0.30) m, com `W = 35.33 kN`, `u = 0`, `A_p = 0.36 m²`, `sen α_x = 0.1800` e `cos θ = 0.9835`:
-  * `m_α = 0.9835 + (0.1800 × tan 25°) / 1.6441 = 1.0345`
-  * `R = (15 × 0.36 + 35.33 × tan 25°) / 1.0345 = 21.14 kN`
+  * `m_α = 0.9835 + (0.1800 × tan 25°) / 1.6249 = 1.0351`
+  * `R = (15 × 0.36 + 35.33 × tan 25°) / 1.0351 = 21.13 kN`
   * `D = 35.33 × 0.1800 = 6.36 kN`
+  * `b = √(15² − 0.30²) = 15.00 m`
 
 ---
 
@@ -198,7 +201,7 @@ As mesmas do Exemplo 1.
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.7753** (7 iterações; 972 colunas ativas; volume 920.6 m³)
+**FS = 1.7418** (7 iterações; 972 colunas ativas; volume 920.6 m³)
 
 ### Atividade
 1. Mude `ry` para 15 m. O FS deve ser igual ao do Exemplo 1. Por quê?
@@ -223,15 +226,15 @@ O caso parte do talude 2H:1V de Fredlund e Krahn (1977), com círculo de raio 80
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 2.1740** (5 iterações; 1004 colunas ativas; volume 12098.4 m³)
+**FS = 2.1557** (5 iterações; 1004 colunas ativas; volume 12098.4 m³)
 
 ### Comparação
 
 | Análise | Referência | GeoLEM3D | Diferença |
 | :--- | :---: | :---: | :---: |
 | 2D, Bishop (Fredlund e Krahn, 1977) | 2.080 | 2.081 | menor que 0,1% |
-| 3D, equilíbrio limite (Zhang, 1988) | 2.122 | 2.174 | +2,4% |
-| 3D, elementos finitos (Griffiths e Marquez, 2007) | 2.17 | 2.174 | +0,2% |
+| 3D, equilíbrio limite (Zhang, 1988) | 2.122 | 2.156 | +1,6% |
+| 3D, elementos finitos (Griffiths e Marquez, 2007) | 2.17 | 2.156 | -0,7% |
 
 * O valor 2D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
 * O método de Zhang não é o de Bishop, portanto alguma diferença é esperada.
@@ -263,9 +266,9 @@ O caso parte do talude 2H:1V de Fredlund e Krahn (1977), com círculo de raio 80
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.2222** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.1997** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
-Antes do rebaixamento, FS = 1.7282 (Exemplo 3). O site mostra os dois valores.
+Antes do rebaixamento, FS = 1.7033 (Exemplo 3). O site mostra os dois valores.
 
 ### Hipóteses
 * **Sem dissipação:** o reservatório baixa antes de o solo drenar. No trecho exposto da face, o nível d'água passa a acompanhar o terreno: `u = γw · (z_terreno − z_base da coluna)`.
@@ -284,9 +287,9 @@ Talude 3H:1V, `c'/(γH) = 0.025`, `φ' = 30°`, `γ = 2γw`, totalmente submerso
 | 0,5 | H/2 acima da base | 1.48 | 1.504 |
 
 ### Atividade
-1. Mantenha o nível inicial em 6 m e calcule para nível final = 6, 4, 2 e 0 m. Os valores esperados são 1.7282, 1.4277, 1.2750 e 1.2222. Em que trecho o FS cai mais depressa?
-2. Com nível final de 0 m, calcule para nível inicial = 2, 4, 6, 8 e 10 m. Os valores esperados são 1.5244, 1.3824, 1.2222, 1.0663 e 0.9320. Compare com o FS antes de cada rebaixamento.
-3. Use **Buscar superfície crítica** com o rebaixamento e com o nível horizontal de 6 m. Os valores esperados são FS = 1.1248 e FS = 1.6267. A superfície crítica é a mesma?
+1. Mantenha o nível inicial em 6 m e calcule para nível final = 6, 4, 2 e 0 m. Os valores esperados são 1.7033, 1.4069, 1.2537 e 1.1997. Em que trecho o FS cai mais depressa?
+2. Com nível final de 0 m, calcule para nível inicial = 2, 4, 6, 8 e 10 m. Os valores esperados são 1.5003, 1.3575, 1.1997, 1.0476 e 0.9166. Compare com o FS antes de cada rebaixamento.
+3. Use **Buscar superfície crítica** com o rebaixamento e com o nível horizontal de 6 m. Os valores esperados são FS = 1.0994 e FS = 1.6077. A superfície crítica é a mesma?
 4. Na aba **Didático**, compare `u`, `Pw` e `Hw` de uma coluna próxima ao pé com os do Exemplo 3. O que mudou?
 
 ### Referências
@@ -311,9 +314,9 @@ Talude 3H:1V, `c'/(γH) = 0.025`, `φ' = 30°`, `γ = 2γw`, totalmente submerso
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.4062** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.3892** (6 iterações; 972 colunas ativas; volume 1380.9 m³)
 
-Sem sismo, FS = 1.6441 (Exemplo 1). O site mostra os dois valores.
+Sem sismo, FS = 1.6249 (Exemplo 1). O site mostra os dois valores.
 
 ### Hipóteses
 * **Força sísmica:** `kh · W` em cada coluna, horizontal, no sentido do deslizamento e aplicada no centro de gravidade (`z_cg`).
@@ -333,10 +336,10 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 * Os valores 2D do GeoLEM3D vêm do núcleo, com superfície cilíndrica; essa opção não existe no site.
 
 ### Atividade
-1. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.6441, 1.5172, 1.4062, 1.3081 e 1.2210. A relação é linear?
-2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.358. Depois, marque **Calcular o kh crítico** e confira.
-3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2892. Compare com a busca do Exemplo 5 (1.4896): o raio aumentou ou diminuiu?
-4. Acrescente o nível d'água horizontal do Exemplo 3 (z = 6 m). O FS deve ser 1.4065, quase igual ao do talude seco, embora sem sismo os valores sejam 1.7282 e 1.6441. Por que o sismo reduz mais o FS do talude com água?
+1. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.6249, 1.4992, 1.3892, 1.2922 e 1.2061. A relação é linear?
+2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.348. Depois, marque **Calcular o kh crítico** e confira.
+3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2763. Compare com a busca do Exemplo 5 (1.4775): o raio aumentou ou diminuiu?
+4. Acrescente o nível d'água horizontal do Exemplo 3 (z = 6 m). O FS deve ser 1.3844, quase igual ao do talude seco, embora sem sismo os valores sejam 1.7033 e 1.6249. Por que o sismo reduz mais o FS do talude com água?
 5. Na aba **Didático**, escolha uma coluna e confira `S` com a equação acima.
 
 ### Referências
@@ -359,7 +362,7 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.5134** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
+**FS = 1.4972** (7 iterações; 972 colunas ativas; volume 1380.9 m³)
 
 ### Hipóteses
 * **Carga:** `Q = q · área carregada da coluna`, vertical. Soma-se ao peso na força normal e na parcela solicitante.
@@ -368,10 +371,10 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 * **Com sismo:** a sobrecarga também recebe a força horizontal `kh · Q`, no nível da crista.
 
 ### Atividade
-1. Calcule o FS para `q` = 0, 10, 20 e 50 kPa. Os valores esperados são 1.6441, 1.5746, 1.5134 e 1.3663.
-2. Com `q = 20 kPa`, use uma faixa de 3 m que começa em x = 10, 12, 14 e 17 m. Os valores esperados são 1.5709, 1.5720, 1.6020 e 1.6441. Por que a última posição não altera o FS? Veja o aviso.
-3. Volte à faixa de 10 m a 20 m e use **Buscar superfície crítica**. O resultado deve ser FS = 1.3650. Para que lado a superfície se deslocou em relação à do Exemplo 5?
-4. Acrescente `kh = 0.1`. O FS desta superfície deve ser 1.3078, e o da busca, 1.1869. Compare com o Exemplo 10.
+1. Calcule o FS para `q` = 0, 10, 20 e 50 kPa. Os valores esperados são 1.6249, 1.5570, 1.4972 e 1.3532.
+2. Com `q = 20 kPa`, use uma faixa de 3 m que começa em x = 10, 12, 14 e 17 m. Os valores esperados são 1.5555, 1.5537, 1.5819 e 1.6249. Por que a última posição não altera o FS? Veja o aviso.
+3. Volte à faixa de 10 m a 20 m e use **Buscar superfície crítica**. O resultado deve ser FS = 1.3559. Para que lado a superfície se deslocou em relação à do Exemplo 5?
+4. Acrescente `kh = 0.1`. O FS desta superfície deve ser 1.2934, e o da busca, 1.1761. Compare com o Exemplo 10.
 
 ### Conferência
 Em argila com `φ = 0` e sem peso próprio, uma faixa carregada rompe por um círculo com centro sobre a sua borda quando `q = 5,52 · c` (Fellenius, 1927). O núcleo, com superfície cilíndrica, reproduz esse valor.
@@ -394,7 +397,7 @@ Em argila com `φ = 0` e sem peso próprio, uma faixa carregada rompe por um cí
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.5231** (6 iterações; 770 colunas ativas; volume 1440.7 m³)
+**FS = 1.5157** (6 iterações; 770 colunas ativas; volume 1440.7 m³)
 
 A superfície é a crítica da busca, com centro e raio arredondados.
 
@@ -409,16 +412,16 @@ Problema 1(c) da ACADS (Giam e Donald, 1989):
 | Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
 | :--- | :---: | :---: |
 | 2D, circular | 1.405 (Slide) | 1.403 |
-| 3D, esférica | 1.519 (Slide3); 1.51 (Scoops3D e CLARA-W) | 1.523 |
+| 3D, esférica | 1.519 (Slide3); 1.51 (Scoops3D e CLARA-W) | 1.515 |
 
 * Os valores do Slide, do Scoops3D e do CLARA-W vêm do manual do Scoops3D (USGS, *Techniques and Methods* 14-A1); os do Slide3, do manual de verificação da Rocscience.
 * O valor 2D do GeoLEM3D vem do núcleo, com superfície cilíndrica; essa opção não existe no site.
 
 ### Atividade
-1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.5226, com malha mais fina que a do exemplo. Compare com a tabela.
-2. Volte ao exemplo e dê ao solo 2 os parâmetros do solo 3. O FS deve ser 1.5079. Por que ele muda tão pouco? Na aba **Didático**, veja em quantas colunas a **Camada na base** é o solo 2.
-3. Volte ao exemplo e troque os topos inclinados por horizontais: solo 2 em z = 29 m e solo 3 em z = 24 m. O FS deve ser 1.4871. Com 27 m e 26 m, deve ser 1.5787. O que se perde ao aproximar camadas inclinadas por horizontais?
-4. Volte ao exemplo e use **↓** para passar o solo 2 para baixo do solo 3. O FS deve ser 1.6713, com um aviso. Que camada desapareceu da cena 3D, e por quê?
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.5153, com malha mais fina que a do exemplo. Compare com a tabela.
+2. Volte ao exemplo e dê ao solo 2 os parâmetros do solo 3. O FS deve ser 1.5003. Por que ele muda tão pouco? Na aba **Didático**, veja em quantas colunas a **Camada na base** é o solo 2.
+3. Volte ao exemplo e troque os topos inclinados por horizontais: solo 2 em z = 29 m e solo 3 em z = 24 m. O FS deve ser 1.4821. Com 27 m e 26 m, deve ser 1.5723. O que se perde ao aproximar camadas inclinadas por horizontais?
+4. Volte ao exemplo e use **↓** para passar o solo 2 para baixo do solo 3. O FS deve ser 1.6662, com um aviso. Que camada desapareceu da cena 3D, e por quê?
 
 ### Referências
 * Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report No. 8/1989, Monash University. O relatório não foi consultado; os dados vêm dos manuais abaixo. Confira o original antes de citá-lo.
@@ -442,9 +445,9 @@ Problema 1(c) da ACADS (Giam e Donald, 1989):
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.0973** (6 iterações; 776 colunas ativas; volume 1606.2 m³)
+**FS = 1.0918** (6 iterações; 776 colunas ativas; volume 1606.2 m³)
 
-Sem sismo, na mesma superfície, FS = 1.5271. O site mostra os dois valores. A superfície é a crítica da busca, com centro e raio arredondados.
+Sem sismo, na mesma superfície, FS = 1.5193. O site mostra os dois valores. A superfície é a crítica da busca, com centro e raio arredondados.
 
 ### Comparação com a literatura
 Problema 1(d) da ACADS (Giam e Donald, 1989):
@@ -452,15 +455,15 @@ Problema 1(d) da ACADS (Giam e Donald, 1989):
 | Análise (Bishop, superfície crítica) | Referência | GeoLEM3D |
 | :--- | :---: | :---: |
 | 2D, circular | 1.014 (Slide) | 1.014 |
-| 3D, esférica | 1.093 (Slide3); 1.09 (Scoops3D e CLARA-W) | 1.097 |
+| 3D, esférica | 1.093 (Slide3); 1.09 (Scoops3D e CLARA-W) | 1.092 |
 
 As fontes são as do Exemplo 12.
 
 ### Atividade
-1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0969. Compare a posição e o raio com os da busca do Exemplo 12: a superfície ficou maior ou menor?
-2. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.5271, 1.3561, 1.2152, 1.0973 e 0.9974.
-3. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície. O valor esperado é cerca de 0.199. Compare com o do Exemplo 10.
-4. Escolha **Nível d'água por pontos**, com (30; 25) e (50; 31). O FS deve ser 0.8795, e sem sismo, 1.2437. Qual dos dois reduz mais o FS: a água ou o sismo?
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0915. Compare a posição e o raio com os da busca do Exemplo 12: a superfície ficou maior ou menor?
+2. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.5193, 1.3491, 1.2090, 1.0918 e 0.9925.
+3. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície. O valor esperado é cerca de 0.196. Compare com o do Exemplo 10.
+4. Escolha **Nível d'água por pontos**, com (30; 25) e (50; 31). O FS deve ser 0.8715, e sem sismo, 1.2324. Qual dos dois reduz mais o FS: a água ou o sismo?
 
 ### Referências
 * Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report No. 8/1989, Monash University. O relatório não foi consultado; os dados vêm dos manuais abaixo. Confira o original antes de citá-lo.
@@ -482,9 +485,9 @@ As fontes são as do Exemplo 12.
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.6054** (7 iterações; 506 colunas ativas; volume 89.0 m³)
+**FS = 1.5685** (7 iterações; 506 colunas ativas; volume 89.0 m³)
 
-Sem a sobrecarga, FS = 2.3196 na mesma superfície. A superfície é a crítica da busca, com centro e semieixos arredondados.
+Sem a sobrecarga, FS = 2.2751 na mesma superfície. A superfície é a crítica da busca, com centro e semieixos arredondados.
 
 ### Carga de comprimento finito
 * **Área carregada:** retângulo de 2 m × 4 m, a 1 m da crista. Colunas cortadas pela borda recebem só a parte coberta.
@@ -497,19 +500,19 @@ Busca com a opção de proporções, para B = 2 m e comprimento L:
 
 | L/B | L (m) | GeoLEM3D | Cheng et al. | FLAC3D |
 | :---: | :---: | :---: | :---: | :---: |
-| 10 | 20 | 1.309 | 1.278 | 1.26 |
-| 4 | 8 | 1.433 | 1.466 | 1.41 |
-| 2 | 4 | 1.599 | 1.706 | 1.60 |
-| 1 | 2 | 1.804 | 2.080 | 1.71 |
+| 10 | 20 | 1.294 | 1.278 | 1.26 |
+| 4 | 8 | 1.400 | 1.466 | 1.41 |
+| 2 | 4 | 1.562 | 1.706 | 1.60 |
+| 1 | 2 | 1.756 | 2.080 | 1.71 |
 
 * A coluna **Cheng et al.** é o método proposto no artigo; a **FLAC3D** é a redução de resistência feita pelos mesmos autores.
-* A diferença para o FLAC3D é de até 5,5%. Com L/B = 1, os dois valores do artigo diferem entre si em cerca de 20%.
+* A diferença para o FLAC3D é de até 2,7%. Com L/B = 1, os dois valores do artigo diferem entre si em cerca de 20%.
 
 ### Atividade
-1. Com a mesma superfície, calcule o FS para comprimentos de 2, 4 e 8 m e, depois, com **Comprimento limitado em y** desligado. Os valores esperados são 1.8444, 1.6054, 1.5263 e 1.5263. Por que os dois últimos são iguais?
-2. Volte a 4 m e mova o centro da carga para y = 0, 1, 2 e 3 m. Os valores esperados são 1.6054, 1.6652, 1.8190 e 2.0142.
-3. Volte a y = 0. Ligue **Testar proporções do elipsoide** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5993, com malha mais fina que a do exemplo. Por que aparece um aviso?
-4. Mude o tipo para **Esfera** e busque de novo. O resultado deve ser FS = 1.6293. Quanto se perde ao supor uma superfície esférica?
+1. Com a mesma superfície, calcule o FS para comprimentos de 2, 4 e 8 m e, depois, com **Comprimento limitado em y** desligado. Os valores esperados são 1.7989, 1.5685, 1.4965 e 1.4965. Por que os dois últimos são iguais?
+2. Volte a 4 m e mova o centro da carga para y = 0, 1, 2 e 3 m. Os valores esperados são 1.5685, 1.6289, 1.7833 e 1.9807.
+3. Volte a y = 0. Ligue **Testar proporções do elipsoide** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5618, com malha mais fina que a do exemplo. Por que aparece um aviso?
+4. Mude o tipo para **Esfera** e busque de novo. O resultado deve ser FS = 1.5868. Quanto se perde ao supor uma superfície esférica?
 
 ### Referência
 * Cheng, Y. M.; Li, N.; Yang, X. Q. (2015). *Three-dimensional slope stability problem with a surcharge load*. Natural Hazards and Earth System Sciences, 15, 2227–2240. https://doi.org/10.5194/nhess-15-2227-2015
@@ -526,11 +529,11 @@ Busca com a opção de proporções, para B = 2 m e comprimento L:
 | Talude | Face por pontos (x; z), em m: (0; 0), (5; 5), (9; 5), (14; 10) |
 | Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
 | Poropressão | Seco |
-| Superfície | Esfera: centro (0.72; 0; 20.75) m; R = 21.25 m |
+| Superfície | Esfera: centro (1.0; 0; 20.75) m; R = 21.09 m |
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.9315** (6 iterações; 616 colunas ativas; volume 1204.5 m³)
+**FS = 1.9095** (6 iterações; 604 colunas ativas; volume 1180.1 m³)
 
 O solo e a altura são os do Exemplo 1. Os dois trechos da face continuam a 45°, separados por uma berma de 4 m na cota 5 m. A superfície é a crítica da busca, com centro e raio arredondados.
 
@@ -539,9 +542,9 @@ O solo e a altura são os do Exemplo 1. Os dois trechos da face continuam a 45°
 * A face só pode subir ou ficar horizontal no sentido +x, sem trechos verticais. Além dos extremos, a cota é constante.
 
 ### Atividade
-1. Use **Buscar superfície crítica** para bermas de 0, 2, 4 e 6 m, mudando o x dos dois últimos pontos. Os valores esperados são 1.4896, 1.7075, 1.9311 e 2.1316. O ganho por metro de berma é constante?
-2. Compare com um talude sem berma e com a mesma inclinação média: **Altura e ângulo**, com H = 10 m e β = 35.5°. A busca deve resultar em FS = 1.7637. Por que ele é menor que o do talude com berma?
-3. Mude a cota da berma de 4 m para 2 m e, depois, para 8 m, mantendo os trechos a 45°. A busca deve resultar em FS = 1.6850 e FS = 1.6959. Qual é a melhor cota para a berma neste caso?
+1. Use **Buscar superfície crítica** para bermas de 0, 2, 4 e 6 m, mudando o x dos dois últimos pontos. Os valores esperados são 1.4775, 1.6921, 1.9033 e 2.1138. O ganho por metro de berma é constante?
+2. Compare com um talude sem berma e com a mesma inclinação média: **Altura e ângulo**, com H = 10 m e β = 35.5°. A busca deve resultar em FS = 1.7492. Por que ele é menor que o do talude com berma?
+3. Mude a cota da berma de 4 m para 2 m e, depois, para 8 m, mantendo os trechos a 45°. A busca deve resultar em FS = 1.6565 e FS = 1.6697. Qual é a melhor cota para a berma neste caso?
 
 ---
 
@@ -559,9 +562,9 @@ O solo e a altura são os do Exemplo 1. Os dois trechos da face continuam a 45°
 | Malha | 50 × 50, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.0709** (3 iterações; 294 colunas ativas; volume 2862.0 m³)
+**FS = 1.0701** (3 iterações; 294 colunas ativas; volume 2862.0 m³)
 
-O site mostra o FS dos três estágios: 2.8344, 1.0748 e 1.0709. A superfície é a crítica da busca, com centro e raio arredondados.
+O site mostra o FS dos três estágios: 2.8361, 1.0740 e 1.0701. A superfície é a crítica da busca, com centro e raio arredondados.
 
 ### Método
 Duncan, Wright e Wong (1990), adotado pelo USACE:
@@ -579,15 +582,15 @@ A barragem de Pilarcitos (EUA) rompeu em 1969, depois de o reservatório baixar 
 | :--- | :---: |
 | Duncan, Wright e Wong (1990), 2D | 1.05 |
 | GeoLEM3D, 2D circular | 1.04 |
-| GeoLEM3D, 3D esférica | 1.069 |
+| GeoLEM3D, 3D esférica | 1.068 |
 
 O FS em 3D é maior que o 2D porque a superfície tem comprimento finito.
 
 ### Atividade
-1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0689.
-2. Na superfície do exemplo, mude o modelo para **Rebaixamento rápido (tensões efetivas)**. O FS deve ser 1.4182. Um FS de 1,42 indicaria o risco de ruptura?
-3. Volte aos três estágios e calcule o FS para `c_R` = 2.87, 10, 20 e 40 kPa. Os valores esperados são 1.0709, 1.3948, 1.7797 e 2.3528. Com `c_R` alto, os três estágios dão FS maior que as tensões efetivas: nenhum dos dois modos é sempre o mais conservador.
-4. Calcule o FS para níveis finais de 18, 14.5, 11.3 e 5 m. Os valores esperados são 1.5563, 1.2092, 1.0709 e 1.0546.
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0681.
+2. Na superfície do exemplo, mude o modelo para **Rebaixamento rápido (tensões efetivas)**. O FS deve ser 1.4187. Um FS de 1,42 indicaria o risco de ruptura?
+3. Volte aos três estágios e calcule o FS para `c_R` = 2.87, 10, 20 e 40 kPa. Os valores esperados são 1.0701, 1.3921, 1.7758 e 2.3491. Com `c_R` alto, os três estágios dão FS maior que as tensões efetivas: nenhum dos dois modos é sempre o mais conservador.
+4. Calcule o FS para níveis finais de 18, 14.5, 11.3 e 5 m. Os valores esperados são 1.5549, 1.2086, 1.0701 e 1.0537.
 5. Na aba **Didático**, compare a resistência não drenada e a drenada de uma coluna perto do pé e de outra perto da crista. Onde a drenada é menor?
 
 ### Referências
@@ -612,7 +615,7 @@ O FS em 3D é maior que o 2D porque a superfície tem comprimento finito.
 | Malha | 80 × 80, sem refino de borda |
 
 ### Resultado esperado
-**FS = 2.0955** (5 iterações; 1324 colunas ativas; volume 291.6 m³)
+**FS = 2.0823** (5 iterações; 1324 colunas ativas; volume 291.6 m³)
 
 A pilha é um cone truncado de 6 m de altura, com raio de 7,5 m no topo e de 19,5 m na base, e talude 1V:2H. A superfície é a crítica da busca, com a ruptura contida no cone e com centro e raio arredondados.
 
@@ -626,15 +629,15 @@ A pilha é um cone truncado de 6 m de altura, com raio de 7,5 m no topo e de 19,
 | :--- | :---: |
 | Huang et al. (2002), métodos simplificados | 2.348 a 2.361 |
 | Slide3, Bishop | 2.099 |
-| GeoLEM3D | 2.094 |
+| GeoLEM3D | 2.081 |
 
 O resultado concorda com o do Slide3. A causa da diferença dos dois programas em relação ao artigo não foi identificada.
 
 ### Atividade
-1. Em **Limites da busca**, informe 0 em **Cota mais baixa, mín.**, para manter a ruptura dentro do cone, e use **Buscar superfície crítica**. Os valores esperados são FS = 2.0941 para o cone e FS = 2.0854 para o talude reto.
-2. Apague o limite e repita a busca. O FS do cone cai para 2.0222, e o do talude reto, para 1.9992. Por onde passa a nova superfície?
-3. Mude o raio da crista para 3, 7.5, 20 e 100 m, sem limites na busca. Os valores esperados são 2.0882, 2.0222, 1.9935 e 1.9860. Para que valor o FS tende quando o raio cresce? Diferenças menores que 1% são da ordem do erro da malha e da busca.
-4. Mude a forma para **Canto convexo**, com ângulos de 135°, 90° e 60°. Os valores esperados são 2.0571, 2.4101 e 3.0979. Faça o mesmo com **Canto côncavo**, com 135° e 90°: 2.1551 e 2.7325.
+1. Em **Limites da busca**, informe 0 em **Cota mais baixa, mín.**, para manter a ruptura dentro do cone, e use **Buscar superfície crítica**. Os valores esperados são FS = 2.0808 para o cone e FS = 2.0686 para o talude reto.
+2. Apague o limite e repita a busca. O FS do cone cai para 2.0066, e o do talude reto, para 1.9810. Por onde passa a nova superfície?
+3. Mude o raio da crista para 3, 7.5, 20 e 100 m, sem limites na busca. Os valores esperados são 2.0690, 2.0066, 1.9767 e 1.9760. Para que valor o FS tende quando o raio cresce? Diferenças menores que 1% são da ordem do erro da malha e da busca.
+4. Mude a forma para **Canto convexo**, com ângulos de 135°, 90° e 60°. Os valores esperados são 2.0457, 2.4084 e 3.0888. Faça o mesmo com **Canto côncavo**, com 135° e 90°: 2.1211 e 2.6688.
 5. Os cantos têm FS maior que o do talude reto. Em um aterro com canto de 90° e lados longos, onde se espera a ruptura? Que FS deve ser adotado?
 
 ### Referências
@@ -654,13 +657,13 @@ O resultado concorda com o do Slide3. A causa da diferença dos dois programas e
 | Solo | c' = 25 kPa; φ' = 30°; γ = 20 kN/m³ |
 | Poropressão | Seco |
 | Sismo | kh = 0.432 |
-| Superfície | Esfera: centro (17.74; 0; 115.92) m; R = 119.25 m |
+| Superfície | Esfera: centro (17.74; 0; 104.06) m; R = 107.39 m |
 | Malha | 80 × 80, sem refino de borda |
 
 ### Resultado esperado
-**FS = 1.0486** (4 iterações; 1040 colunas ativas; volume 73655.8 m³)
+**FS = 1.0498** (4 iterações; 1138 colunas ativas; volume 62849.8 m³)
 
-Sem sismo, FS = 2.7966. O `kh` crítico desta superfície é 0.4628.
+Sem sismo, FS = 2.7410. O `kh` crítico desta superfície é 0.4640.
 
 ### kh crítico
 * É o coeficiente sísmico horizontal que leva o talude a FS = 1. Em **Sismo e sobrecarga**, marque **Calcular o kh crítico (FS = 1)**; o resultado não depende do `kh` informado.
@@ -676,17 +679,17 @@ O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculo
 
 | Condição | Loukidis et al., 2D | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
 | :--- | :---: | :---: | :---: |
-| Seco | 0.432 | 0.426 | 0.463 |
-| ru = 0,5 | 0.132 | 0.127 | 0.160 |
+| Seco | 0.432 | 0.426 | 0.464 |
+| ru = 0,5 | 0.132 | 0.127 | 0.159 |
 
 * O valor publicado usa o método de Spencer. O de Bishop é um pouco menor, como no Slide, que dá FS = 0.991 com `kh = 0.432`.
 * Em 3D, o `kh` crítico é maior, porque as laterais da cunha também resistem.
 
 ### Atividade
-1. Use **Buscar menor kh crítico** com `kv/kh = 0`. O resultado deve ser kh = 0.4628. Repita com `ru = 0.5`: kh = 0.1601.
-2. Volte ao solo seco e mude `kv/kh` para 0.25, 0.5 e 1, sem mudar a superfície. Os valores esperados são 0.4309, 0.4031 e 0.3570. Qual é o sentido mais desfavorável?
-3. Com `kh = 0.432`, informe `kv = 0.1`. Os valores esperados são FS = 1.0916 para baixo e FS = 1.0019 para cima.
-4. Carregue o Exemplo 1 e informe `kh = 0.1` e `kv = 0.05`. Os valores esperados são FS = 1.3896 para baixo e FS = 1.4243 para cima. Por que o sentido mais desfavorável mudou? Compare `c'/(γH)` nos dois casos.
+1. Use **Buscar menor kh crítico** com `kv/kh = 0`. O resultado deve ser kh = 0.4640. Repita com `ru = 0.5`: kh = 0.1586.
+2. Volte ao solo seco e mude `kv/kh` para 0.25, 0.5 e 1, sem mudar a superfície. Os valores esperados são 0.4325, 0.4051 e 0.3594. Qual é o sentido mais desfavorável?
+3. Com `kh = 0.432`, informe `kv = 0.1`. Os valores esperados são FS = 1.0913 para baixo e FS = 1.0047 para cima.
+4. Carregue o Exemplo 1 e informe `kh = 0.1` e `kv = 0.05`. Os valores esperados são FS = 1.3735 para baixo e FS = 1.4064 para cima. Por que o sentido mais desfavorável mudou? Compare `c'/(γH)` nos dois casos.
 5. Uma análise com FS menor que 1 durante o sismo significa ruptura do talude? O que o método pseudoestático deixa de considerar?
 
 ### Referências

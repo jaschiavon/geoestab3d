@@ -28,7 +28,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.11.0",
+    version="0.12.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -176,8 +176,8 @@ class IterationOut(BaseModel):
     fs_prev: float
     fs_new: float
     delta_fs: float
-    resisting_sum: float
-    driving_sum: float
+    resisting_sum: float = Field(..., description="Momento resistente [kN·m]")
+    driving_sum: float = Field(..., description="Momento motor [kN·m]")
     min_m_alpha: float
     damping_used: float
 
@@ -369,7 +369,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.11.0"}
+    return {"status": "ok", "version": "0.12.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
