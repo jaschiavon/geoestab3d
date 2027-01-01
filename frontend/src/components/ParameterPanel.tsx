@@ -1,4 +1,5 @@
 import React from "react";
+import { automaticDepth } from "../analysis/crack";
 import { hasProfile, orderLayers } from "../analysis/layers";
 import { planGeometry, slopeShape } from "../analysis/slope";
 import { EXAMPLES, type Example } from "../examples";
@@ -14,6 +15,7 @@ import type {
   SoilParams,
   SurchargeParams,
   SurfaceParams,
+  TensionCrackParams,
   UndrainedEnvelope,
 } from "../types/geolem";
 import { PointsEditor } from "./PointsEditor";
@@ -48,6 +50,9 @@ interface ParameterPanelProps {
   /** null = sem limite inferior. */
   bedrock: BedrockParams | null;
   onBedrockChange: (val: BedrockParams | null) => void;
+  /** null = sem trinca de tração. */
+  crack: TensionCrackParams | null;
+  onCrackChange: (val: TensionCrackParams | null) => void;
   surface: SurfaceParams;
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
@@ -126,6 +131,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onSurchargeChange,
   bedrock,
   onBedrockChange,
+  crack,
+  onCrackChange,
   surface,
   onSurfaceChange,
   grid,
@@ -224,6 +231,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
       byPoints ? { z_top: z, top_profile: [[shape.xToe, z], [shape.xToe + 2 * shape.height, z]] } : { z_top: z, top_profile: null }
     );
   };
+  const autoDepth = automaticDepth(soil, useLayers ? layers : null);
   const moveLayer = (idx: number, step: 1 | -1) => {
     const next = [...layers];
     [next[idx], next[idx + step]] = [next[idx + step], next[idx]];
@@ -522,6 +530,59 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               A ruptura não passa abaixo deste limite: no corte, ela o acompanha, com a resistência do solo logo acima. Para
               uma camada fraca, informe-a em <strong>Multicamadas</strong> e ponha aqui a cota da base dela.
               {plan && " Com canto ou arco em planta, o limite é horizontal."}
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="panel-section">
+        <div className="section-head">
+          <h3>Trinca de tração</h3>
+          <label className="toggle-inline">
+            <input type="checkbox" checked={crack != null} onChange={(e) => onCrackChange(e.target.checked ? { water: 0 } : null)} />
+            <span>Incluir</span>
+          </label>
+        </div>
+        {crack && (
+          <>
+            <div className="grid-2">
+              <label className="field">
+                <span>Profundidade</span>
+                <select
+                  value={crack.depth != null ? "given" : "auto"}
+                  onChange={(e) =>
+                    onCrackChange({
+                      ...crack,
+                      depth: e.target.value === "given" ? Number((autoDepth || 0.2 * shape.height).toFixed(2)) : undefined,
+                    })
+                  }
+                >
+                  <option value="auto">Calculada</option>
+                  <option value="given">Informada</option>
+                </select>
+              </label>
+              {crack.depth != null && (
+                <label className="field">
+                  <span>Profundidade (m)</span>
+                  <input type="number" step="0.1" min="0" value={crack.depth} onChange={(e) => onCrackChange({ ...crack, depth: num(e) })} />
+                </label>
+              )}
+              <label className="field">
+                <span>Água na trinca (%)</span>
+                <input
+                  type="number"
+                  step="10"
+                  min="0"
+                  max="100"
+                  value={Number((100 * crack.water).toFixed(1))}
+                  onChange={(e) => onCrackChange({ ...crack, water: num(e) / 100 })}
+                />
+              </label>
+            </div>
+            <p className="example-note">
+              {crack.depth == null && `2c'/(γ·√Ka) = ${autoDepth.toFixed(2)} m, com o solo da crista. `}A ruptura termina no
+              fundo da trinca, medido a partir da crista: 0% é trinca seca; 100%, cheia até o terreno. A busca mantém a
+              profundidade fixa.{staged && " Não combina com o rebaixamento em três estágios."}
             </p>
           </>
         )}

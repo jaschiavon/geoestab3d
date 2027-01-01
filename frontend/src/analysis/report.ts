@@ -10,6 +10,7 @@ import type {
   SeismicComparison,
 } from "../types/geolem";
 import type { Identification } from "./file";
+import { crackDepth } from "./crack.ts";
 import { hasProfile, orderLayers } from "./layers.ts";
 import { planName, slopeShape } from "./slope.ts";
 
@@ -47,7 +48,7 @@ const pointsText = (points: Array<[number, number]>) =>
   [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
 
 export function inputRows(inputs: CaseInputs): Row[] {
-  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, bedrock, surface: s, grid } = inputs;
+  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, bedrock, tension_crack: crack, surface: s, grid } = inputs;
   const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
     slope.profile
@@ -84,6 +85,14 @@ export function inputRows(inputs: CaseInputs): Row[] {
     ]);
   }
 
+  if (crack) {
+    const depth = `${n(crackDepth(crack, soil, layers))} m de profundidade, ${crack.depth != null ? "informada" : "calculada com o solo da crista"}`;
+    rows.push([
+      "Trinca de tração",
+      `Vertical, na crista, com ${depth}; ${crack.water ? `água em ${n(100 * crack.water)}% da profundidade` : "seca"}`,
+    ]);
+  }
+
   if (!p || p.mode === "none") rows.push(["Poropressão", "Seco"]);
   else if (p.mode === "ru") rows.push(["Poropressão", `Coeficiente ru = ${p.ru}`]);
   else if (p.mode === "drawdown" || staged) {
@@ -115,7 +124,7 @@ export function inputRows(inputs: CaseInputs): Row[] {
   ]);
   rows.push([
     "Malha",
-    `${grid.nx} × ${grid.ny}, ${bedrock ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
+    `${grid.nx} × ${grid.ny}, ${bedrock || crack ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
   ]);
   return rows;
 }
@@ -139,7 +148,7 @@ export function limitsText(limits: SearchLimits): string {
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
-  const { layers, pore_pressure: p, kh, kv, critical, surcharge, bedrock, surface } = inputs;
+  const { layers, pore_pressure: p, kh, kv, critical, surcharge, bedrock, tension_crack: crack, soil, surface } = inputs;
   const { plan } = inputs.slope;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
@@ -176,6 +185,16 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
       "A superfície de ruptura não passa abaixo do limite inferior: no corte, ela o acompanha, com a resistência do solo logo acima. O limite não varia na direção y.",
       "Com limite inferior de até 15° de inclinação, o FS de Bishop fica próximo do de equilíbrio completo; acima disso, tende a ser subestimado."
     );
+  }
+  if (crack) {
+    out.push(
+      `Trinca de tração vertical: a superfície de ruptura termina na cota do fundo dela, e o solo além da parede não entra no cálculo. ${
+        crack.water ? "A água exerce empuxo hidrostático na parede, sem relação com o nível d'água do talude." : "Trinca sem água."
+      }`
+    );
+    if (crack.depth == null) out.push("Profundidade da trinca: 2c'/(γ·√Ka), com o solo da crista.");
+  } else if ((layers?.length ? layers : [soil]).some((s) => s.cohesion > 0)) {
+    out.push("Sem trinca de tração: em solo coesivo, uma trinca na crista, principalmente com água, pode reduzir o FS.");
   }
   if (p?.mode === "piezometric" || p?.mode === "drawdown" || p?.mode === "drawdown_staged") {
     out.push("Água acima do terreno tratada como água parada (hidrostática).");

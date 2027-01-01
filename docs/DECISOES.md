@@ -380,3 +380,14 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Outras conferências:** `xslope` 1.2.2, em 2D, em 9 casos com água, sismo, sobrecarga e camadas, até 0,01%. Com sismo e sobrecarga juntos, a diferença é de 0,6%, porque o `xslope` não aplica o sismo à sobrecarga (`D020`); sem essa parcela, os dois coincidem. Integração independente em 3D, em 11 casos, até 0,04%.
 * **Efeito em 3D:** com a trinca cheia, o FS da busca cai 6% no talude do ACADS 1(b), 10% a 45° (`c' = 15 kPa`, `φ' = 25°`) e 19% a 60° (`c' = 20 kPa`, `φ' = 20°`).
 * **Lacuna:** não foi encontrado caso 3D publicado com trinca e geometria completa.
+
+### D041 — Trinca de tração no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D039 e D040.
+* **Painel:** seção **Trinca de tração**, desligada por padrão. Profundidade calculada, com o valor à vista, ou informada; água em porcentagem da profundidade.
+* **Por que desligada:** manter os resultados dos arquivos e exemplos anteriores. Em solo coesivo sem trinca, o relatório lembra que ela pode reduzir o FS.
+* **Resultados:** profundidade usada e cota do fundo. Na aba **Didático**, a equação do empuxo, a parcela `T` e a indicação das colunas junto à parede.
+* **Cena 3D:** a superfície termina no fundo da trinca, e a parede aparece em rosa, com a parte com água em azul.
+* **Arquivo:** formato `9`, com `tension_crack` opcional (`water` e, se informada, `depth`). Os formatos `1` a `8` continuam abrindo. A versão 0.17.0 recusa o formato `9`.
+* **Profundidade mais desfavorável:** no ACADS 1(b), em 3D e com trinca seca, a busca dá 1,871, 1,854, 1,854, 1,864 e 1,916 para 1, 2, 3, 3,64 e 5 m. Uma trinca funda e seca também retira peso da parte alta da cunha. O Exemplo 20 trata disso; com ela cheia, o FS só diminui nessa faixa.
+* **Testes:** `tests/fixtures/analises-0.17.0.json` guarda 14 análises geradas pelo código da tag `etapa-14`.

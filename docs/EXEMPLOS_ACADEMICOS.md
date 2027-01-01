@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Dezenove roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -745,3 +745,51 @@ Bishop 3D, com a cunha de mesmo volume:
 * Fredlund, D. G.; Krahn, J. (1977). Comparison of slope stability methods of analysis. *Canadian Geotechnical Journal*, 14(3), 429–439.
 * Hungr, O.; Salgado, F. M.; Byrne, P. M. (1989). Evaluation of a three-dimensional method of slope stability analysis. *Canadian Geotechnical Journal*, 26, 679–686.
 * Lam, L.; Fredlund, D. G. (1993). A general limit equilibrium model for three-dimensional slope stability analysis. *Canadian Geotechnical Journal*, 30, 905–919.
+
+---
+
+## Exemplo 20 — Caso publicado: trinca de tração (ACADS 1b)
+
+**Objetivo:** ver como uma trinca na crista, seca ou com água, altera o FS de um talude coesivo.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 32 kPa; φ' = 10°; γ = 20 kN/m³ |
+| Trinca de tração | Profundidade de 3.64 m; água em 100% da profundidade |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (7; 0; 19.8) m; R = 23.1 m |
+| Malha | 80 × 80, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.7897** (4 iterações; 2460 colunas ativas; volume 4126.1 m³)
+
+### Trinca de tração
+* Em solo coesivo, a parte alta da cunha tende a ficar tracionada e pode abrir uma trinca. Ali não há resistência ao cisalhamento, e a água da chuva pode entrar e empurrar a cunha.
+* Em **Trinca de tração**, marque **Incluir**. A superfície de ruptura termina na cota do fundo da trinca, e o solo além da parede sai do cálculo.
+* A profundidade **Calculada** é `2c' / (γ · √Ka)`, com `Ka = tan²(45° − φ'/2)`. É a profundidade em que a tensão horizontal ativa se anula, no solo da crista.
+* O empuxo da água é `E = 0,5 · γw · h²` por metro de parede, a `h/3` do fundo. Ele entra no momento motor e não depende do nível d'água do talude.
+
+### Comparação com a literatura
+Os valores publicados são 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com busca; essa opção não existe no site.
+
+| Condição | Publicado, 2D (Bishop) | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
+| :--- | :---: | :---: | :---: |
+| Sem trinca | — | 1.681 | 1.910 |
+| Trinca seca | — | 1.659 | 1.864 |
+| Trinca cheia | 1.596 (Slide) | 1.593 | 1.789 |
+
+* O manual do GeoStudio dá 1.664 e descreve a trinca como cheia, mas o valor coincide com o do cálculo com ela seca. A faixa publicada pela ACADS é de 1.65 a 1.70. A causa da diferença não foi confirmada.
+* Não foi encontrado caso 3D publicado com trinca.
+
+### Atividade
+1. Mantendo a superfície, mude a água na trinca para 0, 25, 50, 75 e 100%. Os valores esperados são 1.8749, 1.8689, 1.8518, 1.8249 e 1.7897. Por que a queda é maior no fim?
+2. Desmarque **Incluir**. O FS da mesma superfície sobe para 1.9190. Por que esse valor é contra a segurança?
+3. Volte ao exemplo e use **Buscar superfície crítica**. O resultado deve ser FS = 1.7894.
+4. Com a trinca seca, faça a busca para profundidades de 1, 2, 3, 3.64 e 5 m. Os valores esperados são 1.8714, 1.8539, 1.8540, 1.8638 e 1.9161. Por que uma trinca mais funda pode dar FS maior? O que isso diz sobre adotar só a profundidade calculada?
+5. Carregue o Exemplo 1, inclua a trinca com profundidade calculada e água em 100%, e use a busca. O FS crítico passa de 1.4775, sem trinca, para 1.3332.
+
+### Referências
+* Craig, R. F. (1997). *Soil Mechanics*, 6ª ed. Citado no manual do GeoStudio para a profundidade da trinca.
+* Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report 8/1989, Monash University. Consultado por meio dos manuais do Slide e do GeoStudio; confira o original antes de citá-lo.

@@ -9,6 +9,7 @@ import type {
   SoilParams,
   SurchargeParams,
   SurfaceParams,
+  TensionCrackParams,
 } from "../types/geolem";
 
 /** Arquivo JSON da análise: guarda as entradas; os resultados são recalculados ao abrir. */
@@ -20,7 +21,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 6 (0.14.0): o talude pode ter "plan", com a forma em planta.
 // 7 (0.15.0): "kv" (módulo), "critical" e "kh_critico", todos opcionais.
 // 8 (0.17.0): "bedrock", o limite inferior da superfície, opcional.
-export const FILE_VERSION = 8;
+// 9 (0.18.0): "tension_crack", a trinca de tração na crista, opcional.
+export const FILE_VERSION = 9;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -68,6 +70,7 @@ export function normalizeCase({
   critical,
   surcharge,
   bedrock,
+  tension_crack: crack,
   surface,
   grid,
 }: CaseInputs): CaseInputs {
@@ -108,6 +111,7 @@ export function normalizeCase({
     out.surcharge = { q, x_start, x_end, ...(length != null && { y_center: y_center ?? 0, length }) };
   }
   if (bedrock) out.bedrock = bedrock.top_profile ? { top_profile: bedrock.top_profile } : { z_top: bedrock.z_top };
+  if (crack) out.tension_crack = { ...(crack.depth != null && { depth: crack.depth }), water: crack.water };
   return out;
 }
 
@@ -287,6 +291,13 @@ function parseBedrock(value: unknown): BedrockParams | undefined {
   return b.top_profile != null ? { top_profile: points(b.top_profile, `${path}.top_profile`) } : { z_top: num(b, "z_top", path) };
 }
 
+function parseCrack(value: unknown): TensionCrackParams | undefined {
+  if (value == null) return undefined;
+  const path = "entradas.tension_crack";
+  const c = dict(value, path);
+  return { ...(c.depth != null && { depth: num(c, "depth", path) }), water: num(c, "water", path) };
+}
+
 /** Módulo do sismo vertical: o sentido não é guardado, porque o site calcula os dois. */
 function parseKv(value: unknown, path: string): number | undefined {
   if (value == null) return undefined;
@@ -341,6 +352,7 @@ function parseCase(value: unknown): CaseInputs {
         : { kv_ratio: parseKv(dict(e.critical, "entradas.critical").kv_ratio, "entradas.critical.kv_ratio") ?? 0 },
     surcharge: parseSurcharge(e.surcharge),
     bedrock: parseBedrock(e.bedrock),
+    tension_crack: parseCrack(e.tension_crack),
     surface: {
       type,
       x0: num(s, "x0", sp),

@@ -53,6 +53,14 @@ export interface BedrockParams {
   top_profile?: Array<[number, number]> | null;
 }
 
+/** Trinca de tração vertical na crista. */
+export interface TensionCrackParams {
+  /** Profundidade a partir da crista [m]; ausente = calculada com o solo da crista. */
+  depth?: number | null;
+  /** Altura de água, em fração da profundidade: 0 = seca, 1 = cheia. */
+  water: number;
+}
+
 export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown" | "drawdown_staged";
 
 export interface PorePressureParams {
@@ -116,6 +124,7 @@ export interface AnalyzeRequest {
   kv_ratio?: number;
   surcharge?: SurchargeParams;
   bedrock?: BedrockParams;
+  tension_crack?: TensionCrackParams;
   include_didactic: boolean;
   fs_init?: number;
   tol?: number;
@@ -195,6 +204,10 @@ export interface DidacticColumn {
   arm?: number;
   /** A base está no limite inferior, e não na esfera ou no elipsoide. */
   on_bedrock?: boolean;
+  /** A coluna encosta na parede da trinca de tração. */
+  at_crack?: boolean;
+  /** Parcela do empuxo da água da trinca [kN]. */
+  crack_driving?: number;
   /** Nome da parcela resistente no payload do núcleo Python. */
   shear_resistance?: number;
   /** Só no rebaixamento em três estágios. */
@@ -223,6 +236,8 @@ export interface AnalyzeResponse {
   didactic?: DidacticPayload | null;
   /** Só no rebaixamento em três estágios. */
   stages?: DrawdownStages | null;
+  /** Só com trinca de tração. */
+  tension_crack?: { depth: number; z_bottom: number; automatic: boolean } | null;
   /** Só com critical_kh. */
   critical_seismic?: CriticalSeismic | null;
 }
@@ -289,6 +304,7 @@ export interface SearchRequest {
   kv?: number;
   surcharge?: SurchargeParams;
   bedrock?: BedrockParams;
+  tension_crack?: TensionCrackParams;
 }
 
 export interface SurfaceCandidate {

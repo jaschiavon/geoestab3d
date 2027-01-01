@@ -12,6 +12,7 @@ import {
   type Identification,
   type SavedResult,
 } from "./analysis/file";
+import { crackFloor } from "./analysis/crack";
 import type { ReportData } from "./analysis/report";
 import { analyzeCase, searchCase, type CaseRun } from "./analysis/run";
 import {
@@ -46,6 +47,7 @@ import type {
   SurchargeParams,
   SurfaceCandidate,
   SurfaceParams,
+  TensionCrackParams,
 } from "./types/geolem";
 
 /** Abaixo desta largura cabe só um painel ao lado da cena; abaixo de 768 px (CSS), ele cobre a cena. */
@@ -130,6 +132,7 @@ export const App: React.FC = () => {
   const [criticalRatio, setCriticalRatio] = useState<number | null>(null);
   const [surcharge, setSurcharge] = useState<SurchargeParams | null>(null);
   const [bedrock, setBedrock] = useState<BedrockParams | null>(null);
+  const [crack, setCrack] = useState<TensionCrackParams | null>(null);
 
   const [surface, setSurface] = useState<SurfaceParams>({
     type: "sphere",
@@ -190,6 +193,7 @@ export const App: React.FC = () => {
     critical: criticalRatio == null ? undefined : { kv_ratio: criticalRatio },
     surcharge: surcharge ?? undefined,
     bedrock: bedrock ?? undefined,
+    tension_crack: crack ?? undefined,
   });
   const example = findExample(inputs);
   /** O resultado na tela corresponde às entradas atuais? */
@@ -296,6 +300,7 @@ export const App: React.FC = () => {
     setCriticalRatio(entradas.critical?.kv_ratio ?? null);
     setSurcharge(entradas.surcharge ?? null);
     setBedrock(entradas.bedrock ?? null);
+    setCrack(entradas.tension_crack ?? null);
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits(limits);
@@ -463,6 +468,8 @@ export const App: React.FC = () => {
           onSurchargeChange={setSurcharge}
           bedrock={bedrock}
           onBedrockChange={setBedrock}
+          crack={crack}
+          onCrackChange={setCrack}
           surface={surface}
           onSurfaceChange={setSurface}
           grid={grid}
@@ -510,6 +517,8 @@ export const App: React.FC = () => {
             kv={upToDate ? seismic?.kv ?? 0 : 0}
             surcharge={surcharge}
             bedrock={bedrock}
+            crack={crack}
+            crackBottom={crack ? crackFloor(crack, slope, soil, useLayers ? layers : null) : null}
             columns={result?.didactic?.columns ?? []}
             selectedColumnIndex={selectedColumnIndex}
             onSelectColumn={(idx) => {
