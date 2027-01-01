@@ -10,6 +10,7 @@ from backend.browser import run_json
 from backend.geometry import discretize_cylinder
 from backend.models import SlopeParams, SoilParams
 from backend.solver import solve_bishop_3d_columns
+from test_direction import CRITICAL_4, WAN_4
 
 ROOT = Path(__file__).resolve().parent.parent
 ROTEIROS = json.loads((ROOT / "frontend/src/examples/roteiros.json").read_text(encoding="utf-8"))
@@ -68,7 +69,8 @@ def tabela_entradas(ex) -> str:
     else:
         linhas.append(("Poropressão", f"Nível d'água z = {p['z_water']} m; γw = {p['gamma_water']} kN/m³"))
     if e.get("kh"):
-        linhas.append(("Sismo", f"kh = {e['kh']}"))
+        angulo = f"; ângulo em planta de {e['kh_angle_deg']}° para +y" if e.get("kh_angle_deg") else ""
+        linhas.append(("Sismo", f"kh = {e['kh']}{angulo}"))
     if q := e.get("surcharge"):
         em_y = f"; comprimento de {q['length']} m, com centro em y = {q['y_center']} m" if "length" in q else ""
         linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m{em_y}"))
@@ -353,12 +355,12 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
-    if versao in ("0.16.0", "0.17.0"):  # já com o braço: nada muda
+    if versao in ("0.16.0", "0.17.0", "0.18.0"):  # já com o braço: nada muda
         for a in arquivos:
             e, kv = a["entradas"], a["entradas"].get("kv", 0)
             fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
@@ -432,6 +434,45 @@ def test_exemplo_20_trinca_de_tracao():
     assert lista([busca({"depth": d, "water": 0}) for d in (1, 2, 3)] + [seca] + [busca({"depth": 5, "water": 0})]) in texto
     um = {k: EXEMPLOS[1]["entradas"][k] for k in ("slope", "soil")}
     assert f"passa de {busca(None, um):.4f}, sem trinca, para {busca({'water': 1}, um):.4f}" in texto
+
+
+def test_exemplo_21_sismo_obliquo():
+    """Wan et al. (2018), exemplo 4. As superfícies críticas da tabela estão em test_direction.py."""
+    e, texto = EXEMPLOS[21]["entradas"], secao(21)
+
+    def calc(**mudancas):
+        return run("analyze", {**e, **mudancas})
+
+    def solo(cohesion, phi_deg):
+        return calc(soil={**e["soil"], "cohesion": cohesion, "phi_deg": phi_deg})
+
+    def critica(kh, angulo):
+        x0, z0, baixa = CRITICAL_4[kh, angulo]
+        return calc(kh=kh, kh_angle_deg=angulo, surface={**e["surface"], "x0": x0, "z0": z0, "rx": z0 - baixa, "rz": z0 - baixa})
+
+    assert f"Direção de deslizamento: {calc()['direction_deg']:.1f}° para +y" in texto
+    for kh, casos in WAN_4.items():
+        f0 = critica(kh, 0)["fs"]
+        for angulo, (razao, direcao) in casos.items():
+            r = critica(kh, angulo)
+            linha = f"| {kh} | {angulo}° | {razao:.3f} | {r['fs'] / f0:.3f} | {direcao}° | {r['direction_deg']:.1f}° |"
+            assert linha in texto, linha
+    angulos = [calc(kh_angle_deg=a) for a in (0, 30, 45, 60, 90)]
+    assert lista(r["fs"] for r in angulos) in texto
+    graus = [f"{r['direction_deg'] or 0:.1f}" for r in angulos]
+    assert f"{', '.join(graus[:-1])} e {graus[-1]} (em graus)" in texto
+    for r in (solo(19, 20), solo(24, 25)):
+        assert f"FS = {r['fs']:.4f}" in texto and f"{r['direction_deg']:.1f}" == "15.5"
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+    s = e["surface"]
+    busca = {"surface_type": "ellipsoid", "ry_ratio": s["ry"] / s["rx"], "rz_ratio": 1, "y0": 0}
+    obliqua, frontal = (run("search_auto", {**base, "kh_angle_deg": a, "search": busca})["critical"] for a in (45, 0))
+    assert f"FS = {obliqua['fs']:.4f}, com direção de {obliqua['direction_deg']:.1f}°" in texto
+    assert f"a busca dá FS = {frontal['fs']:.4f}" in texto and frontal["fs"] < obliqua["fs"]
+    carga = {**EXEMPLOS[1]["entradas"], "surcharge": {"q": 60, "x_start": 10, "x_end": 14, "y_center": 4, "length": 4}}
+    sem, com = run("analyze", carga), run("analyze", {**carga, "sliding_direction": True})
+    assert f"O FS é {sem['fs']:.4f}" in texto
+    assert f"FS = {com['fs']:.4f}, com desvio de {-com['direction_deg']:.1f}° para −y" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

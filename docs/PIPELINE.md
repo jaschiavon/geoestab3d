@@ -77,11 +77,11 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **15.2** Buscas, API e cálculo no navegador (implementada).
   * **15.3** Site (painel e cena 3D), arquivo JSON (formato 9) e relatório (implementada).
   * **15.4** Roteiro 20 (ACADS 1(b)) e documentos (implementada).
-* **Etapa 16 (`etapa-16`) — Em andamento:** Direção de deslizamento e sismo em qualquer direção.
+* **Etapa 16 (`etapa-16`) — Implementada, aguardando a incorporação à `main`:** Direção de deslizamento e sismo em qualquer direção.
   * **16.1** Bishop com equilíbrio de momentos em duas direções, no núcleo (implementada).
   * **16.2** Buscas, API e cálculo no navegador (implementada).
-  * **16.3** Site (painel e cena 3D), arquivo JSON (formato 10) e relatório.
-  * **16.4** Roteiro 21 (Wan et al., 2018) e documentos.
+  * **16.3** Site (painel e cena 3D), arquivo JSON (formato 10) e relatório (implementada).
+  * **16.4** Roteiro 21 (Wan et al., 2018) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 16, a fazer por decisão do usuário. A ordem não está definida.

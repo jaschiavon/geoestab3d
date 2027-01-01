@@ -23,6 +23,10 @@ interface SlopeScene3DProps {
   kh: number | null;
   /** No sentido mais desfavorável, positivo para baixo. */
   kv: number;
+  /** Ângulo do sismo em planta, da descida do talude para +y [graus]. */
+  khAngle: number;
+  /** Direção de deslizamento calculada, no mesmo sentido de ângulos; null = no sentido da descida. */
+  directionDeg: number | null;
   surcharge: SurchargeParams | null;
   bedrock: BedrockParams | null;
   crack: TensionCrackParams | null;
@@ -62,6 +66,7 @@ const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
 const BEDROCK_COLOR = "#a8a29e";
 const CRACK_COLOR = "#e879f9";
+const DIRECTION_COLOR = "#ec4899"; // visível no fundo escuro da tela e no branco do relatório
 const layerColor = (idx: number) => LAYER_COLORS[idx % LAYER_COLORS.length];
 const PLAN_CELLS = [110, 72] as const; // divisões em x e em y do terreno com canto ou arco
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
@@ -73,6 +78,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   porePressure,
   kh,
   kv,
+  khAngle,
+  directionDeg,
   surcharge,
   bedrock,
   crack,
@@ -550,8 +557,17 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     if (visibility.loads && (kh || kv)) {
       const origin = new THREE.Vector3(xCrest, zCrest + 3.5, 0);
       const length = 5 * Math.hypot(kh ?? 0, kv) / Math.max(kh ?? 0, Math.abs(kv));
-      const direction = new THREE.Vector3(-(kh ?? 0), -kv, 0).normalize();
+      const angle = (khAngle * Math.PI) / 180;
+      const direction = new THREE.Vector3(-(kh ?? 0) * Math.cos(angle), -kv, -(kh ?? 0) * Math.sin(angle)).normalize();
       group.add(new THREE.ArrowHelper(direction, origin, length, 0xc084fc, 1, 0.6));
+    }
+    const slide = ((directionDeg ?? 0) * Math.PI) / 180;
+    if (visibility.forceVectors && directionDeg != null) {
+      // parte do meio da face, pouco acima do terreno
+      const x = (xToe + xCrest) / 2;
+      const origin = new THREE.Vector3(x, ground(x, surface.y0) + 1.5, -surface.y0);
+      const direction = new THREE.Vector3(-Math.cos(slide), 0, -Math.sin(slide));
+      group.add(new THREE.ArrowHelper(direction, origin, Math.max(6, 0.8 * (zCrest - zBase)), DIRECTION_COLOR, 1.3, 0.8));
     }
 
     // 4. Failure surface (sphere / ellipsoid wireframe)
@@ -654,8 +670,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
           );
           group.add(weightArrow);
 
-          const ax = col.alpha_x ?? ((col.alpha_x_deg ?? 0) * Math.PI) / 180;
-          const tangentDir = new THREE.Vector3(-Math.cos(ax), Math.sin(ax), 0).normalize();
+          // tangente à base, no sentido oposto ao do deslizamento
+          const ax = ((col.alpha_slide_deg ?? col.alpha_x_deg ?? 0) * Math.PI) / 180;
+          const a = col.alpha_slide_deg != null ? slide : 0;
+          const tangentDir = new THREE.Vector3(Math.cos(ax) * Math.cos(a), Math.sin(ax), Math.cos(ax) * Math.sin(a));
           const shearArrow = new THREE.ArrowHelper(
             tangentDir,
             origin,
@@ -668,7 +686,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, kv, surcharge, bedrock, crack, crackBottom, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, kv, khAngle, directionDeg, surcharge, bedrock, crack, crackBottom, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
 
   if (noWebGL) {
     return (
@@ -704,6 +722,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         )}
         {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
         {visibility.loads && (!!kh || !!kv) && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
+        {visibility.forceVectors && directionDeg != null && <span><i style={{ background: DIRECTION_COLOR }} /> Direção de deslizamento</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
         <span className="legend-hint">Clique em uma coluna para inspecionar</span>
       </div>

@@ -41,6 +41,12 @@ interface ParameterPanelProps {
   /** Módulo; só vale com o sismo ligado. */
   kv: number;
   onKvChange: (val: number) => void;
+  /** Ângulo do sismo em planta, positivo para +y [graus]. */
+  khAngle: number;
+  onKhAngleChange: (val: number) => void;
+  /** Calcular a direção de deslizamento também sem sismo oblíquo. */
+  slidingDirection: boolean;
+  onSlidingDirectionChange: (val: boolean) => void;
   /** Relação kv/kh do kh crítico, em módulo; null = não calcular. */
   criticalRatio: number | null;
   onCriticalRatioChange: (val: number | null) => void;
@@ -123,6 +129,10 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   kh,
   kv,
   onKvChange,
+  khAngle,
+  onKhAngleChange,
+  slidingDirection,
+  onSlidingDirectionChange,
   criticalRatio,
   onCriticalRatioChange,
   onSearchKh,
@@ -700,6 +710,33 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               </label>
             </div>
             {kv > 0 && <p className="example-note">O kv é calculado para baixo e para cima; vale o menor FS.</p>}
+            <div className="grid-2 mt-6">
+              <label className="field">
+                <span>Ângulo em planta (°)</span>
+                <input
+                  type="number"
+                  step="5"
+                  min="0"
+                  max="90"
+                  value={Math.abs(khAngle)}
+                  onChange={(e) => onKhAngleChange((khAngle < 0 ? -1 : 1) * Math.min(90, Math.abs(num(e))))}
+                />
+              </label>
+              {khAngle !== 0 && (
+                <label className="field">
+                  <span>Para o lado</span>
+                  <select value={khAngle < 0 ? "-" : "+"} onChange={(e) => onKhAngleChange((e.target.value === "-" ? -1 : 1) * Math.abs(khAngle))}>
+                    <option value="+">+y</option>
+                    <option value="-">−y</option>
+                  </select>
+                </label>
+              )}
+            </div>
+            <p className="example-note">
+              {khAngle === 0
+                ? "Com 0°, o sismo age no sentido da descida do talude, em geral o mais desfavorável."
+                : "Com sismo oblíquo, a direção de deslizamento é calculada com o FS. Não combina com canto ou arco em planta, limite inferior, trinca nem rebaixamento em três estágios, e o elipsoide deve ter rx = rz."}
+            </p>
           </>
         )}
         <label className="toggle-inline mt-6">
@@ -717,7 +754,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               <input type="number" step="0.1" min="0" max="1" value={criticalRatio} onChange={(e) => onCriticalRatioChange(Math.abs(num(e)))} />
             </label>
             <p className="example-note">
-              Não depende do kh informado acima. Com kv/kh maior que 0, vale o sentido mais desfavorável.
+              Não depende do kh informado acima e supõe o sismo no sentido da descida. Com kv/kh maior que 0, vale o sentido mais desfavorável.
             </p>
           </>
         )}
@@ -781,6 +818,17 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 <p className="example-note">{plan
                     ? "Com canto ou arco em planta, a superfície fica no eixo, mesmo com a carga fora dele."
                     : "A busca centra a superfície na carga, qualquer que seja o y0 informado."}</p>
+                {!plan && (
+                  <>
+                    <label className="toggle-inline mt-6">
+                      <input type="checkbox" checked={slidingDirection} onChange={(e) => onSlidingDirectionChange(e.target.checked)} />
+                      <span>Calcular a direção de deslizamento</span>
+                    </label>
+                    <p className="example-note">
+                      Para carga fora do centro da cunha: a massa pode se desviar para o lado. Com sismo oblíquo, a direção é sempre calculada.
+                    </p>
+                  </>
+                )}
               </>
             )}
           </>

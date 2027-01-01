@@ -12,6 +12,7 @@ import type {
 import type { Identification } from "./file";
 import { crackDepth } from "./crack.ts";
 import { hasProfile, orderLayers } from "./layers.ts";
+import { directionText } from "./run.ts";
 import { planName, slopeShape } from "./slope.ts";
 
 /** Cópia congelada da análise no momento em que o relatório foi pedido. */
@@ -48,7 +49,7 @@ const pointsText = (points: Array<[number, number]>) =>
   [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
 
 export function inputRows(inputs: CaseInputs): Row[] {
-  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, bedrock, tension_crack: crack, surface: s, grid } = inputs;
+  const { slope, soil, layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge: q, bedrock, tension_crack: crack, surface: s, grid } = inputs;
   const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
     slope.profile
@@ -107,8 +108,9 @@ export function inputRows(inputs: CaseInputs): Row[] {
   }
 
   if (kh || kv) {
-    rows.push(["Sismo", `Pseudoestático: kh = ${kh ?? 0}${kv ? `; kv = ${kv}, calculado para baixo e para cima` : ""}`]);
+    rows.push(["Sismo", `Pseudoestático: kh = ${kh ?? 0}${kv ? `; kv = ${kv}, calculado para baixo e para cima` : ""}${kh && angle ? `; ângulo em planta de ${directionText(angle)}` : ""}`]);
   }
+  if (slide || (kh && angle)) rows.push(["Direção de deslizamento", "Calculada com o FS"]);
   if (critical) rows.push(["kh crítico", `Calculado com kv/kh = ${critical.kv_ratio}`]);
   if (q?.q) {
     const inY = q.length != null ? `; comprimento de ${q.length} m, com centro em y = ${q.y_center ?? 0} m` : "";
@@ -148,16 +150,23 @@ export function limitsText(limits: SearchLimits): string {
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
-  const { layers, pore_pressure: p, kh, kv, critical, surcharge, bedrock, tension_crack: crack, soil, surface } = inputs;
+  const { layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge, bedrock, tension_crack: crack, soil, surface } = inputs;
   const { plan } = inputs.slope;
+  const oblique = !!kh && !!angle;
+  const direction = oblique || !!slide;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
     plan
       ? `Talude em ${planName(plan)} na planta, com a seção informada perpendicular à face. Superfície centrada no eixo de simetria e deslizamento na direção x.`
-      : `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento na direção x.`,
+      : `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento ${direction ? "na direção calculada, a mesma para todas as colunas" : "na direção x"}.`,
     `O FS vale para a superfície de ruptura ${surface.type === "sphere" ? "esférica" : "elipsoidal"} informada; outra superfície pode ter FS menor.`,
     "O FS depende da malha de colunas; convém conferir o resultado com uma malha mais fina.",
   ];
+  if (direction) {
+    out.push(
+      "Direção de deslizamento obtida pelo equilíbrio de momentos em duas direções horizontais. A rotação em torno do eixo vertical não é verificada."
+    );
+  }
   if (plan) {
     out.push(
       `A ruptura em um trecho reto junto ao ${planName(plan)} não é analisada aqui. ` +
@@ -211,7 +220,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   }
   if (kh || kv) {
     out.push(
-      `Sismo pseudoestático: ${kh ? "força horizontal kh·W" : "só a componente vertical"}, no centro de gravidade de cada coluna${surcharge?.q ? (kh ? " e kh·Q na sobrecarga" : " e na sobrecarga") : ""}${kh ? ", no sentido do deslizamento" : ""}. ${kv ? "Força vertical kv·W, com a sobrecarga incluída, nos dois sentidos; vale o menor FS" : "Sem componente vertical"}, sem variação da poropressão e sem perda de resistência do solo.`
+      `Sismo pseudoestático: ${kh ? "força horizontal kh·W" : "só a componente vertical"}, no centro de gravidade de cada coluna${surcharge?.q ? (kh ? " e kh·Q na sobrecarga" : " e na sobrecarga") : ""}${oblique ? `, a ${directionText(angle!)} do sentido de descida do talude` : kh ? ", no sentido do deslizamento" : ""}. ${kv ? "Força vertical kv·W, com a sobrecarga incluída, nos dois sentidos; vale o menor FS" : "Sem componente vertical"}, sem variação da poropressão e sem perda de resistência do solo.`
     );
     if (p?.mode === "piezometric" || p?.mode === "drawdown") {
       out.push("O sismo age no peso total do solo. A pressão hidrodinâmica da água externa não é considerada.");
@@ -219,7 +228,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   }
   if (critical) {
     out.push(
-      `kh crítico: valor que leva a superfície a FS = 1 no método de Bishop${critical.kv_ratio ? ", com o sentido de kv mais desfavorável" : ", sem sismo vertical"}. Não indica o deslocamento do talude.`
+      `kh crítico: valor que leva a superfície a FS = 1 no método de Bishop${critical.kv_ratio ? ", com o sentido de kv mais desfavorável" : ", sem sismo vertical"}${direction ? ", com o sismo no sentido de descida do talude" : ""}. Não indica o deslocamento do talude.`
     );
   }
   if (surcharge?.q) {
@@ -227,7 +236,11 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
       `Sobrecarga vertical uniforme, com comprimento ${surcharge.length != null ? "finito" : "ilimitado"} na direção y e sem efeito na poropressão.`
     );
     if (surcharge.length != null && (surcharge.y_center ?? 0) !== surface.y0) {
-      out.push("Sobrecarga fora do centro da cunha: a tendência de giro em planta não é considerada.");
+      out.push(
+        direction
+          ? "Sobrecarga fora do centro da cunha: o desvio da direção de deslizamento é considerado; o giro em planta, não."
+          : "Sobrecarga fora do centro da cunha: a tendência de giro em planta não é considerada."
+      );
     }
   }
   if (searched) {

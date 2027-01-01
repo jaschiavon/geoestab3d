@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e um roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -793,3 +793,54 @@ Os valores publicados são 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com bu
 ### Referências
 * Craig, R. F. (1997). *Soil Mechanics*, 6ª ed. Citado no manual do GeoStudio para a profundidade da trinca.
 * Giam, P. S. K.; Donald, I. B. (1989). *Example problems for testing soil slope stability programs*. Civil Engineering Research Report 8/1989, Monash University. Consultado por meio dos manuais do Slide e do GeoStudio; confira o original antes de citá-lo.
+
+---
+
+## Exemplo 21 — Caso publicado: sismo oblíquo (Wan et al., 2018)
+
+**Objetivo:** ver como a direção do sismo em planta altera o FS e a direção de deslizamento.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 12.2 m; β = 26.565°; x pé = 12.2 m; z base = 12.2 m |
+| Solo | c' = 29 kPa; φ' = 20°; γ = 18.8 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.2; ângulo em planta de 45° para +y |
+| Superfície | Elipsoide: centro (20.3; 0; 36.34) m; rx = 27.32 m; ry = 30 m; rz = 27.32 m |
+| Malha | 80 × 80, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.5913** (5 iterações; 2508 colunas ativas; volume 6835.8 m³)
+
+Direção de deslizamento: 15.5° para +y.
+
+### Direção de deslizamento
+* Com o sismo no sentido da descida, a massa desliza na direção x. Com o sismo oblíquo, ela se desvia, mas menos que o sismo, porque o peso continua a puxá-la para baixo no talude.
+* Em **Sismo e sobrecarga**, informe o **Ângulo em planta**: 0° é o sentido da descida, e 90°, paralelo à crista. O lado (+y ou −y) só faz diferença quando há carga fora do centro da cunha.
+* Todas as colunas deslizam na mesma direção, que é calculada junto com o FS: é aquela em que o momento transversal se anula. A inclinação `α` de cada coluna passa a ser medida nessa direção. As equações estão na aba **Didático**.
+* Na cena 3D, a seta roxa é o sismo, e a rosa, a direção de deslizamento. A rotação em torno do eixo vertical não é verificada.
+
+### Comparação com a literatura
+O artigo usa o método de Spencer simplificado em 3D. Ele publica, em gráficos, a direção e a razão `F/F0`, em que `F0` é o FS com o sismo no sentido da descida. Os valores abaixo são os das superfícies críticas de cada caso.
+
+| kh | Ângulo | F/F0 publicado | F/F0 GeoLEM3D | Direção publicada | Direção GeoLEM3D |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| 0.1 | 45° | 1.047 | 1.053 | 9.4° | 8.9° |
+| 0.1 | 90° | 1.200 | 1.207 | 15.2° | 14.4° |
+| 0.2 | 45° | 1.073 | 1.075 | 16.5° | 15.5° |
+| 0.2 | 90° | 1.335 | 1.347 | 29.2° | 27.3° |
+| 0.3 | 45° | 1.088 | 1.091 | 21.3° | 20.2° |
+| 0.3 | 90° | 1.405 | 1.430 | 40.8° | 37.6° |
+
+* O artigo não informa a superfície crítica nem `ry`. O valor `ry = 30 m` foi deduzido: com ele, um cálculo de Spencer à parte dá FS = 2.196 para o mesmo talude sem sismo, contra 2.199 no artigo. As superfícies vieram de uma busca feita à parte.
+* A diferença vem sobretudo do método: um cálculo de Spencer feito à parte, com as mesmas hipóteses, ficou a até 0,5% em `F/F0` e 1,1° na direção.
+
+### Atividade
+1. Mantendo a superfície, mude o ângulo para 0, 30, 45, 60 e 90°. Os valores esperados de FS são 1.4790, 1.5276, 1.5913, 1.6866 e 2.0028, e os da direção, 0.0, 10.5, 15.5, 20.1 e 27.4 (em graus). Com 0°, o site não mostra a direção, porque o deslizamento é no sentido da descida. Por que o sentido da descida é o mais desfavorável?
+2. Volte ao exemplo e mude o solo para `c' = 19 kPa` e `φ' = 20°`: FS = 1.3233. Com `c' = 24 kPa` e `φ' = 25°`: FS = 1.6862. A direção continua em 15.5° nos dois casos. O artigo chega à mesma conclusão. Como isso ajuda na retroanálise de uma ruptura?
+3. Volte ao exemplo e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5778, com direção de 16.5°. Com ângulo de 0°, a busca dá FS = 1.4617. Adotar o sismo oblíquo em projeto seria contra ou a favor da segurança?
+4. Carregue o Exemplo 1 e inclua uma sobrecarga de 60 kPa, de x = 10 a 14 m, com comprimento de 4 m e centro em y = 4 m. O FS é 1.5673. Marque **Calcular a direção de deslizamento**: FS = 1.5670, com desvio de 1.2° para −y. Por que a massa vai para o lado oposto ao da carga?
+
+### Referências
+* Wan, Y.; Gao, Y.; Zhang, F. (2018). Stability Analysis of Three-Dimensional Slopes Considering the Earthquake Force Direction. *Mathematical Problems in Engineering*, 2018, 2381370. https://doi.org/10.1155/2018/2381370

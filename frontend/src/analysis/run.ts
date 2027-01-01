@@ -52,7 +52,7 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
     drawdown = { ...levels, fs_initial: result.stages.fs_before };
   }
 
-  const still: CaseInputs = { ...base, kh: undefined, kv: undefined };
+  const still: CaseInputs = { ...base, kh: undefined, kv: undefined, kh_angle_deg: undefined };
   let seismic: SeismicComparison | null = null;
   if (base.kh || base.kv) {
     const fs_static = (await analyze({ ...still, include_didactic: false })).fs;
@@ -61,13 +61,18 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
       seismic.fs_down = main.all[0].res.fs;
       seismic.fs_up = main.all[1].res.fs;
     }
+    if (base.kh && base.kh_angle_deg) {
+      seismic.angle_deg = base.kh_angle_deg;
+      seismic.fs_front = (await worst({ ...base, kh_angle_deg: undefined }, false)).min.res.fs;
+    }
   }
 
   let critical: CriticalSeismic | null = null;
   if (request) {
     const options: CriticalSeismic[] = [];
     for (const kv_ratio of directions(request.kv_ratio)) {
-      const res = await analyze({ ...still, critical_kh: true, kv_ratio, include_didactic: false });
+      // o kh crítico é com o sismo no sentido da descida
+      const res = await analyze({ ...still, sliding_direction: undefined, critical_kh: true, kv_ratio, include_didactic: false });
       if (res.critical_seismic) options.push(res.critical_seismic);
     }
     critical = governingCritical(options);
@@ -107,6 +112,12 @@ export async function searchCase(req: SearchRequest, search: Search): Promise<Se
     warnings.push(`Um dos sentidos de kv não teve resultado: ${errors[0] instanceof Error ? errors[0].message : errors[0]}`);
   }
   return { ...best, straight, warnings };
+}
+
+/** Ex.: "15.5° para +y", a partir do sentido de descida do talude. */
+export function directionText(deg: number): string {
+  const value = Math.abs(deg).toFixed(1);
+  return value === "0.0" ? "0.0° (sentido da descida)" : `${value}° para ${deg > 0 ? "+y" : "−y"}`;
 }
 
 /** Ex.: "kh = 0.1 e kv = 0.05 (para cima)". */

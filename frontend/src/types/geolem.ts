@@ -119,6 +119,10 @@ export interface AnalyzeRequest {
   kh?: number;
   /** Coeficiente sísmico vertical, positivo para baixo. */
   kv?: number;
+  /** Ângulo do sismo em planta, da descida do talude (-x) para +y [graus]. */
+  kh_angle_deg?: number;
+  /** Calcula a direção de deslizamento também sem sismo oblíquo. */
+  sliding_direction?: boolean;
   /** Pede também o kh que leva a FS = 1, com kv = kv_ratio · kh. */
   critical_kh?: boolean;
   kv_ratio?: number;
@@ -204,6 +208,8 @@ export interface DidacticColumn {
   arm?: number;
   /** A base está no limite inferior, e não na esfera ou no elipsoide. */
   on_bedrock?: boolean;
+  /** Inclinação da base na direção de deslizamento; só quando ela é calculada. */
+  alpha_slide_deg?: number;
   /** A coluna encosta na parede da trinca de tração. */
   at_crack?: boolean;
   /** Parcela do empuxo da água da trinca [kN]. */
@@ -234,6 +240,8 @@ export interface AnalyzeResponse {
   warnings: string[];
   history: IterationRecord[];
   didactic?: DidacticPayload | null;
+  /** Direção de deslizamento em planta, de -x para +y [graus]; null se não foi calculada. */
+  direction_deg?: number | null;
   /** Só no rebaixamento em três estágios. */
   stages?: DrawdownStages | null;
   /** Só com trinca de tração. */
@@ -268,6 +276,9 @@ export interface SeismicComparison {
   /** FS com kv para baixo e para cima. */
   fs_down?: number;
   fs_up?: number;
+  /** Ângulo em planta e FS com o mesmo sismo no sentido da descida; só com sismo oblíquo. */
+  angle_deg?: number;
+  fs_front?: number;
 }
 
 /** Limites opcionais da busca; os omitidos são calculados pela geometria do talude. */
@@ -302,6 +313,10 @@ export interface SearchRequest {
   pore_pressure?: PorePressureParams;
   kh?: number;
   kv?: number;
+  /** Ângulo do sismo em planta, da descida do talude (-x) para +y [graus]. */
+  kh_angle_deg?: number;
+  /** Calcula a direção de deslizamento também sem sismo oblíquo. */
+  sliding_direction?: boolean;
   surcharge?: SurchargeParams;
   bedrock?: BedrockParams;
   tension_crack?: TensionCrackParams;
@@ -327,6 +342,8 @@ export interface SurfaceCandidate {
   /** Só na busca do kh crítico. */
   kh_critical?: number | null;
   kv_critical?: number | null;
+  /** Direção de deslizamento, de -x para +y [graus], se calculada. */
+  direction_deg?: number | null;
 }
 
 export interface SearchResponse {
