@@ -64,6 +64,12 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                 <strong>{drawdown.fs_initial.toFixed(4)}</strong>
               </div>
             )}
+            {result.stages && drawdown && (
+              <div>
+                <span>FS não drenado (estágio 2, água em z = {drawdown.z_final} m)</span>
+                <strong>{result.stages.fs_undrained.toFixed(4)}</strong>
+              </div>
+            )}
             {seismic && (
               <div>
                 <span>{drawdown ? "FS depois do rebaixamento, sem sismo" : "FS sem sismo"}</span>
@@ -72,7 +78,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
             )}
             <div>
               <span>
-                {drawdown ? `FS depois do rebaixamento (água em z = ${drawdown.z_final} m)` : "Fator de segurança (FS)"}
+                {result.stages ? "FS da análise (estágio 3)" : drawdown ? `FS depois do rebaixamento (água em z = ${drawdown.z_final} m)` : "Fator de segurança (FS)"}
                 {seismic && `, com kh = ${seismic.kh}`}
               </span>
               <strong>{result.fs.toFixed(4)}</strong>
@@ -90,6 +96,15 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                 <th scope="row">Colunas ativas</th>
                 <td>{result.n_active_columns}</td>
               </tr>
+              {result.stages && (
+                <tr>
+                  <th scope="row">Resistência no estágio 3</th>
+                  <td>
+                    {result.stages.n_undrained} colunas com a não drenada; {result.stages.n_drained} com a drenada, que é
+                    menor; {result.stages.n_free_draining} em solo drenante
+                  </td>
+                </tr>
+              )}
               <tr>
                 <th scope="row">Volume da cunha</th>
                 <td>{result.total_volume.toFixed(1)} m³</td>

@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Catorze roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Dezesseis roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -513,3 +513,84 @@ Busca com a opção de proporções, para B = 2 m e comprimento L:
 
 ### Referência
 * Cheng, Y. M.; Li, N.; Yang, X. Q. (2015). *Three-dimensional slope stability problem with a surcharge load*. Natural Hazards and Earth System Sciences, 15, 2227–2240. https://doi.org/10.5194/nhess-15-2227-2015
+
+---
+
+## Exemplo 15 — Talude com berma de 4 m
+
+**Objetivo:** ver o ganho de estabilidade de uma berma e a mudança da superfície crítica.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | Face por pontos (x; z), em m: (0; 0), (5; 5), (9; 5), (14; 10) |
+| Solo | c' = 15 kPa; φ' = 25°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Superfície | Esfera: centro (0.72; 0; 20.75) m; R = 21.25 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.9315** (6 iterações; 616 colunas ativas; volume 1204.5 m³)
+
+O solo e a altura são os do Exemplo 1. Os dois trechos da face continuam a 45°, separados por uma berma de 4 m na cota 5 m. A superfície é a crítica da busca, com centro e raio arredondados.
+
+### Face por pontos
+* Em **Talude → Face**, escolha **Por pontos (bermas)**. Os pontos vão do pé à crista.
+* A face só pode subir ou ficar horizontal no sentido +x, sem trechos verticais. Além dos extremos, a cota é constante.
+
+### Atividade
+1. Use **Buscar superfície crítica** para bermas de 0, 2, 4 e 6 m, mudando o x dos dois últimos pontos. Os valores esperados são 1.4896, 1.7075, 1.9311 e 2.1316. O ganho por metro de berma é constante?
+2. Compare com um talude sem berma e com a mesma inclinação média: **Altura e ângulo**, com H = 10 m e β = 35.5°. A busca deve resultar em FS = 1.7637. Por que ele é menor que o do talude com berma?
+3. Mude a cota da berma de 4 m para 2 m e, depois, para 8 m, mantendo os trechos a 45°. A busca deve resultar em FS = 1.6850 e FS = 1.6959. Qual é a melhor cota para a berma neste caso?
+
+---
+
+## Exemplo 16 — Caso publicado: rebaixamento em três estágios (Pilarcitos)
+
+**Objetivo:** analisar o rebaixamento rápido com resistência não drenada em uma barragem que rompeu.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | Face por pontos (x; z), em m: (0; 0), (44.2; 17.7), (62.5; 23.8) |
+| Solo | c' = 0 kPa; φ' = 45°; γ = 21.2 kN/m³; c_R = 2.87 kPa; φ_R = 23° |
+| Poropressão | Rebaixamento rápido em três estágios: nível inicial = 22 m; nível final = 11.3 m; γw = 9.81 kN/m³ |
+| Superfície | Esfera: centro (25.32; 0; 58.91) m; R = 49.79 m |
+| Malha | 50 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.0709** (3 iterações; 294 colunas ativas; volume 2862.0 m³)
+
+O site mostra o FS dos três estágios: 2.8344, 1.0748 e 1.0709. A superfície é a crítica da busca, com centro e raio arredondados.
+
+### Método
+Duncan, Wright e Wong (1990), adotado pelo USACE:
+
+1. **Antes do rebaixamento:** com `c'` e `φ'`, calculam-se as tensões de adensamento na base das colunas.
+2. **Logo após:** os solos com `c_R` e `φ_R`, obtidos em ensaio CU, usam a resistência não drenada, que depende dessas tensões.
+3. **Verificação:** onde a resistência drenada, com o nível final, for menor, vale a drenada. O FS deste estágio é o da análise.
+
+Solo sem `c_R` e `φ_R` é tratado como drenante. O método não combina com sismo e exige talude estável com o nível inicial.
+
+### Comparação com a literatura
+A barragem de Pilarcitos (EUA) rompeu em 1969, depois de o reservatório baixar 10,7 m em 43 dias.
+
+| Análise (superfície crítica) | FS |
+| :--- | :---: |
+| Duncan, Wright e Wong (1990), 2D | 1.05 |
+| GeoLEM3D, 2D circular | 1.04 |
+| GeoLEM3D, 3D esférica | 1.069 |
+
+O FS em 3D é maior que o 2D porque a superfície tem comprimento finito.
+
+### Atividade
+1. Use **Buscar superfície crítica**. O resultado deve ser FS = 1.0689.
+2. Na superfície do exemplo, mude o modelo para **Rebaixamento rápido (tensões efetivas)**. O FS deve ser 1.4182. Um FS de 1,42 indicaria o risco de ruptura?
+3. Volte aos três estágios e calcule o FS para `c_R` = 2.87, 10, 20 e 40 kPa. Os valores esperados são 1.0709, 1.3948, 1.7797 e 2.3528. Com `c_R` alto, os três estágios dão FS maior que as tensões efetivas: nenhum dos dois modos é sempre o mais conservador.
+4. Calcule o FS para níveis finais de 18, 14.5, 11.3 e 5 m. Os valores esperados são 1.5563, 1.2092, 1.0709 e 1.0546.
+5. Na aba **Didático**, compare a resistência não drenada e a drenada de uma coluna perto do pé e de outra perto da crista. Onde a drenada é menor?
+
+### Referências
+* Duncan, J. M.; Wright, S. G.; Wong, K. S. (1990). *Slope stability during rapid drawdown*. Proceedings of the H. Bolton Seed Memorial Symposium, 2, 235–272. O artigo não foi consultado; o FS e os parâmetros vêm de um exemplo do GeoStudio. Confira o original antes de citá-lo.
+* *Rapid Drawdown Analysis using Strength Reduction* (ISSMGE, p. 829–832): geometria, peso específico e níveis d'água. https://www.issmge.org/uploads/publications/1/2/829-832.pdf
+* USACE (2003). *Slope Stability*, EM 1110-2-1902, apêndice G.

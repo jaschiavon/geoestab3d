@@ -10,15 +10,18 @@ import {
   sameCase,
 } from "../src/analysis/file.ts";
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
+import { drawdownLine, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
 const cheng = exemplos.find((e: any) => e.id === 14).entradas;
+const berma = exemplos.find((e: any) => e.id === 15).entradas;
+const pilarcitos = exemplos.find((e: any) => e.id === 16).entradas;
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.12.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.13.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -58,7 +61,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 5)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 6)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -77,6 +80,10 @@ test("recusa arquivos inválidos com mensagem clara", () => {
       edited((f) => (f.entradas.pore_pressure = { mode: "piezometric", gamma_water: 9.81, water_profile: [[0, 1], [2]] })),
       /ponto 2/,
     ],
+    [edited((f) => (f.entradas.slope.profile = [[0, 0]]), berma), /"entradas\.slope\.profile" deve ser uma lista com 2/],
+    [edited((f) => (f.entradas.slope.profile[1] = [5]), berma), /ponto 2.*slope\.profile/],
+    [edited((f) => delete f.entradas.soil.phi_r_deg, pilarcitos), /"entradas\.soil\.phi_r_deg"/],
+    [edited((f) => delete f.entradas.pore_pressure.z_drawdown, pilarcitos), /z_drawdown/],
     [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
     [edited((f) => (f.entradas.surcharge = { q: 20, x_start: 10 })), /"entradas\.surcharge\.x_end"/],
     [edited((f) => delete f.entradas.surcharge.y_center, cheng), /"entradas\.surcharge\.y_center"/],
@@ -90,6 +97,66 @@ test("recusa arquivos inválidos com mensagem clara", () => {
 
 const fixture = (version: string) =>
   JSON.parse(readFileSync(new URL(`../../tests/fixtures/analises-${version}.json`, import.meta.url), "utf8"));
+
+test("abre os arquivos salvos na versão 0.12.0", () => {
+  const files = fixture("0.12.0");
+  assert.equal(files.length, 14);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 4);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+    assert.deepEqual(file.limites_busca, old.limites_busca);
+  }
+});
+
+test("face por pontos: salva, compara, relatório e geometria da cena", () => {
+  // a altura e o ângulo que ficaram na tela não entram no cálculo nem no arquivo
+  const screen = { ...berma, slope: { height: 99, slope_angle_deg: 10, x_toe: 1, z_base: 1, ...berma.slope } };
+  assert.deepEqual(parseAnalysisFile(save(screen)).entradas.slope, berma.slope);
+  assert.ok(sameCase(screen, berma));
+  assert.ok(!sameCase(berma, { ...berma, slope: { profile: [[0, 0], [5, 5], [8, 5], [14, 10]] } }));
+  assert.match(inputRows(berma)[0][1], /Face por pontos .*\(0; 0\), \(5; 5\), \(9; 5\), \(14; 10\)/);
+  assert.ok(assumptions(berma, false).some((a) => a.includes("trechos retos")));
+
+  // fora de ordem e com patamares nos extremos
+  const s = slopeShape({ profile: [[30, 11], [-5, 1], [2, 1], [12, 6], [22, 11]] });
+  assert.deepEqual([s.xToe, s.xCrest, s.zBase, s.zCrest, s.height], [2, 22, 1, 11, 10]);
+  const simple = slopeShape({ height: 10, slope_angle_deg: 45, x_toe: 3, z_base: 1 });
+  assert.ok(Math.abs(simple.xCrest - 13) < 1e-9 && simple.zCrest === 11);
+
+  const shape = slopeShape(berma.slope);
+  for (const [z0, z1] of [[8, 2], [5, 0], [12, 11], [9, 5]]) {
+    const line = drawdownLine(shape, z0, z1);
+    for (let x = -3; x < 20; x += 0.25) {
+      const expected = Math.min(z0, Math.max(profileAt(x, shape.points), z1));
+      assert.ok(Math.abs(profileAt(x, line) - expected) < 1e-9);
+    }
+  }
+  const layers = [{ name: "A", z_top: 10 }, { name: "B", z_top: 5 }] as any;
+  const bands = layerBands(berma.slope, layers, -5, 20, -4);
+  assert.ok(bands.filter((b) => b.layer === 0).every((b) => b.x[0] >= 9)); // A aflora acima da berma
+});
+
+test("três estágios: salva, compara e entra no relatório", () => {
+  const file = parseAnalysisFile(save(pilarcitos, {}, { fs: 1.07, fs_antes: 2.83 }));
+  assert.deepEqual(file.entradas.soil, pilarcitos.soil);
+  assert.deepEqual(file.entradas.pore_pressure, pilarcitos.pore_pressure);
+  assert.ok(!sameCase(pilarcitos, { ...pilarcitos, soil: { ...pilarcitos.soil, c_r: 3 } }));
+  // nos outros modos, a envoltória não drenada não é usada nem salva
+  const effective = { ...pilarcitos, pore_pressure: { ...pilarcitos.pore_pressure, mode: "drawdown" } };
+  assert.equal(normalizeCase(effective).soil.c_r, undefined);
+  assert.ok(!sameCase(pilarcitos, effective));
+
+  const rows = Object.fromEntries(inputRows(pilarcitos));
+  assert.match(rows["Solo"], /c_R = 2\.87 kPa; φ_R = 23°/);
+  assert.match(rows["Poropressão"], /três estágios: nível inicial = 22 m/);
+  const { c_r, phi_r_deg, ...drained } = pilarcitos.soil;
+  assert.match(Object.fromEntries(inputRows({ ...pilarcitos, soil: drained }))["Solo"], /solo drenante/);
+  const has = (inputs: any, text: string) => assumptions(inputs, false).some((a) => a.includes(text));
+  assert.ok(has(pilarcitos, "Duncan, Wright e Wong") && !has(pilarcitos, "sem dissipação"));
+  assert.ok(has(effective, "sem dissipação") && !has(effective, "Duncan"));
+});
 
 test("abre os arquivos salvos na versão 0.11.0", () => {
   const files = fixture("0.11.0");
@@ -135,7 +202,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 4);
+  assert.equal(file.versao_formato, 5);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -234,7 +301,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.12\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.13\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });

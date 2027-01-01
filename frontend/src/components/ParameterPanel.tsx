@@ -1,5 +1,6 @@
 import React from "react";
 import { hasProfile, orderLayers } from "../analysis/layers";
+import { slopeShape } from "../analysis/slope";
 import { EXAMPLES, type Example } from "../examples";
 import type {
   GridParams,
@@ -11,6 +12,7 @@ import type {
   SoilParams,
   SurchargeParams,
   SurfaceParams,
+  UndrainedEnvelope,
 } from "../types/geolem";
 import { PointsEditor } from "./PointsEditor";
 
@@ -48,6 +50,27 @@ interface ParameterPanelProps {
   onAnalyze: () => void;
   onSearch: () => void;
 }
+
+/** c_R e φ_R, no rebaixamento em três estágios. Em branco, o solo é drenante. */
+const EnvelopeFields: React.FC<{ value: UndrainedEnvelope; onChange: (change: UndrainedEnvelope) => void }> = ({
+  value,
+  onChange,
+}) => {
+  const optional = (e: React.ChangeEvent<HTMLInputElement>) =>
+    e.target.value === "" ? undefined : Number(e.target.value);
+  return (
+    <div className="grid-2">
+      <label className="field">
+        <span>c_R (kPa)</span>
+        <input type="number" step="1" min="0" placeholder="Drenante" value={value.c_r ?? ""} onChange={(e) => onChange({ c_r: optional(e) })} />
+      </label>
+      <label className="field">
+        <span>φ_R (°)</span>
+        <input type="number" step="1" min="0" placeholder="Drenante" value={value.phi_r_deg ?? ""} onChange={(e) => onChange({ phi_r_deg: optional(e) })} />
+      </label>
+    </div>
+  );
+};
 
 const LIMIT_FIELDS: Array<[keyof SearchLimits, string]> = [
   ["x0_min", "x0 mín. (m)"],
@@ -91,8 +114,24 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   const num = (e: React.ChangeEvent<HTMLInputElement>) => parseFloat(e.target.value) || 0;
 
   // arredondado para cima: o núcleo recusa carga fora da crista
-  const xCrest =
-    Math.ceil((slope.x_toe + slope.height / Math.tan((slope.slope_angle_deg * Math.PI) / 180)) * 100 - 1e-6) / 100;
+  const shape = slopeShape(slope);
+  const xCrest = Math.ceil(shape.xCrest * 100 - 1e-6) / 100;
+  const setFace = (byPoints: boolean) => {
+    const round = (v: number) => Number(v.toFixed(3));
+    onSlopeChange(
+      byPoints
+        ? { ...slope, profile: shape.points.map(([x, z]) => [round(x), round(z)]) }
+        : {
+            // a mesma altura, com a inclinação média
+            height: round(shape.height),
+            slope_angle_deg: round((Math.atan2(shape.height, shape.xCrest - shape.xToe) * 180) / Math.PI),
+            x_toe: shape.xToe,
+            z_base: shape.zBase,
+            profile: null,
+          }
+    );
+  };
+  const staged = porePressure.mode === "drawdown_staged";
 
   const profile = porePressure.water_profile ?? [];
   const poreOption =
@@ -108,8 +147,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
     const list = orderLayers(layers);
     const idx = list.indexOf(lyr);
     if (byPoints) {
-      const z = lyr.z_top ?? slope.z_base;
-      setLayer(idx, { top_profile: [[slope.x_toe, z], [slope.x_toe + 2 * slope.height, z]] }, list);
+      const z = lyr.z_top ?? shape.zBase;
+      setLayer(idx, { top_profile: [[shape.xToe, z], [shape.xToe + 2 * shape.height, z]] }, list);
     } else {
       const z = lyr.z_top ?? Math.max(...(lyr.top_profile ?? []).map((p) => p[1]));
       setLayer(idx, { z_top: z, top_profile: null }, list);
@@ -163,7 +202,27 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
       </div>
 
       <div className="panel-section">
-        <h3>Talude Simples</h3>
+        <h3>Talude</h3>
+        <label className="field">
+          <span>Face</span>
+          <select value={slope.profile ? "points" : "simple"} onChange={(e) => setFace(e.target.value === "points")}>
+            <option value="simple">Altura e ângulo</option>
+            <option value="points">Por pontos (bermas)</option>
+          </select>
+        </label>
+        {slope.profile ? (
+          <>
+            <PointsEditor
+              points={slope.profile}
+              onChange={(points) => onSlopeChange({ ...slope, profile: points })}
+              zLabel="Cota do terreno (m)"
+            />
+            <p className="example-note">
+              Do pé à crista, a face só pode subir ou ficar horizontal, sem trechos verticais. Além dos extremos, a cota é
+              constante. Altura total: {Number(shape.height.toFixed(2))} m.
+            </p>
+          </>
+        ) : (
         <div className="grid-2">
           <label className="field">
             <span>Altura H (m)</span>
@@ -182,6 +241,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             <input type="number" step="0.5" value={slope.z_base} onChange={(e) => onSlopeChange({ ...slope, z_base: num(e) })} />
           </label>
         </div>
+        )}
       </div>
 
       <div className="panel-section">
@@ -193,6 +253,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           </label>
         </div>
         {!useLayers ? (
+          <>
           <div className="grid-3">
             <label className="field">
               <span>c' (kPa)</span>
@@ -207,6 +268,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               <input type="number" step="0.5" value={soil.unit_weight} onChange={(e) => onSoilChange({ ...soil, unit_weight: num(e) })} />
             </label>
           </div>
+          {staged && <EnvelopeFields value={soil} onChange={(change) => onSoilChange({ ...soil, ...change })} />}
+          </>
         ) : (
           <div className="layers-list">
             {layers.map((lyr, idx) => (
@@ -291,6 +354,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                     <input type="number" step="0.5" value={lyr.unit_weight} onChange={(e) => setLayer(idx, { unit_weight: num(e) })} />
                   </label>
                 </div>
+                {staged && <EnvelopeFields value={lyr} onChange={(change) => setLayer(idx, change)} />}
               </div>
             ))}
             {layerPoints && (
@@ -327,7 +391,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                 onPorePressureChange({
                   ...porePressure,
                   mode: "piezometric",
-                  water_profile: [[slope.x_toe, z], [slope.x_toe + 2 * slope.height, z]],
+                  water_profile: [[shape.xToe, z], [shape.xToe + 2 * shape.height, z]],
                 });
               } else {
                 onPorePressureChange({
@@ -342,7 +406,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             <option value="ru">Coeficiente ru</option>
             <option value="piezometric">Nível d'água horizontal</option>
             <option value="profile">Nível d'água por pontos</option>
-            <option value="drawdown">Rebaixamento rápido</option>
+            <option value="drawdown">Rebaixamento rápido (tensões efetivas)</option>
+            <option value="drawdown_staged">Rebaixamento rápido (três estágios)</option>
           </select>
         </label>
         {porePressure.mode === "ru" && (
@@ -369,7 +434,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             />
           </label>
         )}
-        {poreOption === "drawdown" && (
+        {(poreOption === "drawdown" || staged) && (
           <>
             <div className="grid-2">
               <label className="field">
@@ -392,8 +457,9 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               </label>
             </div>
             <p className="example-note">
-              Tensões efetivas, sem dissipação: no trecho exposto da face, a poropressão corresponde à água no nível do
-              terreno.
+              {staged
+                ? "Resistência não drenada (Duncan, Wright e Wong, 1990). Informe c_R e φ_R na seção Solo / Camadas; em branco, o solo é drenante. Não combina com sismo."
+                : "Tensões efetivas, sem dissipação: no trecho exposto da face, a poropressão corresponde à água no nível do terreno."}
             </p>
           </>
         )}
@@ -422,7 +488,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             type="checkbox"
             checked={surcharge != null}
             onChange={(e) =>
-              onSurchargeChange(e.target.checked ? { q: 20, x_start: xCrest, x_end: xCrest + slope.height } : null)
+              onSurchargeChange(e.target.checked ? { q: 20, x_start: xCrest, x_end: xCrest + shape.height } : null)
             }
           />
           <span>Sobrecarga na crista</span>
@@ -455,7 +521,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
                   onSurchargeChange({
                     ...surcharge,
                     y_center: e.target.checked ? surface.y0 : undefined,
-                    length: e.target.checked ? slope.height : undefined,
+                    length: e.target.checked ? shape.height : undefined,
                   })
                 }
               />

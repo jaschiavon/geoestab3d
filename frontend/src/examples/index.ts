@@ -36,16 +36,18 @@ export const EXAMPLES = data.exemplos as Example[];
 /** Só o que influencia o FS, para reconhecer se a tela ainda corresponde a um exemplo. */
 function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, surcharge: q, surface, grid }: CaseInputs): string {
   const { x0, y0, z0 } = surface;
+  const staged = pore?.mode === "drawdown_staged";
+  const envelope = (s: SoilParams | SoilLayer) => (staged && s.c_r != null ? [s.c_r, s.phi_r_deg] : null);
   return JSON.stringify([
-    [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
-    [soil.cohesion, soil.phi_deg, soil.unit_weight],
-    layers?.map((l) => [l.top_profile ?? l.z_top, l.cohesion, l.phi_deg, l.unit_weight]) ?? null,
+    slope.profile ?? [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
+    [soil.cohesion, soil.phi_deg, soil.unit_weight, envelope(soil)],
+    layers?.map((l) => [l.top_profile ?? l.z_top, l.cohesion, l.phi_deg, l.unit_weight, envelope(l)]) ?? null,
     !pore || pore.mode === "none"
       ? null
       : pore.mode === "ru"
         ? ["ru", pore.ru]
-        : pore.mode === "drawdown"
-          ? ["drawdown", pore.z_water, pore.z_drawdown, pore.gamma_water]
+        : pore.mode === "drawdown" || staged
+          ? [pore.mode, pore.z_water, pore.z_drawdown, pore.gamma_water]
           : ["piezometric", pore.water_profile ?? pore.z_water, pore.gamma_water],
     kh || 0,
     q?.q ? [q.q, q.x_start, q.x_end, q.length != null ? [q.y_center ?? 0, q.length] : null] : null,

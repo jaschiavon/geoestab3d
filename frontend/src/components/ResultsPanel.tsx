@@ -121,7 +121,33 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         </div>
       </div>
 
-      {drawdown && (
+      {result.stages && drawdown && (
+        <div className="card-block">
+          <h4>Rebaixamento rápido em três estágios</h4>
+          <div className="metrics-grid">
+            <div className="metric-box">
+              <span>1. FS antes (água em z = {drawdown.z_initial} m)</span>
+              <strong>{result.stages.fs_before.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>2. FS não drenado (água em z = {drawdown.z_final} m)</span>
+              <strong>{result.stages.fs_undrained.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>3. FS da análise</span>
+              <strong>{result.stages.fs_final.toFixed(4)}</strong>
+            </div>
+          </div>
+          <p className="example-note">
+            No estágio 3, {result.stages.n_undrained} colunas usam a resistência não drenada e{" "}
+            {result.stages.n_drained}, a drenada, por ser menor.
+            {result.stages.n_free_draining > 0 && ` Outras ${result.stages.n_free_draining} estão em solo drenante.`} A
+            superfície crítica pode ser outra: use a busca, que considera os três estágios.
+          </p>
+        </div>
+      )}
+
+      {drawdown && !result.stages && (
         <div className="card-block">
           <h4>Rebaixamento rápido{seismic && `, com kh = ${seismic.kh}`}</h4>
           <div className="metrics-grid">

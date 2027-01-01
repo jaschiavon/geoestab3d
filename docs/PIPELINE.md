@@ -49,8 +49,8 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **10.2** Buscas, API e cálculo no navegador; opção de testar as proporções do elipsoide (implementada).
   * **10.3** Site (painel e cena 3D), arquivo JSON (formato 4) e relatório (implementada).
   * **10.4** Roteiro 14 (Cheng et al., 2015) e documentos (implementada).
-* **Etapa 11 (`etapa-11`) — Em andamento:** Rebaixamento rápido não drenado, em três estágios.
+* **Etapa 11 (`etapa-11`) — Implementada, aguardando a incorporação à `main`:** Rebaixamento rápido não drenado, em três estágios.
   * **11.1** Face do talude por pontos, com bermas e várias inclinações, no cálculo, nas buscas, na API e no cálculo no navegador (implementada).
   * **11.2** Método em três estágios de Duncan, Wright e Wong (1990) (implementada).
-  * **11.3** Site (painel e cena 3D), arquivo JSON (formato 5) e relatório.
-  * **11.4** Roteiros (face com berma e rebaixamento em estágios) e documentos.
+  * **11.3** Site (painel e cena 3D), arquivo JSON (formato 5) e relatório (implementada).
+  * **11.4** Roteiros 15 (berma) e 16 (Pilarcitos) e documentos (implementada).

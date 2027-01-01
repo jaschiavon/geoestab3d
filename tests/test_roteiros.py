@@ -29,11 +29,15 @@ def tabela_entradas(ex) -> str:
     t, s, g = e["slope"], e["surface"], e["grid"]
 
     def solo(c):
-        return f"c' = {c['cohesion']} kPa; φ' = {c['phi_deg']}°; γ = {c['unit_weight']} kN/m³"
+        nao_drenado = f"; c_R = {c['c_r']} kPa; φ_R = {c['phi_r_deg']}°" if "c_r" in c else ""
+        return f"c' = {c['cohesion']} kPa; φ' = {c['phi_deg']}°; γ = {c['unit_weight']} kN/m³{nao_drenado}"
 
-    linhas = [
-        ("Talude", f"H = {t['height']} m; β = {t['slope_angle_deg']}°; x pé = {t['x_toe']} m; z base = {t['z_base']} m")
-    ]
+    if "profile" in t:
+        linhas = [("Talude", "Face por pontos (x; z), em m: " + ", ".join(f"({x}; {z})" for x, z in t["profile"]))]
+    else:
+        linhas = [
+            ("Talude", f"H = {t['height']} m; β = {t['slope_angle_deg']}°; x pé = {t['x_toe']} m; z base = {t['z_base']} m")
+        ]
     if e.get("layers"):
         for c in e["layers"]:
             pontos = ", ".join(f"({x}; {z})" for x, z in c.get("top_profile", []))
@@ -46,10 +50,11 @@ def tabela_entradas(ex) -> str:
         linhas.append(("Poropressão", "Seco"))
     elif p["mode"] == "ru":
         linhas.append(("Poropressão", f"Coeficiente ru = {p['ru']}"))
-    elif p["mode"] == "drawdown":
+    elif p["mode"] in ("drawdown", "drawdown_staged"):
+        estagios = " em três estágios" if p["mode"] == "drawdown_staged" else ""
         linhas.append((
             "Poropressão",
-            f"Rebaixamento rápido: nível inicial = {p['z_water']} m; nível final = {p['z_drawdown']} m; "
+            f"Rebaixamento rápido{estagios}: nível inicial = {p['z_water']} m; nível final = {p['z_drawdown']} m; "
             f"γw = {p['gamma_water']} kN/m³",
         ))
     else:
@@ -261,7 +266,40 @@ def test_exemplo_14_sobrecarga_retangular():
     assert f"Sem a sobrecarga, FS = {run('analyze', {**e, 'surcharge': None})['fs']:.4f}" in texto
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14)])
+def test_exemplo_15_berma():
+    e, texto = EXEMPLOS[15]["entradas"], secao(15)
+
+    def busca(*face, **slope):
+        return _busca({**e, "slope": slope or {"profile": face}})["fs"]
+
+    assert _confere_com_a_busca(e) == busca((0, 0), (5, 5), (9, 5), (14, 10))
+    assert lista(
+        [busca((0, 0), (5, 5), (10, 10)), *(busca((0, 0), (5, 5), (5 + b, 5), (10 + b, 10)) for b in (2, 4, 6))]
+    ) in texto
+    assert f"FS = {busca(height=10, slope_angle_deg=35.5):.4f}" in texto
+    baixa, alta = busca((0, 0), (2, 2), (6, 2), (14, 10)), busca((0, 0), (8, 8), (12, 8), (14, 10))
+    assert f"FS = {baixa:.4f} e FS = {alta:.4f}" in texto
+
+
+def test_exemplo_16_tres_estagios():
+    e, texto = EXEMPLOS[16]["entradas"], secao(16)
+    pore = e["pore_pressure"]
+
+    def fs(solo=None, **agua):
+        entradas = {**e, "soil": {**e["soil"], **(solo or {})}, "pore_pressure": {**pore, **agua}}
+        return run("analyze", entradas)["fs"]
+
+    estagios = run("analyze", e)["stages"]
+    assert lista(estagios[k] for k in ("fs_before", "fs_undrained", "fs_final")) in texto
+    busca = _confere_com_a_busca(e)
+    assert f"FS = {busca:.4f}" in texto and f"3D esférica | {busca:.3f} |" in texto
+    assert f"FS deve ser {fs(mode='drawdown'):.4f}" in texto
+    assert lista(fs({"c_r": c}) for c in (2.87, 10, 20, 40)) in texto
+    assert fs({"c_r": 20}) > fs(mode="drawdown") > fs()
+    assert lista(fs(z_drawdown=z) for z in (18, 14.5, 11.3, 5)) in texto
+
+
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14)])
 def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
     """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
