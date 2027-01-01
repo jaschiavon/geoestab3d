@@ -14,6 +14,7 @@ from backend.geometry import (
     sliding_band,
 )
 from backend.models import (
+    BedrockParams,
     Bishop3DResult,
     ColumnData,
     CriticalSeismic,
@@ -47,6 +48,25 @@ def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[Surcha
     return ["A sobrecarga está fora da cunha de ruptura e não altera o FS desta superfície."]
 
 
+STEEP_BEDROCK_DEG = 15.0  # até essa inclinação, o FS ficou a até 2% do de Spencer em 2D
+
+
+def bedrock_warnings(columns: Sequence[ColumnData], bedrock: Optional[BedrockParams]) -> List[str]:
+    """Avisos sobre o limite inferior: se não corta a superfície ou se é íngreme."""
+    if bedrock is None:
+        return []
+    cut = [c for c in columns if c.on_bedrock]
+    if not cut:
+        return ["O limite inferior fica abaixo da superfície e não altera o FS dela."]
+    steepest = max(abs(c.alpha_x_deg) for c in cut)
+    if steepest > STEEP_BEDROCK_DEG:
+        return [
+            f"O limite inferior tem trecho com {steepest:.0f}° na cunha. Com base íngreme, o método de Bishop "
+            "tende a subestimar o FS. Confira com um método de equilíbrio completo."
+        ]
+    return []
+
+
 def build_didactic_payload(result: Bishop3DResult) -> dict:
     """Gera payload didático passo a passo que permite reconstruir o FS global manualmente."""
     resisting_sum = sum(col.shear_resistance * col.arm for col in result.columns)
@@ -56,7 +76,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
     return {
         "equations": {
             "fs_formula": "FS = sum(R_i * b_i) / sum(D_i * b_i)",
-            "moment_arm": "b_i = raio da seção da superfície na posição y da coluna (braço em relação ao eixo de rotação)",
+            "moment_arm": "b_i = raio da seção da superfície na posição y da coluna (braço em relação ao eixo de rotação); no limite inferior, b_i = (z0 - z_base_i) / cos(alpha_x_i)",
             "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i + V_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
             "driving_term": "D_i = (W_i + Pw_i + Q_i + V_i) * sin(alpha_x_i) - Hw_i + S_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
@@ -113,6 +133,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "shear_resistance": c.shear_resistance,
                 "driving_term": c.driving_term,
                 "arm": c.arm,
+                "on_bedrock": c.on_bedrock,
                 "is_refined": c.is_refined,
                 **({"staged": c.staged} if c.staged else {}),
             }
@@ -326,11 +347,13 @@ def solve_bishop_3d(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
     result = solve_surface_columns(
         lambda pore: discretize_sphere(
-            slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv
+            slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv,
+            bedrock=bedrock,
         ),
         slope=slope,
         soil=soil,
@@ -352,7 +375,8 @@ def solve_bishop_3d(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
-    if sliding_band(slope, EllipsoidSurface.from_sphere(sphere)) is not None:
+    result.warnings += bedrock_warnings(columns, bedrock)
+    if sliding_band(slope, EllipsoidSurface.from_sphere(sphere), bedrock) is not None:
         result.warnings.append(SEPARATE_MASS_WARNING)
     return result
 
@@ -375,11 +399,13 @@ def solve_bishop_3d_ellipsoid(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
     result = solve_surface_columns(
         lambda pore: discretize_ellipsoid(
-            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv
+            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv,
+            bedrock=bedrock,
         ),
         slope=slope,
         soil=soil,
@@ -401,7 +427,8 @@ def solve_bishop_3d_ellipsoid(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
-    if sliding_band(slope, ellipsoid) is not None:
+    result.warnings += bedrock_warnings(columns, bedrock)
+    if sliding_band(slope, ellipsoid, bedrock) is not None:
         result.warnings.append(SEPARATE_MASS_WARNING)
     return result
 
@@ -451,13 +478,15 @@ def solve_critical_kh(
     pore_pressure: Optional[PorePressureParams] = None,
     surcharge: Optional[SurchargeParams] = None,
     kv_ratio: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> CriticalSeismic:
     """Coeficiente sísmico horizontal crítico de uma superfície (Bishop 3D, FS = 1)."""
     check_kv_ratio(kv_ratio)
     validate_staged(soil, layers, pore_pressure, KH_REF)
     ellipsoid = EllipsoidSurface.from_sphere(surface) if isinstance(surface, SphereSurface) else surface
     columns, _, _ = discretize_ellipsoid(
-        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=KH_REF, surcharge=surcharge
+        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=KH_REF, surcharge=surcharge,
+        bedrock=bedrock,
     )
     if not columns:
         raise Bishop3DError("Nenhuma coluna ativa encontrada na interseção da superfície com o talude.")

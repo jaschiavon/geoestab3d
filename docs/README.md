@@ -5,7 +5,7 @@ Software didático e modular de código aberto para análise de estabilidade de 
 ## Status do projeto
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
-* **Versão do backend:** `0.12.0` (núcleo em Python + NumPy; API FastAPI opcional).
+* **Versão do backend:** `0.13.0` (núcleo em Python + NumPy; API FastAPI opcional).
 * **Versão do frontend:** `0.16.0` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
@@ -22,7 +22,7 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D036)
+  * `DECISOES.md` — registro de decisões técnicas (D001–D037)
   * `DEPLOY_WEB.md` — guia passo a passo de publicação no GitHub Pages
   * `EXEMPLOS_ACADEMICOS.md` — 18 roteiros de aula com entradas completas e gabarito
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração opcional da API em servidor
@@ -50,7 +50,7 @@ pip install -r requirements.txt pytest httpx
 python -m pytest
 uvicorn backend.api:app --reload --port 8000
 ```
-Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.12.0"}`.
+Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.13.0"}`.
 
 ## Benchmarks oficiais (malha 50×50)
 * **Seco (esfera):** `FS = 1.624906` | 6 iterações | 972 colunas | `1380.91 m³`

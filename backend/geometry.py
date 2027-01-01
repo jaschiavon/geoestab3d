@@ -10,6 +10,7 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 
 from backend.models import (
+    BedrockParams,
     ColumnData,
     EllipsoidSurface,
     GridParams,
@@ -92,21 +93,54 @@ def _axis_position(s: float, y: float, slope: SlopeParams) -> float | None:
 NECK_RATIO = 1e-3  # ligação mais fina que isso, em fração de H, conta como massas separadas
 
 
-def sliding_band(slope: SlopeParams, surface: EllipsoidSurface) -> Optional[Tuple[float, float]]:
+def bedrock_elevation(x: float, bedrock: Optional[BedrockParams]) -> float:
+    """Cota do limite inferior em x; -inf se não houver."""
+    if bedrock is None:
+        return -math.inf
+    return profile_elevation(x, bedrock.top_profile) if bedrock.top_profile else bedrock.z_top
+
+
+def bedrock_grade(x: float, bedrock: BedrockParams) -> float:
+    """Declividade dz/dx do limite inferior em x; nula além dos extremos."""
+    points = bedrock.top_profile
+    if points is None or not points[0][0] < x < points[-1][0]:
+        return 0.0
+    k = bisect_right(points, (x, math.inf))
+    (x1, z1), (x2, z2) = points[k - 1], points[min(k, len(points) - 1)]
+    return (z2 - z1) / (x2 - x1) if x2 > x1 else 0.0
+
+
+def validate_bedrock(slope: SlopeParams, bedrock: Optional[BedrockParams]) -> None:
+    """Confere o limite inferior com a geometria do talude."""
+    if bedrock is not None and bedrock.top_profile is not None and slope.plan is not None:
+        raise ValueError("Com canto ou arco em planta, o limite inferior deve ser horizontal.")
+
+
+def sliding_band(
+    slope: SlopeParams, surface: EllipsoidSurface, bedrock: Optional[BedrockParams] = None
+) -> Optional[Tuple[float, float]]:
     """Faixa de abscissas (s_min, s_max) da massa analisada, ou None se a superfície só cortar uma.
 
     A superfície pode aflorar no pé (ou no canto interno de uma berma) e voltar a passar sob o
     terreno adiante. Entre dois cantos internos a espessura é uma função côncava, então cada massa é
     contínua, e duas vizinhas só se ligam se houver solo acima da superfície em algum ponto da linha
-    do canto. Sem ligação, são corpos independentes, e vale o de maior momento motor.
+    do canto. Sem ligação, são corpos independentes, e vale o de maior momento motor. O limite
+    inferior também pode separar massas: nos cantos internos da face e nos pontos altos dele.
     """
     points = slope.profile or ((slope.x_toe, slope.z_base), (slope.x_crest, slope.z_base + slope.height))
     grades = [0.0] + [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(points[:-1], points[1:])] + [0.0]
     tol = NECK_RATIO * slope.height
+    # Cantos externos e trechos contínuos da face não separam massas
+    necks = [p for p, before, after in zip(points, grades[:-1], grades[1:]) if after > before]
+    if bedrock is not None and bedrock.top_profile is not None:
+        rock = bedrock.top_profile
+        rock_grades = [0.0] + [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(rock[:-1], rock[1:])] + [0.0]
+        necks += [
+            (x, slope_elevation(x, slope))
+            for (x, _), before, after in zip(rock, rock_grades[:-1], rock_grades[1:]) if after < before
+        ]
     cuts = []
-    for (s, z), before, after in zip(points, grades[:-1], grades[1:]):
-        if after <= before:  # canto externo ou trecho contínuo: não separa massas
-            continue
+    for s, z in sorted(set(necks)):
         # Em talude reto, a maior espessura na linha do canto fica no plano central da superfície
         offsets = [0.0] if slope.plan is None else [surface.ry * k / 100 for k in range(100)]
         neck = -math.inf
@@ -114,7 +148,7 @@ def sliding_band(slope: SlopeParams, surface: EllipsoidSurface) -> Optional[Tupl
             x = _axis_position(s, surface.y0 + dy, slope)
             base = None if x is None else ellipsoid_base_elevation(x, surface.y0 + dy, surface)
             if base is not None:
-                neck = max(neck, z - base)
+                neck = max(neck, z - max(base, bedrock_elevation(x, bedrock)))
         if neck <= tol:
             cuts.append(s)
     if not cuts:
@@ -128,11 +162,13 @@ def sliding_band(slope: SlopeParams, surface: EllipsoidSurface) -> Optional[Tupl
     for k in range(n):
         x = surface.x0 + surface.rx * (2 * (k + 0.5) / n - 1)
         s = section_abscissa(x, surface.y0, slope)
-        h = slope_elevation(s, slope) - ellipsoid_base_elevation(x, surface.y0, surface)
+        base, rock = ellipsoid_base_elevation(x, surface.y0, surface), bedrock_elevation(x, bedrock)
+        h = slope_elevation(s, slope) - max(base, rock)
         if h > 0.0:
             band = bisect_right(cuts, s)
             n_masses.add(band)
-            driving[band] += h * (x - surface.x0)
+            lever = (x - surface.x0) if base >= rock else (surface.z0 - rock) * bedrock_grade(x, bedrock)
+            driving[band] += h * lever
     if len(n_masses) < 2:
         return None
     best = max(n_masses, key=lambda b: driving[b])
@@ -223,12 +259,14 @@ def _external_water(
     x0: float,
     z0: float,
     pore_pressure: Optional[PorePressureParams],
+    arm: Optional[float] = None,
 ) -> Tuple[float, float]:
     """Ação da água acima do terreno: (peso sobre a coluna, parcela do empuxo horizontal) [kN].
 
     A pressão p = gamma_w * (z_w - z_top) age normal ao terreno. A componente vertical soma-se
     ao peso. A horizontal, na face inclinada, empurra contra o talude (+x) e tem braço
-    (z0 - z_top) em relação ao eixo; dividir por r a põe na mesma base de W * sin(alpha_x).
+    (z0 - z_top) em relação ao eixo; dividir por r a põe na mesma base de W * sin(alpha_x). Em base
+    cortada, r é o braço `arm` da coluna.
     """
     zw = water_elevation(section_abscissa(x, y, slope), pore_pressure)
     if zw is None or zw <= z_top:
@@ -238,7 +276,7 @@ def _external_water(
     rise = terrain_elevation(x + 0.5 * dx, y, slope) - terrain_elevation(x - 0.5 * dx, y, slope)
     if rise == 0.0:  # negativo só em arcos, no lado em que o terreno desce no sentido +x
         return load, 0.0
-    r = math.hypot(x - x0, z0 - z_base)
+    r = math.hypot(x - x0, z0 - z_base) if arm is None else arm
     return load, load * (rise / dx) * (z0 - z_top) / r
 
 
@@ -423,7 +461,7 @@ def with_water_level(
     for c in columns:
         area_plan = c.dx * c.dy
         load, resisting = _external_water(
-            c.x, c.y, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure
+            c.x, c.y, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure, c.arm if c.on_bedrock else None
         )
         u = _column_pore_pressure(section_abscissa(c.x, c.y, slope), c.z_base, c.weight, area_plan, pore_pressure)
         changed.append(replace(c, pore_pressure=u, water_load=load, water_resisting=resisting))
@@ -444,6 +482,7 @@ def _extra_loads(
     surcharge: Optional[SurchargeParams],
     strata: Strata,
     kv: float = 0.0,
+    arm: Optional[float] = None,
 ) -> dict:
     """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
 
@@ -467,7 +506,7 @@ def _extra_loads(
     moment = kh * (weight * (z0 - z_cg) + load * (z0 - z_top))
     return {
         **vertical,
-        "seismic_driving": moment / math.hypot(x - x0, z0 - z_base),
+        "seismic_driving": moment / (math.hypot(x - x0, z0 - z_base) if arm is None else arm),
         "z_cg": z_cg,
     }
 
@@ -480,6 +519,25 @@ def _section_arm(uy: float, radius: float) -> float:
     seções, e dentro de cada uma a soma é a de sempre.
     """
     return radius * math.sqrt(1.0 - uy * uy)
+
+
+def _cut_base(x: float, z_base: float, z0: float, bedrock: Optional[BedrockParams]):
+    """Base da coluna no limite inferior: (cota, declividade, braço), ou None se ele não a corta.
+
+    O método de Bishop obtém a normal N pelo equilíbrio vertical. Com isso, o momento de N, que só é
+    nulo em superfície de revolução, se cancela com o da parcela vertical, e qualquer trecho de base
+    entra em FS = sum(R * b) / sum(D * b) com b = (z0 - z_base) / cos(alpha_x). No círculo, b é o raio.
+    """
+    rock = bedrock_elevation(x, bedrock)
+    if rock <= z_base:
+        return None
+    grade = bedrock_grade(x, bedrock)
+    return rock, grade, (z0 - rock) * math.sqrt(1.0 + grade * grade)
+
+
+def _soil_above_cut(z_base: float, strata: Strata) -> SoilLayer:
+    """Camada logo acima do limite inferior, mesmo se o topo de outra coincidir com ele."""
+    return _column_weight_and_base_soil(z_base + LAYER_TOL, z_base + LAYER_TOL, 1.0, strata)[1]
 
 
 def _eval_ellipsoid_column(
@@ -497,6 +555,7 @@ def _eval_ellipsoid_column(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> ColumnData | None:
     """Avalia uma única coluna prismática vertical para superfície elipsoidal."""
     ux = (x - ellipsoid.x0) / ellipsoid.rx
@@ -507,6 +566,9 @@ def _eval_ellipsoid_column(
 
     uz = math.sqrt(rem)
     z_base = ellipsoid.z0 - ellipsoid.rz * uz
+    cut = _cut_base(x, z_base, ellipsoid.z0, bedrock)
+    if cut is not None:
+        z_base = cut[0]
     s = section_abscissa(x, y, slope)
     z_top = slope_elevation(s, slope)
     h = z_top - z_base
@@ -521,14 +583,17 @@ def _eval_ellipsoid_column(
         area_plan=area_plan,
         strata=strata,
     )
+    if cut is not None:
+        base_layer = _soil_above_cut(z_base, strata)
+    cut_arm = None if cut is None else cut[2]
     u = _column_pore_pressure(s, z_base, weight, area_plan, pore_pressure)
     water_load, water_resisting = _external_water(
-        x, y, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure
+        x, y, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure, cut_arm
     )
 
     # Gradiente de z_base(x, y) = z0 - rz * sqrt(1 - ux^2 - uy^2)
-    dz_dx = (ellipsoid.rz / ellipsoid.rx) * (ux / uz)
-    dz_dy = (ellipsoid.rz / ellipsoid.ry) * (uy / uz)
+    dz_dx = (ellipsoid.rz / ellipsoid.rx) * (ux / uz) if cut is None else cut[1]
+    dz_dy = (ellipsoid.rz / ellipsoid.ry) * (uy / uz) if cut is None else 0.0
 
     norm = math.sqrt(1.0 + dz_dx * dz_dx + dz_dy * dz_dy)
     cos_theta = 1.0 / norm
@@ -558,7 +623,8 @@ def _eval_ellipsoid_column(
         alpha_y_deg=alpha_y_deg,
         sin_alpha_x=sin_alpha_x,
         cos_theta=cos_theta,
-        arm=_section_arm(uy, ellipsoid.rz),
+        arm=_section_arm(uy, ellipsoid.rz) if cut is None else cut_arm,
+        on_bedrock=cut is not None,
         is_refined=is_refined,
         cohesion=base_layer.cohesion,
         phi_deg=base_layer.phi_deg,
@@ -569,7 +635,7 @@ def _eval_ellipsoid_column(
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
-            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata, kv
+            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata, kv, cut_arm
         ),
     )
 
@@ -596,6 +662,46 @@ def _cell_is_partially_cut(
     return 0 < active_count < 4
 
 
+def _base_state(
+    x: float, y: float, slope: SlopeParams, ellipsoid: EllipsoidSurface, bedrock: BedrockParams,
+    band: Optional[Tuple[float, float]], ordered_layers: List[SoilLayer],
+) -> int:
+    """0: fora da cunha; -1: base no limite inferior; 1, 2...: base na superfície, nessa camada."""
+    base = ellipsoid_base_elevation(x, y, ellipsoid)
+    if base is None or not _in_band(x, y, slope, band):
+        return 0
+    rock = bedrock_elevation(x, bedrock)
+    if terrain_elevation(x, y, slope) <= max(base, rock):
+        return 0
+    if rock > base:
+        return -1
+    return max(k for k, (top, _) in enumerate(_strata_at(x, ordered_layers), start=1) if base <= top)
+
+
+def _split_at_transitions(x1: float, x2: float, state1: int, state2: int, state) -> List[Tuple[float, float]]:
+    """Trechos (centro, largura) da célula, divididos onde ela sai da cunha, passa ao limite
+    inferior ou muda de camada na base.
+
+    Na linha de corte, a inclinação da base dá um salto. Atribuir a célula inteira a um dos lados
+    deixaria o FS oscilar com a malha em até 5%.
+    """
+    if state1 == state2:
+        return [(0.5 * (x1 + x2), x2 - x1)]
+    left, right = x1, x2
+    for _ in range(30):
+        mid = 0.5 * (left + right)
+        if state(mid) == state1:
+            left = mid
+        else:
+            right = mid
+    parts = [(0.5 * (x1 + left), left - x1)]
+    if state(right) == state2:
+        parts.append((0.5 * (right + x2), x2 - right))
+    else:  # duas transições na mesma célula
+        parts += _split_at_transitions(right, x2, state(right), state2, state)
+    return [(x, width) for x, width in parts if width > 1e-6 * (x2 - x1)]
+
+
 def _in_band(x: float, y: float, slope: SlopeParams, band: Optional[Tuple[float, float]]) -> bool:
     return band is None or band[0] < section_abscissa(x, y, slope) < band[1]
 
@@ -612,18 +718,23 @@ def discretize_ellipsoid(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
 
     Com half=True (ny par), gera só a metade y < y0. Se o problema for simétrico em relação a
     y0, o FS é o mesmo, com metade do custo; volume e peso são os da metade. Uma sobrecarga de
     comprimento finito centrada fora de y0 quebra a simetria.
+
+    Com limite inferior, as colunas são divididas nas linhas de corte, de saída da cunha e de
+    mudança de camada na base, o que dispensa o refino de borda.
     """
     if half and grid.ny % 2:
         raise ValueError("half=True exige ny par.")
     if half and not loads_are_symmetric(surcharge, ellipsoid.y0):
         raise ValueError("half=True exige sobrecarga centrada em y0.")
     validate_plan(slope, ellipsoid.y0)
+    validate_bedrock(slope, bedrock)
     validate_loads(slope, kh, surcharge, kv)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
@@ -635,13 +746,47 @@ def discretize_ellipsoid(
 
     dx = (x_max - x_min) / grid.nx
     dy = (y_max - y_min) / grid.ny
-    band = sliding_band(slope, ellipsoid)
+    band = sliding_band(slope, ellipsoid, bedrock)
 
     columns: List[ColumnData] = []
     total_volume = 0.0
     total_weight = 0.0
 
-    for i in range(grid.nx):
+    if bedrock is not None:
+        # A seção central é a mais funda: se ela não é cortada, o cálculo é o de sempre
+        centers = (x_min + (i + 0.5) * dx for i in range(grid.nx))
+        sections = ((x, ellipsoid_base_elevation(x, ellipsoid.y0, ellipsoid)) for x in centers)
+        if all(base is None or bedrock_elevation(x, bedrock) <= base for x, base in sections):
+            bedrock = None
+
+    ys = [y_min + (j + 0.5) * dy for j in range(grid.ny // 2 if half else grid.ny)]
+    states = [0] * len(ys)  # estado da base na borda esquerda da célula, em cada linha
+
+    for i in range(grid.nx if bedrock is not None else 0):
+        x1, x2 = x_min + i * dx, x_min + (i + 1) * dx
+        strata_at = {}
+        for j, y in enumerate(ys):
+
+            def state(x: float) -> int:
+                return _base_state(x, y, slope, ellipsoid, bedrock, band, ordered_layers)
+
+            state1, states[j] = states[j], state(x2)
+            parts = _split_at_transitions(x1, x2, state1, states[j], state)
+            for x, width in parts:
+                if state1 == states[j] == 0 and state(x) == 0:
+                    continue
+                if x not in strata_at:
+                    strata_at[x] = _strata_at(x, ordered_layers)
+                col = _eval_ellipsoid_column(
+                    i, j, x, y, width, dy, slope, ellipsoid, strata_at[x], pore_pressure, len(parts) > 1,
+                    kh, surcharge, kv, bedrock,
+                )
+                if col is not None and _in_band(col.x, col.y, slope, band):
+                    columns.append(col)
+                    total_volume += col.volume
+                    total_weight += col.weight
+
+    for i in range(grid.nx if bedrock is None else 0):
         x = x_min + (i + 0.5) * dx
         column_strata = _strata_at(x, ordered_layers)  # não varia em y
         for j in range(grid.ny // 2 if half else grid.ny):
@@ -715,6 +860,7 @@ def discretize_sphere(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza a cunha de ruptura esférica em colunas prismáticas verticais."""
     return discretize_ellipsoid(
@@ -728,6 +874,7 @@ def discretize_sphere(
         kh=kh,
         surcharge=surcharge,
         kv=kv,
+        bedrock=bedrock,
     )
 
 
@@ -744,6 +891,7 @@ def discretize_cylinder(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
+    bedrock: Optional[BedrockParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
     if slope.plan is not None:
@@ -756,7 +904,7 @@ def discretize_cylinder(
     x_max = x0 + radius
     dx = (x_max - x_min) / nx
     area_plan = dx * width_y
-    band = sliding_band(slope, EllipsoidSurface(x0, 0.0, z0, radius, radius, radius))
+    band = sliding_band(slope, EllipsoidSurface(x0, 0.0, z0, radius, radius, radius), bedrock)
 
     columns: List[ColumnData] = []
     total_volume = 0.0
@@ -772,6 +920,9 @@ def discretize_cylinder(
 
         rz = math.sqrt(rem)
         z_base = z0 - rz
+        cut = _cut_base(x, z_base, z0, bedrock)
+        if cut is not None:
+            z_base = cut[0]
         h = z_top - z_base
         if h <= 0.0 or not _in_band(x, 0.0, slope, band):
             continue
@@ -784,18 +935,21 @@ def discretize_cylinder(
             area_plan=area_plan,
             strata=strata,
         )
+        if cut is not None:
+            base_layer = _soil_above_cut(z_base, strata)
+        cut_arm = None if cut is None else cut[2]
         u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
         water_load, water_resisting = _external_water(
-            x, 0.0, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure
+            x, 0.0, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure, cut_arm
         )
 
-        cos_alpha = rz / radius
+        cos_alpha = rz / radius if cut is None else 1.0 / math.sqrt(1.0 + cut[1] * cut[1])
         if cos_alpha <= 1e-12:
             continue
 
-        sin_alpha = rx / radius
+        sin_alpha = rx / radius if cut is None else cut[1] * cos_alpha
         base_area = area_plan / cos_alpha
-        alpha_x_deg = math.degrees(math.atan(rx / rz))
+        alpha_x_deg = math.degrees(math.atan(rx / rz if cut is None else cut[1]))
 
         col = ColumnData(
             i=i,
@@ -814,7 +968,8 @@ def discretize_cylinder(
             alpha_y_deg=0.0,
             sin_alpha_x=sin_alpha,
             cos_theta=cos_alpha,
-            arm=_section_arm(0.0, radius),
+            arm=_section_arm(0.0, radius) if cut is None else cut_arm,
+            on_bedrock=cut is not None,
             cohesion=base_layer.cohesion,
             phi_deg=base_layer.phi_deg,
             pore_pressure=u,
@@ -824,7 +979,7 @@ def discretize_cylinder(
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
-                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata, kv
+                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata, kv, cut_arm
             ),
         )
         columns.append(col)

@@ -13,6 +13,7 @@ from typing import Any, Optional
 from backend.geometry import drawdown_pore_pressure
 from backend.models import (
     AutoSearchConfig,
+    BedrockParams,
     EllipsoidSurface,
     GridParams,
     GridSearchConfig,
@@ -80,6 +81,7 @@ def _common(req: dict) -> dict:
         "kh": 0.0 if req.get("kh") is None else req["kh"],
         "kv": 0.0 if req.get("kv") is None else req["kv"],
         "surcharge": _build(SurchargeParams, req["surcharge"]) if req.get("surcharge") else None,
+        "bedrock": _build(BedrockParams, _points(req["bedrock"], "top_profile")) if req.get("bedrock") else None,
     }
 
 
@@ -116,7 +118,7 @@ def analyze(req: dict) -> dict:
 
     critical = None
     if req.get("critical_kh"):
-        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge")
+        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock")
         ratio = 0.0 if req.get("kv_ratio") is None else req["kv_ratio"]
         critical = vars(solve_critical_kh(surface=shape, kv_ratio=ratio, **{k: kwargs[k] for k in names}))
 

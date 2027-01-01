@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 14** — camada fraca ou topo rochoso cortando a superfície. A 14.1 (braço de momento) está implementada; falta incorporar o PR.
+* **Etapa atual:** **Etapa 14** — camada fraca ou topo rochoso cortando a superfície. A 14.1 (PR #21) está na `main`; as 14.2 e 14.3 estão implementadas, e falta incorporar o PR.
 * **Última etapa concluída:** Etapa 13 (PRs #19 e #20, tag `etapa-13` no commit `b4e1a48`); site `0.15.0` conferido em produção.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.16.0`, núcleo/API `0.12.0`.
+* **Versão:** frontend `0.16.0`, núcleo/API `0.13.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -20,6 +20,7 @@
 * **Massas separadas (`D032`):** a parte da superfície que volta a passar sob o terreno, à frente do pé, não entra no cálculo nem nas buscas.
 * **Sismo vertical e `kh` crítico (`D033`, `D034`):** no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório. O site calcula o `kv` nos dois sentidos e adota o menor FS.
 * **Braço de momento (`D035`):** o FS 3D vem do equilíbrio de momentos em torno do eixo de rotação, e não da soma das forças.
+* **Camada fraca ou topo rochoso (`D037`):** limite inferior horizontal ou por pontos, no cálculo, nas buscas, na API e no cálculo no navegador. Ainda não aparece no painel do site.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -30,7 +31,9 @@
 ## Validação (2027-01-01)
 * **Os FS 3D desta lista já incluem o braço de momento (`D035`)**, exceto os das linhas que comparam versões ou registram conferências de versões anteriores.
 * Braço de momento: esfera em argila, `FS = 1.402` (solução exata: `1.402`); talude de 60° com elipsoide, `1.250` (analítica: `1.25`) e `1.260` (SLOPE3D: `1.262`). Sem o braço, as 77 análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, salvo as afetadas pelas `D023` e `D032`.
-* `pytest`: 438 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* Camada fraca: Fredlund e Krahn (1977), 2D, `1.377`, `1.118` e `1.237`, contra `1.377`, `1.124` e `1.248`; Lam e Fredlund (1993), 3D, `1.606` e `1.511`, contra `1.607` e `1.511`. Integração independente em 3D (10 casos), até 0,4%; Spencer, em 2D, com limite de até 15°, até 2%.
+* Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
+* `pytest`: 483 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -87,8 +90,9 @@
 * Proporções do elipsoide: a busca testa só 0,5, 1, 1,5, 2 e 4. No caso de Cheng, com L/B = 4, a proporção 0,75 deu FS 1% mais baixo.
 * Elipsoide com `rx ≠ rz`: não há eixo de rotação, e o FS é aproximado (`D035`).
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
+* Limite inferior (`D037`): sem variação em y, horizontal nos taludes em canto ou arco e, acima de 15° de inclinação, com FS subestimado.
 
 ## Próximo passo
-* Incorporar à `main` o PR da subetapa 14.1, após aprovação do usuário, e conferir o site `0.16.0` em produção.
-* Implementar as subetapas 14.2 e 14.3 (corte da superfície no núcleo, nas buscas, na API e no cálculo no navegador), conforme a `D036`.
+* Incorporar à `main` o PR das subetapas 14.2 e 14.3, após aprovação do usuário.
+* Implementar as subetapas 14.4 (painel, cena 3D, arquivo JSON no formato 8 e relatório) e 14.5 (Roteiro 19 e documentos).
 * As outras opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

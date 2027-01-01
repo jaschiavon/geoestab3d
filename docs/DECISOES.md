@@ -316,3 +316,26 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Referência 3D:** Lam e Fredlund (1993) e Hungr et al. (1989), Bishop, com o volume da cunha informado. A cota da camada não é dada no texto; na figura 17 de Lam e Fredlund, a base está a cerca de 17 ft. Com 17 ft e camada de 1 ft, o cálculo à parte deu `1.608` (seco) e `1.512` (nível d'água), contra `1.607` e `1.511` (Lam e Fredlund) e `1.62` e `1.54` (Hungr et al.).
 * **Limitação do método:** segundo Hungr et al. (1989), é adequado quando a parte fraca é pouco inclinada; com grande resistência interna e superfície muito distante da circular, pode subestimar o FS.
 * **Zhang (1988):** o artigo original não foi encontrado. Os dados vêm de Lam e Fredlund (1993) e de Hungr et al. (1989), que o citam como Xing (1988).
+
+### D037 — Superfície cortada por camada fraca ou topo rochoso
+* **Data:** 2027-01-01
+* **Motivo:** a superfície atravessava a camada fraca ou a rocha, em vez de segui-la, e o FS podia ficar contra a segurança.
+* **Como:** campo opcional `bedrock`, com `z_top` ou `top_profile` (pontos `(x, z)`, sem variação em y). Onde a esfera ou o elipsoide passaria abaixo desse limite, a base o acompanha, com a resistência do solo logo acima. Para uma camada fraca, o limite é a base dela.
+* **Equação:** continua `FS = Σ (R·b) / Σ (D·b)`. No trecho cortado, `b = (z0 − z_base) / cos α`. O momento da força normal, que só é nulo em superfície de revolução, se cancela com parte do momento das cargas verticais, porque o método de Bishop obtém a normal pelo equilíbrio vertical. Por isso, o `kh` crítico continua com solução direta.
+* **Colunas:** as que ficam sobre a linha de corte, a saída da cunha ou a mudança de camada na base são divididas nessa linha. Sem isso, o FS oscilava até 5% com a malha; com a divisão, até 0,6% nos casos testados. O refino de borda não se aplica.
+* **Massas separadas (`D032`):** a rocha na cota do pé, ou que aflora, também separa as massas.
+* **Busca:** mesma varredura, com um refino final por simplex (Nelder e Mead), porque os passos fixos paravam até 2% acima do mínimo. Leva de duas a três vezes o tempo de uma busca comum. Com solo mais fino que `0,1·H` sobre a rocha, a espessura mínima passa a 90% dele.
+* **Combinações:** camadas, água, sismo, `kh` crítico, sobrecarga, três estágios e forma em planta (nesta, só com limite horizontal).
+* **Validação publicada (Bishop):**
+
+| Caso | GeoLEM3D | Referência |
+|---|---|---|
+| Fredlund e Krahn (1977), 2D: seco; `ru = 0,25`; nível d'água | 1,377; 1,118; 1,237 | 1,377; 1,124; 1,248 |
+| Lam e Fredlund (1993), 3D: seco; nível d'água | 1,606; 1,511 | 1,607; 1,511 |
+| Hungr et al. (1989), 3D: seco; nível d'água | 1,606; 1,511 | 1,62; 1,54 |
+
+* **Ressalva do caso 3D:** a cota da camada (base a 3 ft do pé) foi lida em figura, e o semieixo `ry` foi obtido do volume publicado.
+* **Outras conferências:** integração numérica independente, com o momento da normal explícito, em 10 casos 3D com limite horizontal e inclinado, água, sismo, sobrecarga e camadas, até 0,4%; Spencer, em 2D, com limite inclinado de 0° a 15°, até 2%.
+* **Limite íngreme:** acima de 15°, o método subestima o FS: cerca de 6% a 20° e 14% a 25°, no caso mais desfavorável testado. O programa avisa.
+* **Forma da superfície:** o corte cria superfícies que a esfera não representa, mais largas e rasas. Por isso, o FS da busca pode ser menor com rocha do que sem ela.
+* **Sem limite inferior:** 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
