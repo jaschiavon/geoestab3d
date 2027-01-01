@@ -55,17 +55,23 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **11.2** Método em três estágios de Duncan, Wright e Wong (1990) (implementada).
   * **11.3** Site (painel e cena 3D), arquivo JSON (formato 5) e relatório (implementada).
   * **11.4** Roteiros 15 (berma) e 16 (Pilarcitos) e documentos (implementada).
-* **Etapa 12 (`etapa-12`) — Implementada, aguardando a incorporação à `main`:** Talude em canto ou em arco em planta.
+* **Etapa 12 (`etapa-12`) — Concluída:** Talude em canto ou em arco em planta.
   * **12.1** Forma em planta no núcleo: canto (ângulo) e arco (raio), convexos e côncavos, com água externa, rebaixamento, sismo e sobrecarga retangular (implementada).
   * **12.2** Buscas, API e cálculo no navegador, com comparação com o talude reto de mesma seção (implementada).
   * **12.3** Site (painel e cena 3D), arquivo JSON (formato 6) e relatório (implementada).
   * **12.4** Roteiro 17 (cone de Huang et al., 2002) e documentos (implementada).
+* **Etapa 13 (`etapa-13`) — Em andamento:** Sismo vertical, `kh` crítico e correção dos taludes íngremes.
+  * **13.1** Massas separadas à frente do pé fora do cálculo, nas análises e nas buscas (implementada).
+  * **13.2** Sismo vertical (`kv`) no núcleo, nas buscas, na API e no cálculo no navegador (implementada).
+  * **13.3** `kh` crítico (FS = 1), de uma superfície e na busca (implementada).
+  * **13.4** Site (painel e resultados), arquivo JSON (formato 7) e relatório.
+  * **13.5** Roteiro com Loukidis et al. (2003) e documentos.
 
 ## Etapas futuras
-Opções levantadas na definição da Etapa 12, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 e 13, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
-| Sismo vertical (`kv`) e `kh` crítico (FS = 1) | Sismo sem componente vertical | Médio | Baixa a média | Sahoo e Shukla (2019), 2D: talude de 10 m a 60°, `kh = 0,1` e `kv = 0,05` para baixo, FS = 1,09 (Plaxis: 1,084). Loukidis et al. (2003) para o `kh` crítico |
+| Camada fraca ou topo rochoso cortando a superfície | A superfície atravessa a camada fraca, em vez de segui-la, e o FS pode ficar contra a segurança | Alto | Média | Zhang (1988), caso 2, no talude do Exemplo 8: FS de 1,553 a 1,717, conforme o autor. **Ainda não serve:** a cota da camada só foi encontrada em figura (tese de Marquez, Colorado School of Mines, p. 39: cerca de 4,4 a 4,8 m) e, com ela, um cálculo 2D deu de 1,42 a 1,48, contra 1,373 de Fredlund e Krahn (1977). Falta um dos artigos originais, com as coordenadas |
 | Proporção `ry/rx` contínua na busca | Só cinco proporções testadas | Baixo (cerca de 1% no FS) | Baixa; a busca pode ficar mais lenta | Cheng et al. (2015), já usado na Etapa 10 |
-| Direção de deslizamento e giro em planta | Carga descentrada e ruptura assimétrica, inclusive em um dos lados de um canto | Alto em casos assimétricos | Alta; exige outra formulação | Cheng e Yip (2007). Falta encontrar caso com elipsoide e dados completos |
+| Direção de deslizamento e giro em planta | Carga descentrada e ruptura assimétrica, inclusive em um dos lados de um canto | Alto em casos assimétricos | Alta; exige outra formulação | Cheng e Yip (2007): só o resumo foi consultado. O manual do GeoStudio (item 3.8) tem um caso com Bishop, mas sem o centro e os raios da superfície. Falta encontrar caso com dados completos |

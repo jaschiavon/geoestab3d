@@ -75,6 +75,76 @@ def slope_elevation(x: float, slope: SlopeParams) -> float:
     return slope.z_base + (x - slope.x_toe) * tan_beta
 
 
+def _axis_position(s: float, y: float, slope: SlopeParams) -> float | None:
+    """Inverso de section_abscissa: o x em que a seção da face, na posição y, tem abscissa s."""
+    plan = slope.plan
+    if plan is None:
+        return s
+    sign = 1.0 if plan.curvature == "convex" else -1.0
+    v = s - slope.x_crest
+    if plan.shape == "corner":
+        half = math.radians(0.5 * plan.angle_deg)
+        return slope.x_crest + (v + sign * abs(y) * math.cos(half)) / math.sin(half)
+    rem = (plan.radius - sign * v) ** 2 - y * y
+    return None if rem < 0.0 else slope.x_crest + sign * (plan.radius - math.sqrt(rem))
+
+
+NECK_RATIO = 1e-3  # ligação mais fina que isso, em fração de H, conta como massas separadas
+
+
+def sliding_band(slope: SlopeParams, surface: EllipsoidSurface) -> Optional[Tuple[float, float]]:
+    """Faixa de abscissas (s_min, s_max) da massa analisada, ou None se a superfície só cortar uma.
+
+    A superfície pode aflorar no pé (ou no canto interno de uma berma) e voltar a passar sob o
+    terreno adiante. Entre dois cantos internos a espessura é uma função côncava, então cada massa é
+    contínua, e duas vizinhas só se ligam se houver solo acima da superfície em algum ponto da linha
+    do canto. Sem ligação, são corpos independentes, e vale o de maior momento motor.
+    """
+    points = slope.profile or ((slope.x_toe, slope.z_base), (slope.x_crest, slope.z_base + slope.height))
+    grades = [0.0] + [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(points[:-1], points[1:])] + [0.0]
+    tol = NECK_RATIO * slope.height
+    cuts = []
+    for (s, z), before, after in zip(points, grades[:-1], grades[1:]):
+        if after <= before:  # canto externo ou trecho contínuo: não separa massas
+            continue
+        # Em talude reto, a maior espessura na linha do canto fica no plano central da superfície
+        offsets = [0.0] if slope.plan is None else [surface.ry * k / 100 for k in range(100)]
+        neck = -math.inf
+        for dy in offsets:
+            x = _axis_position(s, surface.y0 + dy, slope)
+            base = None if x is None else ellipsoid_base_elevation(x, surface.y0 + dy, surface)
+            if base is not None:
+                neck = max(neck, z - base)
+        if neck <= tol:
+            cuts.append(s)
+    if not cuts:
+        return None
+
+    # Momento motor de cada massa, pela seção central e com peso específico uniforme
+    edges = [-math.inf, *cuts, math.inf]
+    driving = [0.0] * (len(edges) - 1)
+    n_masses = set()
+    n = 400
+    for k in range(n):
+        x = surface.x0 + surface.rx * (2 * (k + 0.5) / n - 1)
+        s = section_abscissa(x, surface.y0, slope)
+        h = slope_elevation(s, slope) - ellipsoid_base_elevation(x, surface.y0, surface)
+        if h > 0.0:
+            band = bisect_right(cuts, s)
+            n_masses.add(band)
+            driving[band] += h * (x - surface.x0)
+    if len(n_masses) < 2:
+        return None
+    best = max(n_masses, key=lambda b: driving[b])
+    return edges[best], edges[best + 1]
+
+
+SEPARATE_MASS_WARNING = (
+    "A superfície aflora na face ou no pé e volta a passar sob o terreno, o que forma massas separadas. "
+    "O FS é o da massa com maior momento motor; as demais não entram no cálculo."
+)
+
+
 def sphere_base_elevation(x: float, y: float, sphere: SphereSurface) -> float | None:
     """Retorna a cota inferior z_s(x, y) da esfera ou None se fora da projeção."""
     dx = x - sphere.x0
@@ -282,10 +352,14 @@ def _column_pore_pressure(
 CREST_TOL = 0.01  # [m] folga para cotas da crista que não são números redondos
 
 
-def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeParams]) -> None:
-    """Confere o coeficiente sísmico e se a faixa da sobrecarga está toda na crista."""
+def validate_loads(
+    slope: SlopeParams, kh: float, surcharge: Optional[SurchargeParams], kv: float = 0.0
+) -> None:
+    """Confere os coeficientes sísmicos e se a faixa da sobrecarga está toda na crista."""
     if not (0.0 <= kh < 1.0):  # também recusa NaN
         raise ValueError("O coeficiente sísmico horizontal kh deve estar em [0, 1).")
+    if not (-1.0 < kv < 1.0):
+        raise ValueError("O coeficiente sísmico vertical kv deve estar entre -1 e 1.")
     if surcharge is None:
         return
     x_crest = slope.x_crest
@@ -369,12 +443,14 @@ def _extra_loads(
     kh: float,
     surcharge: Optional[SurchargeParams],
     strata: Strata,
+    kv: float = 0.0,
 ) -> dict:
     """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
 
     A sobrecarga conta só na parte da coluna coberta pela área carregada. O sismo age no sentido do
     deslizamento (-x): kh*W no centro de gravidade e kh*Q no topo. O momento em relação ao eixo é
-    dividido por r, como o empuxo da água, para ficar na mesma base de W * sin(alpha_x).
+    dividido por r, como o empuxo da água, para ficar na mesma base de W * sin(alpha_x). O sismo
+    vertical, kv*(W + Q), positivo para baixo, age na vertical da coluna, como o peso.
     """
     load = 0.0
     if surcharge is not None:
@@ -384,12 +460,13 @@ def _extra_loads(
             y1 = surcharge.y_center - 0.5 * surcharge.length
             covered_y = max(0.0, min(y + 0.5 * dy, y1 + surcharge.length) - max(y - 0.5 * dy, y1))
         load = surcharge.q * max(0.0, covered) * covered_y
+    vertical = {"surcharge_load": load, "seismic_vertical": kv * (weight + load)}
     if kh == 0.0:
-        return {"surcharge_load": load}
+        return vertical
     z_cg = _column_centroid(z_base, z_top, strata)
     moment = kh * (weight * (z0 - z_cg) + load * (z0 - z_top))
     return {
-        "surcharge_load": load,
+        **vertical,
         "seismic_driving": moment / math.hypot(x - x0, z0 - z_base),
         "z_cg": z_cg,
     }
@@ -409,6 +486,7 @@ def _eval_ellipsoid_column(
     is_refined: bool = False,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> ColumnData | None:
     """Avalia uma única coluna prismática vertical para superfície elipsoidal."""
     ux = (x - ellipsoid.x0) / ellipsoid.rx
@@ -480,7 +558,7 @@ def _eval_ellipsoid_column(
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
-            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata
+            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata, kv
         ),
     )
 
@@ -507,6 +585,10 @@ def _cell_is_partially_cut(
     return 0 < active_count < 4
 
 
+def _in_band(x: float, y: float, slope: SlopeParams, band: Optional[Tuple[float, float]]) -> bool:
+    return band is None or band[0] < section_abscissa(x, y, slope) < band[1]
+
+
 def discretize_ellipsoid(
     slope: SlopeParams,
     soil: SoilParams,
@@ -518,6 +600,7 @@ def discretize_ellipsoid(
     half: bool = False,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
 
@@ -530,7 +613,7 @@ def discretize_ellipsoid(
     if half and not loads_are_symmetric(surcharge, ellipsoid.y0):
         raise ValueError("half=True exige sobrecarga centrada em y0.")
     validate_plan(slope, ellipsoid.y0)
-    validate_loads(slope, kh, surcharge)
+    validate_loads(slope, kh, surcharge, kv)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
     x_max = ellipsoid.x0 + ellipsoid.rx
@@ -541,6 +624,7 @@ def discretize_ellipsoid(
 
     dx = (x_max - x_min) / grid.nx
     dy = (y_max - y_min) / grid.ny
+    band = sliding_band(slope, ellipsoid)
 
     columns: List[ColumnData] = []
     total_volume = 0.0
@@ -577,8 +661,9 @@ def discretize_ellipsoid(
                             is_refined=True,
                             kh=kh,
                             surcharge=surcharge,
+                            kv=kv,
                         )
-                        if col is not None:
+                        if col is not None and _in_band(col.x, col.y, slope, band):
                             columns.append(col)
                             total_volume += col.volume
                             total_weight += col.weight
@@ -598,8 +683,9 @@ def discretize_ellipsoid(
                 is_refined=False,
                 kh=kh,
                 surcharge=surcharge,
+                kv=kv,
             )
-            if col is not None:
+            if col is not None and _in_band(col.x, col.y, slope, band):
                 columns.append(col)
                 total_volume += col.volume
                 total_weight += col.weight
@@ -617,6 +703,7 @@ def discretize_sphere(
     pore_pressure: Optional[PorePressureParams] = None,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza a cunha de ruptura esférica em colunas prismáticas verticais."""
     return discretize_ellipsoid(
@@ -629,6 +716,7 @@ def discretize_sphere(
         pore_pressure=pore_pressure,
         kh=kh,
         surcharge=surcharge,
+        kv=kv,
     )
 
 
@@ -644,11 +732,12 @@ def discretize_cylinder(
     pore_pressure: Optional[PorePressureParams] = None,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
     if slope.plan is not None:
         raise ValueError("O caso 2D não aceita canto nem arco em planta.")
-    validate_loads(slope, kh, surcharge)
+    validate_loads(slope, kh, surcharge, kv)
     if surcharge is not None and surcharge.length is not None:
         raise ValueError("No caso 2D, a sobrecarga tem comprimento ilimitado em y.")
     ordered_layers = _sorted_layers(soil, layers)
@@ -656,6 +745,7 @@ def discretize_cylinder(
     x_max = x0 + radius
     dx = (x_max - x_min) / nx
     area_plan = dx * width_y
+    band = sliding_band(slope, EllipsoidSurface(x0, 0.0, z0, radius, radius, radius))
 
     columns: List[ColumnData] = []
     total_volume = 0.0
@@ -672,7 +762,7 @@ def discretize_cylinder(
         rz = math.sqrt(rem)
         z_base = z0 - rz
         h = z_top - z_base
-        if h <= 0.0:
+        if h <= 0.0 or not _in_band(x, 0.0, slope, band):
             continue
 
         volume = h * area_plan
@@ -722,7 +812,7 @@ def discretize_cylinder(
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
-                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata
+                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata, kv
             ),
         )
         columns.append(col)

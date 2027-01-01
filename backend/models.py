@@ -248,6 +248,12 @@ class PorePressureParams:
                 _check_profile(self.water_profile, "perfil do nível d'água")
 
 
+def check_kv_ratio(kv_ratio: float) -> None:
+    """Confere a relação kv/kh usada no kh crítico."""
+    if not (-1.0 <= kv_ratio <= 1.0):  # também recusa NaN
+        raise ValueError("A relação kv/kh deve estar entre -1 e 1.")
+
+
 @dataclass(frozen=True)
 class SurchargeParams:
     """Sobrecarga vertical uniforme na crista.
@@ -366,8 +372,9 @@ class ColumnData:
     water_load: float = 0.0  # peso da água acima do terreno sobre a coluna [kN]
     water_resisting: float = 0.0  # parcela do empuxo horizontal da água contra o movimento [kN]
     surcharge_load: float = 0.0  # sobrecarga da crista sobre a coluna [kN]
-    seismic_driving: float = 0.0  # parcela do sismo no momento motor, já dividida por r [kN]
-    z_cg: Optional[float] = None  # cota do centro de gravidade (só calculada com sismo)
+    seismic_driving: float = 0.0  # parcela do sismo horizontal no momento motor, já dividida por r [kN]
+    seismic_vertical: float = 0.0  # força sísmica vertical, kv * (W + Q), positiva para baixo [kN]
+    z_cg: Optional[float] = None  # cota do centro de gravidade (só calculada com sismo horizontal)
     c_r: Optional[float] = None  # envoltória não drenada do solo na base; None = drenante
     phi_r_deg: Optional[float] = None
     staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
@@ -405,6 +412,16 @@ class Bishop3DResult:
     surface_type: str = "sphere"
     didactic: Optional[dict] = None
     stages: Optional[dict] = None  # FS e contagem de colunas do rebaixamento em três estágios
+
+
+@dataclass(frozen=True)
+class CriticalSeismic:
+    """Coeficiente sísmico que leva uma superfície a FS = 1, com kv = kv_ratio * kh."""
+
+    kh: Optional[float]  # None se não houver kh crítico em [0, 1)
+    kv: Optional[float]
+    kv_ratio: float
+    message: Optional[str] = None  # motivo, quando kh é None
 
 
 @dataclass(frozen=True)
@@ -447,6 +464,8 @@ class SurfaceCandidateResult:
     total_volume: float
     nx: Optional[int] = None  # malha usada (preenchida pela busca automática)
     ny: Optional[int] = None
+    kh_critical: Optional[float] = None  # só na busca do kh crítico; nesse caso, fs é o FS com esse kh
+    kv_critical: Optional[float] = None
 
 
 @dataclass
@@ -483,8 +502,13 @@ class AutoSearchConfig:
     z0_max: Optional[float] = None
     z_low_min: Optional[float] = None  # ex.: cota do topo rochoso
     z_low_max: Optional[float] = None
+    objective: Literal["fs", "kh"] = "fs"  # menor FS ou menor kh crítico (FS = 1)
+    kv_ratio: float = 0.0  # kv / kh, só com objective="kh"
 
     def __post_init__(self) -> None:
+        if self.objective not in ("fs", "kh"):
+            raise ValueError("O objetivo da busca deve ser 'fs' (menor FS) ou 'kh' (kh crítico).")
+        check_kv_ratio(self.kv_ratio)
         if self.ry_ratio <= 0 or self.rz_ratio <= 0:
             raise ValueError("ry_ratio e rz_ratio devem ser positivos.")
         if self.try_ry_ratios and self.surface_type != "ellipsoid":

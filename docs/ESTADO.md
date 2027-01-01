@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 12** — talude em canto ou em arco em planta. As quatro subetapas estão implementadas; falta incorporar o PR das 12.3 e 12.4 e conferir o site em produção.
-* **Última etapa concluída:** Etapa 11 (PRs #15 e #16, tag `etapa-11` no commit `d3db138`); site `0.13.0` conferido em produção.
-* **Última atualização:** 2026-12-31
-* **Versão:** frontend `0.14.0`, núcleo/API `0.10.0`.
+* **Etapa atual:** **Etapa 13** — sismo vertical, `kh` crítico e correção dos taludes íngremes. As subetapas 13.1 a 13.3 (núcleo) estão implementadas; faltam a 13.4 (site) e a 13.5 (roteiro).
+* **Última etapa concluída:** Etapa 12 (PRs #17 e #18, tag `etapa-12` no commit `dd98b7d`); site `0.14.0` conferido em produção.
+* **Última atualização:** 2027-01-01
+* **Versão:** frontend `0.14.0`, núcleo/API `0.11.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -17,6 +17,8 @@
 * **Face por pontos (`D027`, `D029`):** bermas e várias inclinações, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
 * **Rebaixamento em três estágios (`D028`, `D029`):** resistência não drenada por solo ou camada, no cálculo, nas buscas, na API, no painel, no arquivo e no relatório, com FS de cada estágio e valores por coluna.
 * **Canto e arco em planta (`D030`, `D031`):** convexos e côncavos, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, com comparação com o talude reto.
+* **Massas separadas (`D032`):** a parte da superfície que volta a passar sob o terreno, à frente do pé, não entra no cálculo nem nas buscas.
+* **Sismo vertical e `kh` crítico (`D033`):** no cálculo, nas buscas, na API e no cálculo no navegador. Ainda sem campos no site.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -24,9 +26,13 @@
 * **Roteiros e exemplos (`D015`):** 17 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
-## Validação (2026-12-31)
-* `pytest`: 366 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+## Validação (2027-01-01)
+* `pytest`: 423 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
+* Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
+* `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
+* `kh` crítico: Loukidis et al. (2003), 2D, `0.426` (seco) e `0.127` (`ru = 0,5`), contra `0.432` e `0.132` (Spencer).
+* Comparação com a tag `etapa-12`, sem `kv`: as análises dos arquivos salvos e dos exemplos são idênticas, com valores por coluna. Das 81 buscas em taludes de 20° a 80°, mudam as que saem pelo pé, com FS menor ou igual (`D032`).
 * Canto e arco em planta: cone de Huang et al. (2002), `FS = 2.094`, contra `2.099` no Slide3; integração numérica independente (9 casos), até 0,24%.
 * Sem forma em planta: 100 análises, com valores por coluna, e 14 buscas idênticas às da tag `etapa-11`.
 * Sem face por pontos nem três estágios: 64 análises, com valores por coluna, e 12 buscas idênticas às da tag `etapa-10`.
@@ -67,7 +73,9 @@
 * Canto e arco em planta: só superfícies centradas no eixo de simetria. A ruptura em um dos lados do canto não é analisada; para isso, a busca informa o FS do talude reto de mesma seção. Uma análise isolada, sem busca, não faz essa comparação, e o site avisa.
 * Canto e arco em planta: camadas sem variação em y e sobrecarga sempre com comprimento em y.
 * Água externa com malha grossa: em talude com berma, todo submerso, a diferença em relação ao cálculo equivalente foi de até 2,5% com malha 80×80 e de 0,04% com 320×320.
-* Sismo: sem componente vertical, sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
+* Massas separadas: a distinção é pela espessura de solo no pé (`0,001·H`). Uma superfície informada à mão que passe pouco abaixo disso inclui a massa à frente do pé, e o FS dela fica alto.
+* Busca em talude íngreme: nos casos testados, o FS ficou até 1,4% acima do de uma varredura de esferas que saem pelo pé.
+* Sismo: sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
 * Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
 * Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão.
 * Carga descentrada em relação à cunha: o método considera só o equilíbrio na direção do deslizamento (x) e ignora a tendência de giro em planta.
@@ -75,6 +83,6 @@
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 12.3 e 12.4, após aprovação do usuário, e conferir o site `0.14.0` em produção.
-* Criar a tag `etapa-12` e definir, em nova sessão, o escopo da Etapa 13.
+* Incorporar à `main` o PR das subetapas 13.1 a 13.3, após aprovação do usuário. Com isso, a correção dos taludes íngremes já passa a valer no site.
+* Fazer as subetapas 13.4 e 13.5: o site calcula o `kv` nos dois sentidos e destaca o menor FS.
 * As outras opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

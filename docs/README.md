@@ -5,8 +5,8 @@ Software didático e modular de código aberto para análise de estabilidade de 
 ## Status do projeto
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
-* **Versão do backend:** `0.9.0` (núcleo em Python + NumPy; API FastAPI opcional).
-* **Versão do frontend:** `0.13.0` (React + TypeScript + Vite + Three.js + Pyodide).
+* **Versão do backend:** `0.11.0` (núcleo em Python + NumPy; API FastAPI opcional).
+* **Versão do frontend:** `0.14.0` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
 ## Arquitetura de publicação (Decisões D012 e D014)
