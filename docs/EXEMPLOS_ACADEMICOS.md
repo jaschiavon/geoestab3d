@@ -139,7 +139,7 @@ O raio é a distância vertical entre o centro e o ponto mais baixo: `R = z0 −
 ### Atividade
 1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar**. O site usa a malha da busca, e o FS da análise é igual ao da tabela.
 2. Compare com o FS do Exemplo 1 (1.6441). O que mudou na posição da superfície?
-3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0925. Depois mude `c'` para 30 kPa: o FS volta a 1.4896. Que grandeza adimensional explica isso?
+3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0815. Depois mude `c'` para 30 kPa: o FS volta a 1.4896. Que grandeza adimensional explica isso?
 4. Volte ao Exemplo 1 e, em **Limites da busca**, preencha `x0 mín.` com 2 m. O resultado deve ser FS = 1.5678, com um aviso. O que o aviso indica?
 
 ### Comparação com a literatura

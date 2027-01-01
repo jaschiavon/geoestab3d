@@ -26,7 +26,7 @@ from backend.models import (
     SurchargeParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
-from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
+from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
 
 _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
 _SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
@@ -78,6 +78,7 @@ def _common(req: dict) -> dict:
         "layers": layers or None,
         "pore_pressure": pore,
         "kh": 0.0 if req.get("kh") is None else req["kh"],
+        "kv": 0.0 if req.get("kv") is None else req["kv"],
         "surcharge": _build(SurchargeParams, req["surcharge"]) if req.get("surcharge") else None,
     }
 
@@ -105,11 +106,19 @@ def analyze(req: dict) -> dict:
     if surface.get("type", "sphere") == "sphere":
         if surface.get("radius") is None:
             raise ValueError("Para superfície esférica, o raio é obrigatório.")
-        res = solve_bishop_3d(sphere=_build(SphereSurface, surface), **kwargs)
+        shape = _build(SphereSurface, surface)
+        res = solve_bishop_3d(sphere=shape, **kwargs)
     else:
         if any(surface.get(k) is None for k in ("rx", "ry", "rz")):
             raise ValueError("Para superfície elipsoidal, os semieixos rx, ry e rz são obrigatórios.")
-        res = solve_bishop_3d_ellipsoid(ellipsoid=_build(EllipsoidSurface, surface), **kwargs)
+        shape = _build(EllipsoidSurface, surface)
+        res = solve_bishop_3d_ellipsoid(ellipsoid=shape, **kwargs)
+
+    critical = None
+    if req.get("critical_kh"):
+        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge")
+        ratio = 0.0 if req.get("kv_ratio") is None else req["kv_ratio"]
+        critical = vars(solve_critical_kh(surface=shape, kv_ratio=ratio, **{k: kwargs[k] for k in names}))
 
     return {
         "fs": res.fs,
@@ -125,6 +134,7 @@ def analyze(req: dict) -> dict:
         "history": [vars(rec) for rec in res.history],
         "didactic": res.didactic,
         "stages": res.stages,
+        "critical_seismic": critical,
     }
 
 

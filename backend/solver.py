@@ -6,10 +6,17 @@ import math
 from typing import List, Optional, Sequence
 
 from backend.drawdown import solve_staged, stage_levels, validate_staged
-from backend.geometry import discretize_ellipsoid, discretize_sphere, layer_warnings
+from backend.geometry import (
+    SEPARATE_MASS_WARNING,
+    discretize_ellipsoid,
+    discretize_sphere,
+    layer_warnings,
+    sliding_band,
+)
 from backend.models import (
     Bishop3DResult,
     ColumnData,
+    CriticalSeismic,
     EllipsoidSurface,
     GridParams,
     IterationRecord,
@@ -19,6 +26,7 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    check_kv_ratio,
 )
 
 
@@ -28,7 +36,7 @@ class Bishop3DError(ValueError):
 
 def _driving_term(col: ColumnData) -> float:
     """Parcela solicitante da coluna, incluindo água acima do terreno, sobrecarga e sismo."""
-    vertical = col.weight + col.water_load + col.surcharge_load
+    vertical = col.weight + col.water_load + col.surcharge_load + col.seismic_vertical
     return vertical * col.sin_alpha_x - col.water_resisting + col.seismic_driving
 
 
@@ -48,12 +56,13 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
     return {
         "equations": {
             "fs_formula": "FS = sum(R_i) / sum(D_i)",
-            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
-            "driving_term": "D_i = (W_i + Pw_i + Q_i) * sin(alpha_x_i) - Hw_i + S_i",
+            "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i + V_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
+            "driving_term": "D_i = (W_i + Pw_i + Q_i + V_i) * sin(alpha_x_i) - Hw_i + S_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
             "external_water": "Pw_i = peso da água acima do terreno; Hw_i = empuxo horizontal dessa água (ambos zero sem água externa)",
             "surcharge": "Q_i = sobrecarga da crista sobre a coluna (zero fora da área carregada)",
             "seismic": "S_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)] / r_i, com r_i = distância do eixo à base da coluna (zero sem sismo)",
+            "seismic_vertical": "V_i = kv * (W_i + Q_i), positivo para baixo (zero sem sismo vertical)",
         },
         "summary": {
             "fs": result.fs,
@@ -92,6 +101,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "water_resisting": c.water_resisting,
                 "surcharge_load": c.surcharge_load,
                 "seismic_driving": c.seismic_driving,
+                "seismic_vertical": c.seismic_vertical,
                 "z_cg": c.z_cg,
                 "base_area": c.base_area,
                 "alpha_x_deg": c.alpha_x_deg,
@@ -170,7 +180,7 @@ def solve_bishop_3d_columns(
 
             # Área projetada em planta: A * cos(theta) = dx * dy (Hungr, 1987)
             area_plan = col.base_area * col.cos_theta
-            vertical = col.weight + col.water_load + col.surcharge_load
+            vertical = col.weight + col.water_load + col.surcharge_load + col.seismic_vertical
             effective_normal_load = vertical - col.pore_pressure * area_plan
             num = c_val * area_plan + effective_normal_load * tan_phi
             contrib = num / m_alpha
@@ -272,6 +282,7 @@ def solve_surface_columns(
     layers: Optional[Sequence[SoilLayer]] = None,
     pore_pressure: Optional[PorePressureParams] = None,
     kh: float = 0.0,
+    kv: float = 0.0,
     accept=None,
     include_didactic: bool = False,
     **options,
@@ -281,7 +292,7 @@ def solve_surface_columns(
     `discretize(pore_pressure)` devolve (colunas, volume, peso) e `x0`, `z0` são o eixo de rotação.
     Se `accept(colunas)` for falso, a superfície é recusada e o retorno é None.
     """
-    staged = validate_staged(soil, layers, pore_pressure, kh)
+    staged = validate_staged(soil, layers, pore_pressure, kh, kv)
     columns, volume, weight = discretize(stage_levels(pore_pressure)[0] if staged else pore_pressure)
     if accept is not None and not accept(columns):
         return None
@@ -312,11 +323,12 @@ def solve_bishop_3d(
     include_didactic: bool = False,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
     result = solve_surface_columns(
         lambda pore: discretize_sphere(
-            slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge
+            slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv
         ),
         slope=slope,
         soil=soil,
@@ -325,6 +337,7 @@ def solve_bishop_3d(
         layers=layers,
         pore_pressure=pore_pressure,
         kh=kh,
+        kv=kv,
         include_didactic=include_didactic,
         fs_init=fs_init,
         tol=tol,
@@ -337,6 +350,8 @@ def solve_bishop_3d(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
+    if sliding_band(slope, EllipsoidSurface.from_sphere(sphere)) is not None:
+        result.warnings.append(SEPARATE_MASS_WARNING)
     return result
 
 
@@ -357,11 +372,12 @@ def solve_bishop_3d_ellipsoid(
     include_didactic: bool = False,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
     result = solve_surface_columns(
         lambda pore: discretize_ellipsoid(
-            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge
+            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv
         ),
         slope=slope,
         soil=soil,
@@ -370,6 +386,7 @@ def solve_bishop_3d_ellipsoid(
         layers=layers,
         pore_pressure=pore_pressure,
         kh=kh,
+        kv=kv,
         include_didactic=include_didactic,
         fs_init=fs_init,
         tol=tol,
@@ -382,4 +399,69 @@ def solve_bishop_3d_ellipsoid(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
+    if sliding_band(slope, ellipsoid) is not None:
+        result.warnings.append(SEPARATE_MASS_WARNING)
     return result
+
+
+# --- kh crítico ----------------------------------------------------------------------------------
+
+KH_REF = 0.1  # kh usado só para obter o momento unitário do sismo em cada coluna
+
+
+def critical_kh_value(
+    columns: Sequence[ColumnData], soil: SoilParams, kv_ratio: float = 0.0, m_alpha_min: float = 1e-4
+) -> Optional[float]:
+    """kh que leva a FS = 1, com kv = kv_ratio * kh, para colunas discretizadas com kh = KH_REF e kv = 0.
+
+    Com FS = 1, m_alpha não depende do sismo, e as somas resistente e motora são lineares em kh:
+    a solução é direta. O valor é negativo se o FS sem sismo for menor que 1, e None se o sismo
+    não aproximar a superfície da ruptura.
+    """
+    resisting = driving = rate = 0.0
+    for col in columns:
+        tan_phi = math.tan(math.radians(soil.phi_deg if col.phi_deg is None else col.phi_deg))
+        cohesion = soil.cohesion if col.cohesion is None else col.cohesion
+        m_alpha = col.cos_theta + col.sin_alpha_x * tan_phi
+        if m_alpha <= m_alpha_min:
+            raise Bishop3DError("m_alpha inválido para FS = 1: a superfície é íngreme demais junto ao pé.")
+        area_plan = col.base_area * col.cos_theta
+        vertical = col.weight + col.water_load + col.surcharge_load
+        resisting += (cohesion * area_plan + (vertical - col.pore_pressure * area_plan) * tan_phi) / m_alpha
+        driving += vertical * col.sin_alpha_x - col.water_resisting
+        inertia = kv_ratio * (col.weight + col.surcharge_load)
+        rate += col.seismic_driving / KH_REF + inertia * (col.sin_alpha_x - tan_phi / m_alpha)
+    if driving <= 0.0 or rate <= 0.0:
+        return None
+    return (resisting - driving) / rate
+
+
+NO_STATIC_STABILITY = "O FS sem sismo é menor que 1: não há kh crítico."
+NO_CRITICAL_KH = "O FS não chega a 1 com kh menor que 1: não há kh crítico nessa faixa."
+
+
+def solve_critical_kh(
+    slope: SlopeParams,
+    soil: SoilParams,
+    surface: SphereSurface | EllipsoidSurface,
+    grid: GridParams = GridParams(),
+    layers: Optional[Sequence[SoilLayer]] = None,
+    pore_pressure: Optional[PorePressureParams] = None,
+    surcharge: Optional[SurchargeParams] = None,
+    kv_ratio: float = 0.0,
+) -> CriticalSeismic:
+    """Coeficiente sísmico horizontal crítico de uma superfície (Bishop 3D, FS = 1)."""
+    check_kv_ratio(kv_ratio)
+    validate_staged(soil, layers, pore_pressure, KH_REF)
+    ellipsoid = EllipsoidSurface.from_sphere(surface) if isinstance(surface, SphereSurface) else surface
+    columns, _, _ = discretize_ellipsoid(
+        slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=KH_REF, surcharge=surcharge
+    )
+    if not columns:
+        raise Bishop3DError("Nenhuma coluna ativa encontrada na interseção da superfície com o talude.")
+    kh = critical_kh_value(columns, soil, kv_ratio)
+    if kh is None or kh >= 1.0:
+        return CriticalSeismic(None, None, kv_ratio, NO_CRITICAL_KH)
+    if kh < 0.0:
+        return CriticalSeismic(None, None, kv_ratio, NO_STATIC_STABILITY)
+    return CriticalSeismic(kh, kv_ratio * kh, kv_ratio)

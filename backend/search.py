@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 import math
 from dataclasses import replace
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -15,6 +15,7 @@ from backend.geometry import (
     layer_warnings,
     loads_are_symmetric,
     section_abscissa,
+    sliding_band,
     slope_elevation,
     surcharge_setback,
     terrain_grid,
@@ -37,12 +38,20 @@ from backend.models import (
     SurfaceCandidateResult,
 )
 from backend.solver import (
+    KH_REF,
+    NO_CRITICAL_KH,
+    NO_STATIC_STABILITY,
     Bishop3DError,
+    critical_kh_value,
     solve_bishop_3d,
     solve_surface_columns,
     solve_bishop_3d_ellipsoid,
     surcharge_warnings,
 )
+
+
+class UnstableWithoutSeismicError(Bishop3DError):
+    """FS < 1 já sem sismo: o talude não tem kh crítico."""
 
 
 def _unstable_warning(count: int) -> List[str]:
@@ -68,10 +77,11 @@ def grid_search_critical_surface(
     include_didactic_for_critical: bool = False,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
-    validate_loads(slope, kh, surcharge)
-    validate_staged(soil, layers, pore_pressure, kh)
+    validate_loads(slope, kh, surcharge, kv)
+    validate_staged(soil, layers, pore_pressure, kh, kv)
     for y0 in config.y0_values:
         validate_plan(slope, y0)
     candidates: List[SurfaceCandidateResult] = []
@@ -103,6 +113,7 @@ def grid_search_critical_surface(
                                 include_didactic=False,
                                 kh=kh,
                                 surcharge=surcharge,
+                                kv=kv,
                             )
                             rx, ry, rz = r, r, r
                         else:
@@ -123,6 +134,7 @@ def grid_search_critical_surface(
                                 include_didactic=False,
                                 kh=kh,
                                 surcharge=surcharge,
+                                kv=kv,
                             )
                     except (Bishop3DError, ValueError) as exc:
                         n_unstable += isinstance(exc, UnstableBeforeDrawdownError)
@@ -194,6 +206,7 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
     dela, uma malha fixa deixaria poucas colunas ativas.
     """
     n = 80
+    lo, hi = sliding_band(slope, s) or (-math.inf, math.inf)  # só a massa analisada
     xs = []
     half_y = 0.0
     if slope.plan is not None:
@@ -201,7 +214,9 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
         x, y = s.x0 + s.rx * ux, s.ry * uy
         uz = np.maximum(0.0, (s.z0 - terrain_grid(x, y, slope)) / s.rz)
         inside = 1.0 - ux**2 - uy**2 - uz**2 > 0.0
-        where = section_abscissa(x, y, slope)[inside]
+        abscissa = section_abscissa(x, y, slope)
+        inside &= (abscissa > lo) & (abscissa < hi)
+        where = abscissa[inside]
         if not where.size or where.max() <= slope.x_toe or where.min() >= slope.x_crest:
             return None
         xs = [float(v) for v in x[inside.any(axis=1), 0]]
@@ -211,7 +226,7 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
         x = s.x0 + s.rx * ux
         uz = max(0.0, (s.z0 - slope_elevation(x, slope)) / s.rz)
         rem = 1.0 - ux * ux - uz * uz
-        if rem > 0.0:
+        if rem > 0.0 and lo < x < hi:
             xs.append(x)
             half_y = max(half_y, s.ry * math.sqrt(rem))
     if len(xs) < 2:
@@ -319,29 +334,41 @@ def _minimize(
     return distinct
 
 
+def _objective_value(cand: SurfaceCandidateResult) -> float:
+    """Valor minimizado na busca: o kh crítico, se for esse o objetivo, ou o FS."""
+    return cand.fs if cand.kh_critical is None else cand.kh_critical
+
+
+def _objective_name(config: AutoSearchConfig) -> str:
+    return "kh crítico" if config.objective == "kh" else "FS"
+
+
 def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
-    """Repete a busca com cada proporção de RY_RATIOS e fica com o menor FS."""
+    """Repete a busca com cada proporção de RY_RATIOS e fica com o menor FS (ou kh crítico)."""
     results = []
     error = None
     for ratio in RY_RATIOS:
         try:
             single = replace(config, ry_ratio=ratio, try_ry_ratios=False)
             results.append((ratio, _search_surface(config=single, **problem)))
+        except UnstableWithoutSeismicError:
+            raise  # basta uma proporção instável para não haver kh crítico
         except Bishop3DError as exc:
             error = exc
     if not results:
         raise error
-    ratio, best = min(results, key=lambda r: r[1].critical.fs)
+    ratio, best = min(results, key=lambda r: _objective_value(r[1].critical))
     warnings = list(best.warnings)
+    what = _objective_name(config)
     if ratio in (RY_RATIOS[0], RY_RATIOS[-1]):
         side = "menor" if ratio == RY_RATIOS[0] else "maior"
         warnings.append(
-            f"O menor FS ocorreu na {side} proporção ry/rx testada ({ratio:g}). "
-            f"Com uma proporção {side}, o FS pode ser menor."
+            f"O menor {what} ocorreu na {side} proporção ry/rx testada ({ratio:g}). "
+            f"Com uma proporção {side}, o {what} pode ser menor."
         )
     return replace(
         best,
-        candidates=sorted((c for _, r in results for c in r.candidates), key=lambda c: c.fs),
+        candidates=sorted((c for _, r in results for c in r.candidates), key=_objective_value),
         n_total=sum(r.n_total for _, r in results),
         n_valid=sum(r.n_valid for _, r in results),
         n_discarded=sum(r.n_discarded for _, r in results),
@@ -385,20 +412,95 @@ def auto_search_critical_surface(
             surcharge=_straight_surcharge(slope, surcharge),
             **problem,
         ).critical
+    except UnstableWithoutSeismicError:
+        result.warnings.append(
+            f"O talude reto de mesma seção tem FS menor que 1 sem sismo. Se houver trecho reto junto ao {shape}, "
+            "não há kh crítico."
+        )
+        return result
     except Bishop3DError:
         result.warnings.append("Não foi possível calcular o talude reto de mesma seção para comparação.")
         return result
-    fs, fs_straight = result.critical.fs, result.straight.fs
+    what = _objective_name(config)
+    fs, fs_straight = _objective_value(result.critical), _objective_value(result.straight)
     if fs_straight < fs:
         result.warnings.append(
-            f"O talude reto de mesma seção tem FS menor ({fs_straight:.4f}) que o do {shape} ({fs:.4f}). "
+            f"O talude reto de mesma seção tem {what} menor ({fs_straight:.4f}) que o do {shape} ({fs:.4f}). "
             f"Se houver trecho reto junto ao {shape}, adote o menor valor."
         )
     else:
         result.warnings.append(
-            f"O FS do {shape} ({fs:.4f}) é menor ou igual ao do talude reto de mesma seção ({fs_straight:.4f})."
+            f"O {what} do {shape} ({fs:.4f}) é menor ou igual ao do talude reto de mesma seção ({fs_straight:.4f})."
         )
     return result
+
+
+def _minimize_through_toe(
+    evaluate: Callable[[Point, bool], Optional[float]],
+    slope: SlopeParams,
+    config: AutoSearchConfig,
+    start: Point,
+    scan: List[Point],
+    limits: List[Point],
+    divisions: Tuple[int, int] = (6, 6),
+) -> Point:
+    """Refino entre as superfícies que afloram no pé, variando só o centro (x0, z0).
+
+    Logo abaixo do pé, a superfície se liga à massa à frente dele, e o FS salta. O refino em três
+    direções para nesse degrau; seguir o pé permite percorrê-lo.
+    """
+    def through_toe(x0: float, z0: float) -> Point:
+        rz = math.hypot((slope.x_toe_axis - x0) * config.rz_ratio, z0 - slope.z_base)
+        return x0, z0, z0 - rz
+
+    def value(point: Point) -> float:
+        if not all(lo <= p <= hi for p, lo, hi in zip(point, *limits)):
+            return math.inf
+        found = evaluate(point, True)
+        return math.inf if found is None else found
+
+    steps = [(hi - lo) / (n - 1) for lo, hi, n in zip(scan[0], scan[1], divisions)]
+    best = (value(start), start)
+    center = through_toe(*start[:2])
+    fs = value(center)
+    scale = 1.0
+    for _ in range(N_HALVINGS):
+        for _ in range(20):
+            around = [
+                (value(q), q)
+                for q in (
+                    through_toe(center[0] + i * scale * steps[0], center[1] + j * scale * steps[1])
+                    for i, j in itertools.product((-1, 0, 1), repeat=2) if i or j
+                )
+            ]
+            if min(around)[0] >= fs:
+                break
+            fs, center = min(around)
+        scale *= 0.5
+    return min(best, (fs, center))[1]
+
+
+def _surface_at(config: AutoSearchConfig, y0: float, point: Point) -> EllipsoidSurface:
+    x0, z0, z_low = point
+    rz = round(z0 - z_low, 6)
+    rx = rz / config.rz_ratio if config.surface_type == "ellipsoid" else rz
+    ry = rx * config.ry_ratio if config.surface_type == "ellipsoid" else rz
+    return EllipsoidSurface(x0=x0, y0=y0, z0=z0, rx=rx, ry=ry, rz=rz)
+
+
+def _rounded(slope: SlopeParams, config: AutoSearchConfig, y0: float, point: Point) -> Point:
+    """Ponto arredondado ao milímetro, para o usuário poder repetir a superfície à mão.
+
+    Se a superfície crítica aflora no pé, o arredondamento pode ligá-la à massa à frente dele, e o
+    FS daria um salto. Nesse caso, ela é elevada alguns milímetros.
+    """
+    x0, z0, z_low = (round(v, 3) for v in point)
+    if sliding_band(slope, _surface_at(config, y0, point)) is not None:
+        for k in range(6):
+            raised = (x0, z0, round(z_low + 0.001 * k, 3))
+            if sliding_band(slope, _surface_at(config, y0, raised)) is not None:
+                return raised
+    return x0, z0, z_low
 
 
 def _search_surface(
@@ -412,14 +514,24 @@ def _search_surface(
     max_iter: int = 100,
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
+    kv: float = 0.0,
 ) -> GridSearchResult:
-    """Busca com uma só geometria do talude."""
-    validate_loads(slope, kh, surcharge)
-    validate_staged(soil, layers, pore_pressure, kh)
+    """Busca com uma só geometria do talude.
+
+    Com `config.objective = "kh"`, minimiza o kh crítico (FS = 1) no lugar do FS. Nas fases de
+    varredura e refino, `solve` devolve só esse número; na final, resolve a superfície com ele.
+    """
+    validate_loads(slope, kh, surcharge, kv)
+    validate_staged(soil, layers, pore_pressure, kh, kv)
+    critical_kh = config.objective == "kh"
+    if critical_kh:
+        if kh != 0.0 or kv != 0.0:
+            raise ValueError("Na busca do kh crítico, não informe kh nem kv: use a relação kv/kh.")
+        validate_staged(soil, layers, pore_pressure, KH_REF)
     if config.try_ry_ratios:
         return _search_ry_ratios(
             config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
-            fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge,
+            fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv,
         )
     y0 = config.y0
     if y0 is None:
@@ -428,32 +540,55 @@ def _search_surface(
     validate_plan(slope, y0)
     symmetric = loads_are_symmetric(surcharge, y0)
     scan, limits = _auto_bounds(slope, config)
-    cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}
+    cache: Dict[Tuple[Point, int], Union[Evaluation, float, None]] = {}
     unstable = set()
 
-    def solve(point: Point, cells: int) -> Optional[Evaluation]:
+    def solve(point: Point, cells: int) -> Union[Evaluation, float, None]:
         x0, z0, z_low = point
-        rz = round(z0 - z_low, 6)
-        if rz <= 0.0:
+        if round(z0 - z_low, 6) <= 0.0:
             return None
-        rx = rz / config.rz_ratio if config.surface_type == "ellipsoid" else rz
-        ry = rx * config.ry_ratio if config.surface_type == "ellipsoid" else rz
-        surface = EllipsoidSurface(x0=x0, y0=y0, z0=z0, rx=rx, ry=ry, rz=rz)
+        surface = _surface_at(config, y0, point)
         mesh = _divisions(slope, surface, cells)
         half = symmetric and cells != FINAL_CELLS
         if mesh is None:
             return None
+
+        def accept(cols) -> bool:
+            return (
+                len(cols) * (2 if half else 1) >= MIN_COLUMNS
+                and max(c.height for c in cols) >= MIN_DEPTH_RATIO * slope.height
+            )
+
+        load_kh, load_kv = kh, kv
+        kh_critical = None
+        if critical_kh:
+            columns, _, _ = discretize_ellipsoid(
+                slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
+                layers=layers, pore_pressure=pore_pressure, half=half, kh=KH_REF, surcharge=surcharge,
+            )
+            if not accept(columns):
+                return None
+            try:
+                kh_critical = critical_kh_value(columns, soil, config.kv_ratio)
+            except Bishop3DError:
+                return None
+            if kh_critical is None:
+                return None
+            if cells != FINAL_CELLS:
+                return kh_critical
+            if kh_critical < 0.0:
+                raise UnstableWithoutSeismicError(NO_STATIC_STABILITY)
+            if kh_critical >= 1.0:
+                raise Bishop3DError(NO_CRITICAL_KH)
+            load_kh, load_kv = kh_critical, config.kv_ratio * kh_critical
         try:
             res = solve_surface_columns(
                 lambda pore: discretize_ellipsoid(
                     slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
-                    layers=layers, pore_pressure=pore, half=half, kh=kh, surcharge=surcharge,
+                    layers=layers, pore_pressure=pore, half=half, kh=load_kh, surcharge=surcharge, kv=load_kv,
                 ),
-                slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure, kh=kh,
-                accept=lambda cols: (
-                    len(cols) * (2 if half else 1) >= MIN_COLUMNS
-                    and max(c.height for c in cols) >= MIN_DEPTH_RATIO * slope.height
-                ),
+                slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure,
+                kh=load_kh, kv=load_kv, accept=accept,
                 fs_init=fs_init, tol=tol, max_iter=max_iter,
             )
         except UnstableBeforeDrawdownError:
@@ -465,7 +600,7 @@ def _search_surface(
             return None
         res.surface_type = config.surface_type
         cand = SurfaceCandidateResult(
-            x0=x0, y0=y0, z0=z0, rx=rx, ry=ry, rz=rz,
+            x0=x0, y0=y0, z0=z0, rx=surface.rx, ry=surface.ry, rz=surface.rz,
             surface_type=config.surface_type,
             fs=res.fs,
             converged=res.converged,
@@ -475,10 +610,12 @@ def _search_surface(
             total_volume=res.total_volume,
             nx=mesh[0],
             ny=mesh[1],
+            kh_critical=kh_critical,
+            kv_critical=None if kh_critical is None else load_kv,
         )
         return cand, res
 
-    def cached(point: Point, cells: int) -> Optional[Evaluation]:
+    def cached(point: Point, cells: int) -> Union[Evaluation, float, None]:
         key = (point, cells)
         if key not in cache:
             cache[key] = solve(point, cells)
@@ -486,13 +623,14 @@ def _search_surface(
 
     def evaluate(point: Point, fine: bool) -> Optional[float]:
         found = cached(point, REFINE_CELLS if fine else SCAN_CELLS)
-        return None if found is None else found[0].fs
+        return found if found is None or isinstance(found, float) else found[0].fs
 
     # Os mínimos locais são recalculados com malha mais fina antes da comparação final
     finals = []
     for point in _minimize(evaluate, scan, limits):
-        # arredonda ao milímetro para o usuário poder repetir a superfície à mão
-        found = cached(tuple(round(v, 3) for v in point), FINAL_CELLS)
+        if sliding_band(slope, _surface_at(config, y0, point)) is not None:
+            point = _minimize_through_toe(evaluate, slope, config, point, scan, limits)
+        found = cached(_rounded(slope, config, y0, point), FINAL_CELLS)
         if found is not None:
             finals.append((found, point))
     if not finals:
@@ -500,7 +638,7 @@ def _search_surface(
             " ".join(_unstable_warning(len(unstable)))
             or "Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites."
         )
-    finals.sort(key=lambda f: f[0][0].fs)
+    finals.sort(key=lambda f: _objective_value(f[0][0]))
     found, best = finals[0]
 
     warnings = []
@@ -515,7 +653,7 @@ def _search_surface(
             side = "inferior" if at_min else "superior"
             warnings.append(
                 f"O mínimo está no limite {side} da busca em {name} ({best[k]:.2f} m). "
-                "Sem esse limite, o FS pode ser menor."
+                f"Sem esse limite, o {_objective_name(config)} pode ser menor."
             )
     if max(c.height for c in found[1].columns) < 1.2 * MIN_DEPTH_RATIO * slope.height:
         warnings.append(

@@ -21,12 +21,16 @@ class UnstableBeforeDrawdownError(ValueError):
 
 
 def validate_staged(
-    soil: SoilParams, layers: Optional[Sequence[SoilLayer]], pore_pressure: Optional[PorePressureParams], kh: float
+    soil: SoilParams,
+    layers: Optional[Sequence[SoilLayer]],
+    pore_pressure: Optional[PorePressureParams],
+    kh: float,
+    kv: float = 0.0,
 ) -> bool:
     """Confere as entradas do método. Retorna False se a análise não for em três estágios."""
     if pore_pressure is None or pore_pressure.mode != "drawdown_staged":
         return False
-    if kh != 0.0:
+    if kh != 0.0 or kv != 0.0:
         raise ValueError("O rebaixamento em três estágios não pode ser combinado com sismo.")
     if all(material.c_r is None for material in (layers or [soil])):
         raise ValueError("Para o rebaixamento em três estágios, informe c_R e phi_R de ao menos um solo.")

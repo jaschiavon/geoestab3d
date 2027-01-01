@@ -255,3 +255,26 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Cena 3D:** terreno em malha, com curvas de nível. Água por pontos, rebaixamento e camadas são cortados pelo terreno em planta. O talude reto continua com o desenho anterior.
 * **Arquivo:** formato `6`, em que o talude pode ter `plan`. Os formatos `1` a `5` continuam abrindo. A versão 0.13.0 recusa o formato `6`.
 * **Testes:** `tests/fixtures/analises-0.13.0.json` guarda 14 análises geradas pelo código da tag `etapa-11`.
+
+### D032 — Massas separadas fora do cálculo
+* **Data:** 2027-01-01
+* **Erro corrigido:** em talude íngreme, a superfície que aflora no pé volta a passar sob o terreno à frente dele. O programa somava essa segunda massa à do talude, embora as duas não se liguem, e o FS saía **contra a segurança**. Exemplo em 2D, a 60°: `2.06`, contra `1.28`.
+* **Como:** nos cantos internos da seção (pé e início das subidas após bermas), confere-se se há solo acima da superfície em algum ponto da linha do canto. Sem ligação de ao menos `0,001·H`, são corpos independentes.
+* **Qual massa vale:** a de maior momento motor, calculado na seção central com peso uniforme. Na análise de uma só superfície, há um aviso. Em bermas, a outra massa pode ser mais crítica; a busca a testa com outras superfícies.
+* **Busca:** o FS dá um salto quando a superfície passa logo abaixo do pé, e o refino em três direções parava nesse degrau. Foi acrescentado um refino entre as superfícies que saem pelo pé, usado só quando o mínimo está ali. O arredondamento ao milímetro não atravessa o degrau.
+* **Consequência:** o FS de algumas buscas diminui. Com `c' = 15 kPa`, `φ' = 25°` e 10 m, a diferença foi nula a 45°, 2% a 60° e 13% a 80°; com pouca coesão, chegou a 23% a 80°. Os exemplos do site não mudam; no Exemplo 5, a atividade com 20 m de altura passa de `1.0925` para `1.0815`.
+* **Alternativa descartada:** calcular todas as massas e ficar com o menor FS. Uma lasca fina junto a uma berma passaria a definir o FS de uma superfície informada pelo usuário.
+
+### D033 — Sismo vertical e `kh` crítico
+* **Data:** 2027-01-01
+* **Complementa:** D020, que não incluía `kv`.
+* **Sismo vertical:** força `V = kv·(W + Q)`, positiva para baixo, na vertical da coluna. Entra na força normal e na parcela solicitante. Age também na sobrecarga, não altera a poropressão (inclusive com `ru`) nem a água externa. Aceita `kv` entre -1 e 1.
+* **`kh` crítico:** valor que dá FS = 1, com `kv = λ·kh` e `λ` informado (padrão: 0). Com FS = 1, `m_α` não depende do sismo e as somas são lineares em `kh`; a solução é direta, sem iteração.
+* **Busca:** opção `objective = "kh"`, que procura a superfície de menor `kh` crítico, no mesmo tempo de uma busca comum. Com canto ou arco, compara com o talude reto.
+* **Sem `kh` crítico:** se o FS sem sismo for menor que 1, ou se ele não chegar a 1 com `kh < 1`, o programa informa o motivo.
+* **Restrição:** não combina com o rebaixamento em três estágios (`D028`).
+* **API:** campos opcionais `kv` em `/analyze`, `/search` e `/search/auto`; `critical_kh` e `kv_ratio` em `/analyze`; `objective` e `kv_ratio` em `search`.
+* **Validação do `kh` crítico:** Loukidis et al. (2003), 2D, círculos pelo pé: `0.426` e `0.127`, contra `0.432` e `0.132`. O valor publicado é de Spencer; o Bishop do Slide também dá FS pouco abaixo de 1 com ele (`0.991` e `0.987`).
+* **Validação do `kv`:** equivalência com `γ(1+kv)` e `kh/(1+kv)`; integração numérica independente em 3D; Sahoo e Shukla (2019), 2D, com `kh = 0,1` e `kv = 0,05` para baixo, `1.11`, contra `1.09` (ábaco) e `1.084` (Plaxis).
+* **Casos descartados de Sahoo e Shukla:** com `kv` para cima, o Plaxis dá `1.034`, e um cálculo de Bishop independente, `1.17`; com `kh = 0,5`, o ábaco dá `0.844`, e esse cálculo, `0.71`. A causa não foi identificada.
+* **Lacuna:** não foi encontrado caso 3D publicado com `kv` e superfície com dados completos.

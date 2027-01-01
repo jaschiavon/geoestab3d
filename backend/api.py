@@ -24,11 +24,11 @@ from backend.models import (
     SurchargeParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
-from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid
+from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.10.0",
+    version="0.11.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -118,6 +118,8 @@ class SurchargeRequest(BaseModel):
 
 
 KH_FIELD = Field(0.0, ge=0, lt=1, description="Coeficiente sísmico horizontal (análise pseudoestática)")
+KV_FIELD = Field(0.0, gt=-1, lt=1, description="Coeficiente sísmico vertical, positivo para baixo")
+KV_RATIO_FIELD = Field(0.0, ge=-1, le=1, description="Relação kv/kh usada no kh crítico")
 
 
 class GridRequest(BaseModel):
@@ -156,7 +158,10 @@ class AnalyzeRequest(BaseModel):
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
     kh: float = KH_FIELD
+    kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
+    critical_kh: bool = Field(False, description="Calcula também o kh que leva esta superfície a FS = 1")
+    kv_ratio: float = KV_RATIO_FIELD
     include_didactic: bool = Field(False, description="Retorna payload didático completo por coluna")
     fs_init: float = Field(1.0, gt=0, description="Chute inicial para o Fator de Segurança")
     tol: float = Field(1e-4, gt=0, description="Tolerância de convergência")
@@ -177,6 +182,13 @@ class IterationOut(BaseModel):
     damping_used: float
 
 
+class CriticalSeismicOut(BaseModel):
+    kh: Optional[float] = Field(None, description="kh crítico; nulo se não houver")
+    kv: Optional[float] = None
+    kv_ratio: float
+    message: Optional[str] = Field(None, description="Motivo, quando kh é nulo")
+
+
 class AnalyzeResponse(BaseModel):
     fs: float
     converged: bool
@@ -191,6 +203,7 @@ class AnalyzeResponse(BaseModel):
     history: List[IterationOut]
     didactic: Optional[dict] = None
     stages: Optional[dict] = Field(None, description="FS de cada estágio (só em 'drawdown_staged')")
+    critical_seismic: Optional[CriticalSeismicOut] = Field(None, description="Só com critical_kh")
 
 
 class SearchRequest(BaseModel):
@@ -207,6 +220,7 @@ class SearchRequest(BaseModel):
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
     kh: float = KH_FIELD
+    kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
@@ -225,6 +239,8 @@ class AutoSearchOptions(BaseModel):
     z0_max: Optional[float] = None
     z_low_min: Optional[float] = Field(None, description="Cota mínima da superfície (ex.: topo rochoso) [m]")
     z_low_max: Optional[float] = None
+    objective: Literal["fs", "kh"] = Field("fs", description="Menor FS ou menor kh crítico (FS = 1)")
+    kv_ratio: float = KV_RATIO_FIELD
 
 
 class AutoSearchRequest(BaseModel):
@@ -234,6 +250,7 @@ class AutoSearchRequest(BaseModel):
     layers: Optional[List[SoilLayerRequest]] = None
     pore_pressure: Optional[PorePressureRequest] = None
     kh: float = KH_FIELD
+    kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
@@ -256,6 +273,8 @@ class SurfaceCandidateOut(BaseModel):
     total_volume: float
     nx: Optional[int] = None
     ny: Optional[int] = None
+    kh_critical: Optional[float] = None
+    kv_critical: Optional[float] = None
 
 
 class SearchResponse(BaseModel):
@@ -350,7 +369,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.10.0"}
+    return {"status": "ok", "version": "0.11.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -387,6 +406,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 include_didactic=req.include_didactic,
                 kh=req.kh,
                 surcharge=surcharge,
+                kv=req.kv,
             )
         else:
             ellipsoid = EllipsoidSurface(
@@ -413,6 +433,13 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 include_didactic=req.include_didactic,
                 kh=req.kh,
                 surcharge=surcharge,
+                kv=req.kv,
+            )
+        critical = None
+        if req.critical_kh:
+            critical = solve_critical_kh(
+                slope, soil, sphere if req.surface.type == "sphere" else ellipsoid, grid,
+                layers=layers, pore_pressure=pp, surcharge=surcharge, kv_ratio=req.kv_ratio,
             )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -431,6 +458,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
         history=[IterationOut(**vars(rec)) for rec in result.history],
         didactic=result.didactic,
         stages=result.stages,
+        critical_seismic=CriticalSeismicOut(**vars(critical)) if critical else None,
     )
 
 
@@ -465,6 +493,7 @@ def search(req: SearchRequest) -> SearchResponse:
             max_iter=req.max_iter,
             kh=req.kh,
             surcharge=surcharge,
+            kv=req.kv,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -488,6 +517,7 @@ def search_auto(req: AutoSearchRequest) -> SearchResponse:
             max_iter=req.max_iter,
             kh=req.kh,
             surcharge=_to_domain_surcharge(req.surcharge),
+            kv=req.kv,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
