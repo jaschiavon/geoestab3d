@@ -8,6 +8,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 * **O usuário é acionado apenas para:**
   1. **Decisões** (plano e escopo de etapa, escolhas técnicas, aprovação de PR);
   2. **Ações externas** que o assistente não consegue executar (ex.: configurações da conta GitHub).
+* **Links diretos:** sempre que pedir ao usuário para criar, abrir, aprovar ou conferir algo, o assistente inclui o link de acesso direto na mesma mensagem, já preenchido quando possível (ex.: PR, criação de tag, site em produção).
 
 ## Ciclo de cada etapa
 1. Abrir uma sessão nova (para economizar tokens) e ler `PIPELINE.md`, `ESTADO.md` e `DECISOES.md` em `docs/`, na `main` atualizada.
