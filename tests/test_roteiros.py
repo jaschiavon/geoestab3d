@@ -324,7 +324,32 @@ def test_exemplo_17_cone():
     assert min(convexos + concavos) > reto
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14)])
+def test_exemplo_18_kh_critico():
+    e, texto = EXEMPLOS[18]["entradas"], secao(18)
+
+    def critico(razao, **extra):
+        return run("analyze", {**e, **extra, "kh": None, "critical_kh": True, "kv_ratio": razao})["critical_seismic"]["kh"]
+
+    def busca(**extra):
+        caso = {**e, **extra, "kh": None, "search": {"objective": "kh"}}
+        return run("search_auto", caso)["critical"]["kh_critical"]
+
+    def fs(base=e, **extra):
+        return run("analyze", {**base, **extra})["fs"]
+
+    assert f"Sem sismo, FS = {fs(kh=None):.4f}. O `kh` crítico desta superfície é {critico(0):.4f}" in texto
+    seco, com_ru = busca(), busca(pore_pressure={"mode": "ru", "ru": 0.5})
+    assert f"kh = {seco:.4f}. Repita com `ru = 0.5`: kh = {com_ru:.4f}" in texto
+    assert f"| Seco | 0.432 | 0.426 | {seco:.3f} |" in texto and f"| 0.132 | 0.127 | {com_ru:.3f} |" in texto
+    assert lista(min(critico(r), critico(-r)) for r in (0.25, 0.5, 1)) in texto
+    assert all(critico(-r) < critico(r) for r in (0.25, 0.5, 1))  # mais desfavorável para cima
+    assert f"FS = {fs(kv=0.1):.4f} para baixo e FS = {fs(kv=-0.1):.4f} para cima" in texto
+    um = EXEMPLOS[1]["entradas"]
+    baixo, cima = fs(um, kh=0.1, kv=0.05), fs(um, kh=0.1, kv=-0.05)
+    assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
+
+
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14)])
 def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
     """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
@@ -335,6 +360,11 @@ def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
             # única diferença esperada: a primeira camada agora vai até o terreno
             novo = run("analyze", e)
             assert abs(novo["fs"] - salvo["fs"]) > 1e-3 and "abaixo do terreno" in novo["warnings"][0]
+            continue
+        if "D032" in a["identificacao"]["titulo"]:
+            # a massa à frente do pé saiu do cálculo: o FS diminui
+            novo = run("analyze", e)
+            assert novo["fs"] < 0.95 * salvo["fs"] and "massas separadas" in novo["warnings"][-1]
             continue
         assert run("analyze", e)["fs"] == pytest.approx(salvo["fs"], abs=1e-9)
         if "fs_antes" in salvo:

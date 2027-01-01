@@ -1,7 +1,9 @@
 import React from "react";
+import { searchValue, seismicText } from "../analysis/run";
 import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
+  CriticalSeismic,
   DrawdownComparison,
   PlanShape,
   SearchResponse,
@@ -9,45 +11,41 @@ import type {
   SurfaceCandidate,
 } from "../types/geolem";
 
-interface ResultsPanelProps {
-  result: AnalyzeResponse | null;
-  drawdown: DrawdownComparison | null;
-  seismic: SeismicComparison | null;
-  /** Forma em planta das entradas que geraram o resultado. */
-  plan: PlanShape | null | undefined;
-  searchResult: SearchResponse | null;
-  onApplyCandidate: (candidate: SurfaceCandidate) => void;
-}
-
-export const ResultsPanel: React.FC<ResultsPanelProps> = ({
-  result,
-  drawdown,
-  seismic,
-  plan,
-  searchResult,
-  onApplyCandidate,
+/** Mínimos locais de uma busca, pelo FS ou pelo kh crítico. */
+const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: SurfaceCandidate) => void }> = ({
+  search,
+  onApply,
 }) => {
   const range = ([lo, hi]: [number, number]) => `${lo.toFixed(1)} a ${hi.toFixed(1)} m`;
+  const byKh = search.critical.kh_critical != null;
+  const name = byKh ? "kh crítico" : "FS";
   // ry só aparece se as superfícies não forem todas esféricas
-  const showRy = searchResult?.candidates.some((c) => c.ry !== c.rx) ?? false;
-  const searchCard = searchResult && (
+  const showRy = search.candidates.some((c) => c.ry !== c.rx);
+  return (
     <div className="card-block">
-      <h4>Superfície crítica: FS = {searchResult.critical.fs.toFixed(4)}</h4>
-      {searchResult.straight && (
+      <h4>
+        {byKh
+          ? `Menor kh crítico: ${seismicText(search.critical.kh_critical!, search.kv, 4)}`
+          : `Superfície crítica: FS = ${search.critical.fs.toFixed(4)}`}
+      </h4>
+      {!byKh && !!search.kv && (
+        <p className="example-note">Busca nos dois sentidos de kv. O menor FS é com ele para {search.kv > 0 ? "baixo" : "cima"}; a tabela é desse sentido.</p>
+      )}
+      {search.straight && (
         <div className="metrics-grid">
           <div className="metric-box">
-            <span>FS no eixo do canto ou arco</span>
-            <strong>{searchResult.critical.fs.toFixed(4)}</strong>
+            <span>{name} no eixo do canto ou arco</span>
+            <strong>{searchValue(search.critical).toFixed(4)}</strong>
           </div>
           <div className="metric-box">
-            <span>FS do talude reto de mesma seção</span>
-            <strong>{searchResult.straight.fs.toFixed(4)}</strong>
+            <span>{name} do talude reto de mesma seção</span>
+            <strong>{searchValue(search.straight).toFixed(4)}</strong>
           </div>
         </div>
       )}
-      {searchResult.warnings.length > 0 && (
+      {search.warnings.length > 0 && (
         <div className="warning-box">
-          {searchResult.warnings.map((w, i) => (
+          {search.warnings.map((w, i) => (
             <div key={i}>⚠ {w}</div>
           ))}
         </div>
@@ -56,7 +54,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         <table className="data-table">
           <thead>
             <tr>
-              <th>FS</th>
+              <th>{byKh ? "kh" : "FS"}</th>
               <th>x0</th>
               <th>z0</th>
               <th>R/rx</th>
@@ -65,15 +63,15 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
             </tr>
           </thead>
           <tbody>
-            {searchResult.candidates.map((c, idx) => (
+            {search.candidates.map((c, idx) => (
               <tr key={idx}>
-                <td><strong>{c.fs.toFixed(4)}</strong></td>
+                <td><strong>{searchValue(c).toFixed(4)}</strong></td>
                 <td>{c.x0.toFixed(2)}</td>
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
                 {showRy && <td>{c.ry.toFixed(2)}</td>}
                 <td>
-                  <button className="btn-link" onClick={() => onApplyCandidate(c)}>
+                  <button className="btn-link" onClick={() => onApply(c)}>
                     Aplicar
                   </button>
                 </td>
@@ -83,15 +81,45 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         </table>
       </div>
       <p className="example-note">
-        Mínimos locais encontrados em {searchResult.n_total} cálculos.
-        {searchResult.bounds && (
+        Mínimos locais encontrados em {search.n_total} cálculos.
+        {search.bounds && (
           <>
-            {" "}Faixa inicial: x0 de {range(searchResult.bounds.x0)}; z0 de {range(searchResult.bounds.z0)}; cota
-            mais baixa de {range(searchResult.bounds.z_low)}.
+            {" "}Faixa inicial: x0 de {range(search.bounds.x0)}; z0 de {range(search.bounds.z0)}; cota
+            mais baixa de {range(search.bounds.z_low)}.
           </>
         )}
       </p>
     </div>
+  );
+};
+
+interface ResultsPanelProps {
+  result: AnalyzeResponse | null;
+  drawdown: DrawdownComparison | null;
+  seismic: SeismicComparison | null;
+  critical: CriticalSeismic | null;
+  /** Forma em planta das entradas que geraram o resultado. */
+  plan: PlanShape | null | undefined;
+  searchResult: SearchResponse | null;
+  khSearchResult: SearchResponse | null;
+  onApplyCandidate: (candidate: SurfaceCandidate) => void;
+}
+
+export const ResultsPanel: React.FC<ResultsPanelProps> = ({
+  result,
+  drawdown,
+  seismic,
+  critical,
+  plan,
+  searchResult,
+  khSearchResult,
+  onApplyCandidate,
+}) => {
+  const searchCards = (
+    <>
+      {searchResult && <SearchCard search={searchResult} onApply={onApplyCandidate} />}
+      {khSearchResult && <SearchCard search={khSearchResult} onApply={onApplyCandidate} />}
+    </>
   );
 
   if (!result) {
@@ -100,7 +128,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         <div className="empty-state">
           Execute uma análise para visualizar o Fator de Segurança (FS), convergência e estatísticas da cunha.
         </div>
-        {searchCard}
+        {searchCards}
       </div>
     );
   }
@@ -173,7 +201,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
 
       {drawdown && !result.stages && (
         <div className="card-block">
-          <h4>Rebaixamento rápido{seismic && `, com kh = ${seismic.kh}`}</h4>
+          <h4>Rebaixamento rápido{seismic && `, com ${seismicText(seismic.kh, seismic.kv)}`}</h4>
           <div className="metrics-grid">
             <div className="metric-box">
               <span>FS antes (água em z = {drawdown.z_initial} m)</span>
@@ -199,15 +227,54 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
               <span>FS sem sismo{drawdown && " (após o rebaixamento)"}</span>
               <strong>{seismic.fs_static.toFixed(4)}</strong>
             </div>
-            <div className="metric-box">
-              <span>FS com kh = {seismic.kh}</span>
-              <strong>{result.fs.toFixed(4)}</strong>
-            </div>
+            {seismic.fs_down != null && seismic.fs_up != null ? (
+              [seismic.kv, -seismic.kv]
+                .sort((a, b) => b - a)
+                .map((kv) => (
+                  <div key={kv} className="metric-box">
+                    <span>FS com {seismicText(seismic.kh, kv)}</span>
+                    <strong>{(kv > 0 ? seismic.fs_down! : seismic.fs_up!).toFixed(4)}</strong>
+                  </div>
+                ))
+            ) : (
+              <div className="metric-box">
+                <span>FS com kh = {seismic.kh}</span>
+                <strong>{result.fs.toFixed(4)}</strong>
+              </div>
+            )}
           </div>
           <p className="example-note">
-            Variação de {((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície. Com sismo, a
-            superfície crítica pode ser outra: use a busca, que considera o kh informado.
+            Variação de {((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície
+            {seismic.kv ? `, com kv para ${seismic.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável` : ""}. Com sismo, a
+            superfície crítica pode ser outra: use a busca, que considera o sismo informado.
           </p>
+        </div>
+      )}
+
+      {critical && (
+        <div className="card-block">
+          <h4>kh crítico desta superfície</h4>
+          {critical.kh == null ? (
+            <p className="example-note">{critical.message}</p>
+          ) : (
+            <>
+              <div className="metrics-grid">
+                <div className="metric-box">
+                  <span>kh para FS = 1</span>
+                  <strong>{critical.kh.toFixed(4)}</strong>
+                </div>
+                {!!critical.kv && (
+                  <div className="metric-box">
+                    <span>kv correspondente, para {critical.kv > 0 ? "baixo" : "cima"}</span>
+                    <strong>{Math.abs(critical.kv).toFixed(4)}</strong>
+                  </div>
+                )}
+              </div>
+              <p className="example-note">
+                Outra superfície pode ter kh crítico menor: use <strong>Buscar menor kh crítico</strong>.
+              </p>
+            </>
+          )}
         </div>
       )}
 
@@ -260,7 +327,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
         </div>
       )}
 
-      {searchCard}
+      {searchCards}
     </div>
   );
 };

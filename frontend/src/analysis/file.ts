@@ -17,7 +17,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 4 (0.12.0): a sobrecarga pode ter "y_center" e "length"; "limites_busca" pode ter "try_ry_ratios".
 // 5: o talude pode ter só "profile"; modo "drawdown_staged", com "c_r" e "phi_r_deg" nos solos.
 // 6 (0.14.0): o talude pode ter "plan", com a forma em planta.
-export const FILE_VERSION = 6;
+// 7 (0.15.0): "kv" (módulo), "critical" e "kh_critico", todos opcionais.
+export const FILE_VERSION = 7;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -36,6 +37,8 @@ export interface SavedResult {
   fs_antes?: number;
   /** FS sem o sismo, quando houver kh. */
   fs_sem_sismo?: number;
+  /** kh que leva a superfície a FS = 1, quando pedido e se existir. */
+  kh_critico?: number;
 }
 
 export interface AnalysisFile {
@@ -59,6 +62,8 @@ export function normalizeCase({
   layers,
   pore_pressure: pore,
   kh,
+  kv,
+  critical,
   surcharge,
   surface,
   grid,
@@ -93,6 +98,8 @@ export function normalizeCase({
   }
   if (pore && pore.mode !== "none") out.pore_pressure = normalizePore(pore);
   if (kh) out.kh = kh;
+  if (kv) out.kv = kv;
+  if (critical) out.critical = { kv_ratio: critical.kv_ratio };
   if (surcharge?.q) {
     const { q, x_start, x_end, y_center, length } = surcharge;
     out.surcharge = { q, x_start, x_end, ...(length != null && { y_center: y_center ?? 0, length }) };
@@ -269,6 +276,15 @@ function parseSurcharge(value: unknown): SurchargeParams | undefined {
   };
 }
 
+/** Módulo do sismo vertical: o sentido não é guardado, porque o site calcula os dois. */
+function parseKv(value: unknown, path: string): number | undefined {
+  if (value == null) return undefined;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(`Arquivo inválido: "${path}" deve ser um número maior ou igual a zero.`);
+  }
+  return value;
+}
+
 function parseCase(value: unknown): CaseInputs {
   const e = dict(value, "entradas");
   const slope = dict(e.slope, "entradas.slope");
@@ -307,6 +323,11 @@ function parseCase(value: unknown): CaseInputs {
     layers,
     pore_pressure: parsePore(e.pore_pressure),
     kh: e.kh == null ? undefined : num(e, "kh", "entradas"),
+    kv: parseKv(e.kv, "entradas.kv"),
+    critical:
+      e.critical == null
+        ? undefined
+        : { kv_ratio: parseKv(dict(e.critical, "entradas.critical").kv_ratio, "entradas.critical.kv_ratio") ?? 0 },
     surcharge: parseSurcharge(e.surcharge),
     surface: {
       type,
@@ -367,6 +388,7 @@ export function parseAnalysisFile(content: string): AnalysisFile {
     result = { fs: num(r, "fs", "resultado") };
     if (r.fs_antes != null) result.fs_antes = num(r, "fs_antes", "resultado");
     if (r.fs_sem_sismo != null) result.fs_sem_sismo = num(r, "fs_sem_sismo", "resultado");
+    if (r.kh_critico != null) result.kh_critico = num(r, "kh_critico", "resultado");
   }
   return {
     formato: FILE_FORMAT,
@@ -394,6 +416,7 @@ export function compareResult(
     ["FS", saved.resultado.fs, now.fs],
     ["FS antes do rebaixamento", saved.resultado.fs_antes, now.fs_antes],
     ["FS sem sismo", saved.resultado.fs_sem_sismo, now.fs_sem_sismo],
+    ["kh crítico", saved.resultado.kh_critico, now.kh_critico],
   ];
   const diffs = pairs
     .filter(([, a, b]) => a != null && b != null && Math.abs(a - b) > 1e-4)

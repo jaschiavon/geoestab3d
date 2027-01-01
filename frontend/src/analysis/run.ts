@@ -1,0 +1,116 @@
+import type { CaseInputs } from "../examples";
+import type {
+  AnalyzeRequest,
+  AnalyzeResponse,
+  CriticalSeismic,
+  DrawdownComparison,
+  SearchRequest,
+  SearchResponse,
+  SeismicComparison,
+} from "../types/geolem";
+
+type Analyze = (req: AnalyzeRequest) => Promise<AnalyzeResponse>;
+type Search = (req: SearchRequest) => Promise<SearchResponse>;
+
+export interface CaseRun {
+  /** No sentido de kv que dá o menor FS. */
+  result: AnalyzeResponse;
+  drawdown: DrawdownComparison | null;
+  seismic: SeismicComparison | null;
+  critical: CriticalSeismic | null;
+}
+
+/** O kv da tela é um módulo: calcula-se com ele para baixo (+) e para cima (−). */
+const directions = (kv: number | undefined) => (kv ? [kv, -kv] : [0]);
+
+/** O mais desfavorável: menor kh crítico ou, sem nenhum, o motivo. */
+export function governingCritical(options: CriticalSeismic[]): CriticalSeismic | null {
+  const found = options.filter((c) => c.kh != null).sort((a, b) => a.kh! - b.kh!);
+  return found[0] ?? options[0] ?? null;
+}
+
+/** Calcula o caso e as comparações (antes do rebaixamento, sem sismo, kh crítico), na mesma superfície. */
+export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise<CaseRun> {
+  const { critical: request, ...base } = inputs;
+  const worst = async (req: CaseInputs, include_didactic: boolean) => {
+    const all: Array<{ kv: number; res: AnalyzeResponse }> = [];
+    for (const kv of directions(req.kv)) {
+      all.push({ kv, res: await analyze({ ...req, kv: kv || undefined, include_didactic }) });
+    }
+    return { all, min: all.reduce((a, b) => (b.res.fs < a.res.fs ? b : a)) };
+  };
+
+  const main = await worst(base, true);
+  const result = main.min.res;
+  const pore = base.pore_pressure;
+  const levels = { z_initial: pore?.z_water ?? 0, z_final: pore?.z_drawdown ?? 0 };
+  let drawdown: DrawdownComparison | null = null;
+  if (pore?.mode === "drawdown") {
+    const before = await worst({ ...base, pore_pressure: { ...pore, mode: "piezometric", water_profile: null } }, false);
+    drawdown = { ...levels, fs_initial: before.min.res.fs };
+  } else if (pore?.mode === "drawdown_staged" && result.stages) {
+    drawdown = { ...levels, fs_initial: result.stages.fs_before };
+  }
+
+  const still: CaseInputs = { ...base, kh: undefined, kv: undefined };
+  let seismic: SeismicComparison | null = null;
+  if (base.kh || base.kv) {
+    const fs_static = (await analyze({ ...still, include_didactic: false })).fs;
+    seismic = { kh: base.kh ?? 0, kv: main.min.kv, fs_static };
+    if (base.kv) {
+      seismic.fs_down = main.all[0].res.fs;
+      seismic.fs_up = main.all[1].res.fs;
+    }
+  }
+
+  let critical: CriticalSeismic | null = null;
+  if (request) {
+    const options: CriticalSeismic[] = [];
+    for (const kv_ratio of directions(request.kv_ratio)) {
+      const res = await analyze({ ...still, critical_kh: true, kv_ratio, include_didactic: false });
+      if (res.critical_seismic) options.push(res.critical_seismic);
+    }
+    critical = governingCritical(options);
+  }
+  return { result, drawdown, seismic, critical };
+}
+
+/** Valor minimizado: o kh crítico, se for esse o objetivo, ou o FS. */
+export const searchValue = (c: SearchResponse["critical"]) => c.kh_critical ?? c.fs;
+
+/** Busca nos dois sentidos de kv e fica com a mais desfavorável. `kv` e `kv_ratio` são módulos. */
+export async function searchCase(req: SearchRequest, search: Search): Promise<SearchResponse> {
+  const byKh = req.search.objective === "kh";
+  const options: SearchResponse[] = [];
+  const errors: unknown[] = [];
+  for (const kv of directions(byKh ? req.search.kv_ratio : req.kv)) {
+    try {
+      const res = await search(
+        byKh ? { ...req, search: { ...req.search, kv_ratio: kv } } : { ...req, kv: kv || undefined }
+      );
+      options.push({ ...res, kv: byKh ? res.critical.kv_critical ?? 0 : kv });
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  if (!options.length) throw errors[0];
+  const best = options.reduce((a, b) => (searchValue(b.critical) < searchValue(a.critical) ? b : a));
+  // com canto ou arco, o talude reto pode ser mais crítico no outro sentido
+  const straight = options
+    .map((o) => o.straight)
+    .reduce((a, b) => (a && b ? (searchValue(b) < searchValue(a) ? b : a) : a ?? b), null);
+  const warnings = [...best.warnings];
+  if (straight && straight !== best.straight) {
+    warnings.push(`O menor ${byKh ? "kh crítico" : "FS"} do talude reto (${searchValue(straight).toFixed(4)}) é com kv no outro sentido.`);
+  }
+  if (errors.length) {
+    warnings.push(`Um dos sentidos de kv não teve resultado: ${errors[0] instanceof Error ? errors[0].message : errors[0]}`);
+  }
+  return { ...best, straight, warnings };
+}
+
+/** Ex.: "kh = 0.1 e kv = 0.05 (para cima)". */
+export function seismicText(kh: number, kv = 0, digits?: number): string {
+  const f = (v: number) => (digits == null ? String(v) : v.toFixed(digits));
+  return `kh = ${f(kh)}${kv ? ` e kv = ${f(Math.abs(kv))} (para ${kv > 0 ? "baixo" : "cima"})` : ""}`;
+}

@@ -101,6 +101,11 @@ export interface AnalyzeRequest {
   pore_pressure?: PorePressureParams;
   /** Coeficiente sísmico horizontal. */
   kh?: number;
+  /** Coeficiente sísmico vertical, positivo para baixo. */
+  kv?: number;
+  /** Pede também o kh que leva a FS = 1, com kv = kv_ratio · kh. */
+  critical_kh?: boolean;
+  kv_ratio?: number;
   surcharge?: SurchargeParams;
   include_didactic: boolean;
   fs_init?: number;
@@ -167,7 +172,8 @@ export interface DidacticColumn {
   water_resisting?: number;
   surcharge_load?: number;
   seismic_driving?: number;
-  /** Só vem preenchida na análise com sismo. */
+  seismic_vertical?: number;
+  /** Só vem preenchida na análise com sismo horizontal. */
   z_cg?: number | null;
   u?: number;
   cohesion?: number;
@@ -204,6 +210,18 @@ export interface AnalyzeResponse {
   didactic?: DidacticPayload | null;
   /** Só no rebaixamento em três estágios. */
   stages?: DrawdownStages | null;
+  /** Só com critical_kh. */
+  critical_seismic?: CriticalSeismic | null;
+}
+
+/** Sismo que leva a superfície a FS = 1. */
+export interface CriticalSeismic {
+  /** null se não houver kh crítico; `message` diz por quê. */
+  kh: number | null;
+  /** Positivo para baixo. */
+  kv: number | null;
+  kv_ratio: number;
+  message?: string | null;
 }
 
 /** Condição antes do rebaixamento, para a mesma superfície e malha do resultado. */
@@ -216,7 +234,12 @@ export interface DrawdownComparison {
 /** FS sem o sismo, para a mesma superfície e malha do resultado. */
 export interface SeismicComparison {
   kh: number;
+  /** No sentido que dá o menor FS: positivo para baixo, 0 sem sismo vertical. */
+  kv: number;
   fs_static: number;
+  /** FS com kv para baixo e para cima. */
+  fs_down?: number;
+  fs_up?: number;
 }
 
 /** Limites opcionais da busca; os omitidos são calculados pela geometria do talude. */
@@ -243,10 +266,14 @@ export interface SearchRequest {
     ry_ratio?: number;
     rz_ratio?: number;
     y0?: number;
+    /** "kh": procura o menor kh crítico (FS = 1) no lugar do menor FS. */
+    objective?: "fs" | "kh";
+    kv_ratio?: number;
   };
   layers?: SoilLayer[];
   pore_pressure?: PorePressureParams;
   kh?: number;
+  kv?: number;
   surcharge?: SurchargeParams;
 }
 
@@ -267,6 +294,9 @@ export interface SurfaceCandidate {
   /** Malha usada na busca. */
   nx?: number | null;
   ny?: number | null;
+  /** Só na busca do kh crítico. */
+  kh_critical?: number | null;
+  kv_critical?: number | null;
 }
 
 export interface SearchResponse {
@@ -279,6 +309,8 @@ export interface SearchResponse {
   bounds?: Record<"x0" | "z0" | "z_low", [number, number]> | null;
   /** Mínimo do talude reto de mesma seção; só com canto ou arco em planta. */
   straight?: SurfaceCandidate | null;
+  /** kv do sentido mais desfavorável, positivo para baixo (preenchido em analysis/run.ts). */
+  kv?: number;
 }
 
 export interface SceneVisibility {

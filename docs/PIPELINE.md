@@ -60,12 +60,12 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **12.2** Buscas, API e cálculo no navegador, com comparação com o talude reto de mesma seção (implementada).
   * **12.3** Site (painel e cena 3D), arquivo JSON (formato 6) e relatório (implementada).
   * **12.4** Roteiro 17 (cone de Huang et al., 2002) e documentos (implementada).
-* **Etapa 13 (`etapa-13`) — Em andamento:** Sismo vertical, `kh` crítico e correção dos taludes íngremes.
+* **Etapa 13 (`etapa-13`) — Implementada, aguardando a incorporação à `main`:** Sismo vertical, `kh` crítico e correção dos taludes íngremes.
   * **13.1** Massas separadas à frente do pé fora do cálculo, nas análises e nas buscas (implementada).
   * **13.2** Sismo vertical (`kv`) no núcleo, nas buscas, na API e no cálculo no navegador (implementada).
   * **13.3** `kh` crítico (FS = 1), de uma superfície e na busca (implementada).
-  * **13.4** Site (painel e resultados), arquivo JSON (formato 7) e relatório.
-  * **13.5** Roteiro com Loukidis et al. (2003) e documentos.
+  * **13.4** Site (painel e resultados), arquivo JSON (formato 7) e relatório (implementada).
+  * **13.5** Roteiro 18 (Loukidis et al., 2003) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 e 13, a fazer por decisão do usuário. A ordem não está definida.

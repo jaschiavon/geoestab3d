@@ -35,6 +35,12 @@ interface ParameterPanelProps {
   /** null = sem sismo. */
   kh: number | null;
   onKhChange: (val: number | null) => void;
+  /** Módulo; só vale com o sismo ligado. */
+  kv: number;
+  onKvChange: (val: number) => void;
+  /** Relação kv/kh do kh crítico, em módulo; null = não calcular. */
+  criticalRatio: number | null;
+  onCriticalRatioChange: (val: number | null) => void;
   /** null = sem sobrecarga. */
   surcharge: SurchargeParams | null;
   onSurchargeChange: (val: SurchargeParams | null) => void;
@@ -50,6 +56,7 @@ interface ParameterPanelProps {
   onLoadExample: (example: Example) => void;
   onAnalyze: () => void;
   onSearch: () => void;
+  onSearchKh: () => void;
 }
 
 /** c_R e φ_R, no rebaixamento em três estágios. Em branco, o solo é drenante. */
@@ -105,6 +112,11 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   porePressure,
   onPorePressureChange,
   kh,
+  kv,
+  onKvChange,
+  criticalRatio,
+  onCriticalRatioChange,
+  onSearchKh,
   onKhChange,
   surcharge,
   onSurchargeChange,
@@ -551,10 +563,38 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           <span>Sismo pseudoestático</span>
         </label>
         {kh != null && (
-          <label className="field mt-6">
-            <span>Coeficiente horizontal kh</span>
-            <input type="number" step="0.05" min="0" max="0.95" value={kh} onChange={(e) => onKhChange(num(e))} />
-          </label>
+          <>
+            <div className="grid-2 mt-6">
+              <label className="field">
+                <span>Horizontal kh</span>
+                <input type="number" step="0.05" min="0" max="0.95" value={kh} onChange={(e) => onKhChange(num(e))} />
+              </label>
+              <label className="field">
+                <span>Vertical kv</span>
+                <input type="number" step="0.05" min="0" max="0.95" value={kv} onChange={(e) => onKvChange(Math.abs(num(e)))} />
+              </label>
+            </div>
+            {kv > 0 && <p className="example-note">O kv é calculado para baixo e para cima; vale o menor FS.</p>}
+          </>
+        )}
+        <label className="toggle-inline mt-6">
+          <input
+            type="checkbox"
+            checked={criticalRatio != null}
+            onChange={(e) => onCriticalRatioChange(e.target.checked ? 0 : null)}
+          />
+          <span>Calcular o kh crítico (FS = 1)</span>
+        </label>
+        {criticalRatio != null && (
+          <>
+            <label className="field mt-6">
+              <span>Relação kv/kh</span>
+              <input type="number" step="0.1" min="0" max="1" value={criticalRatio} onChange={(e) => onCriticalRatioChange(Math.abs(num(e)))} />
+            </label>
+            <p className="example-note">
+              Não depende do kh informado acima. Com kv/kh maior que 0, vale o sentido mais desfavorável.
+            </p>
+          </>
         )}
         <label className="toggle-inline mt-6">
           <input
@@ -749,6 +789,11 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
         <button className="btn-secondary" disabled={loading} onClick={onSearch}>
           Buscar superfície crítica
         </button>
+        {criticalRatio != null && (
+          <button className="btn-secondary" disabled={loading} onClick={onSearchKh}>
+            Buscar menor kh crítico
+          </button>
+        )}
       </div>
     </aside>
   );

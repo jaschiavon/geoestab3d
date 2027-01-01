@@ -19,6 +19,8 @@ interface SlopeScene3DProps {
   layers: SoilLayer[];
   porePressure: PorePressureParams;
   kh: number | null;
+  /** No sentido mais desfavorável, positivo para baixo. */
+  kv: number;
   surcharge: SurchargeParams | null;
   columns: DidacticColumn[];
   selectedColumnIndex: number | null;
@@ -62,6 +64,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   layers,
   porePressure,
   kh,
+  kv,
   surcharge,
   columns,
   selectedColumnIndex,
@@ -503,9 +506,11 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       }
     }
-    if (visibility.loads && kh) {
+    if (visibility.loads && (kh || kv)) {
       const origin = new THREE.Vector3(xCrest, zCrest + 3.5, 0);
-      group.add(new THREE.ArrowHelper(new THREE.Vector3(-1, 0, 0), origin, 5, 0xc084fc, 1, 0.6));
+      const length = 5 * Math.hypot(kh ?? 0, kv) / Math.max(kh ?? 0, Math.abs(kv));
+      const direction = new THREE.Vector3(-(kh ?? 0), -kv, 0).normalize();
+      group.add(new THREE.ArrowHelper(direction, origin, length, 0xc084fc, 1, 0.6));
     }
 
     // 4. Failure surface (sphere / ellipsoid wireframe)
@@ -585,7 +590,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, surcharge, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, kv, surcharge, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
 
   if (noWebGL) {
     return (
@@ -616,7 +621,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             .slice(0, LAYER_COLORS.length)
             .map((l, i) => <span key={i}><i style={{ background: layerColor(i) }} /> {l.name}</span>)}
         {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
-        {visibility.loads && !!kh && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
+        {visibility.loads && (!!kh || !!kv) && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
         <span className="legend-hint">Clique em uma coluna para inspecionar</span>
       </div>

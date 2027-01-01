@@ -2,6 +2,7 @@ import type { CaseInputs } from "../examples";
 import type {
   UndrainedEnvelope,
   AnalyzeResponse,
+  CriticalSeismic,
   DrawdownComparison,
   SearchLimits,
   SearchOptions,
@@ -23,8 +24,11 @@ export interface ReportData {
   result: AnalyzeResponse;
   drawdown: DrawdownComparison | null;
   seismic: SeismicComparison | null;
+  critical: CriticalSeismic | null;
   /** Só quando a busca foi feita com as entradas atuais. */
   search: SearchResponse | null;
+  /** Busca do kh crítico, nas mesmas condições. */
+  khSearch: SearchResponse | null;
   limits: SearchOptions;
   /** PNG da cena 3D; null sem WebGL. */
   image: string | null;
@@ -43,7 +47,7 @@ const pointsText = (points: Array<[number, number]>) =>
   [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
 
 export function inputRows(inputs: CaseInputs): Row[] {
-  const { slope, soil, layers, pore_pressure: p, kh, surcharge: q, surface: s, grid } = inputs;
+  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, surface: s, grid } = inputs;
   const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
     slope.profile
@@ -84,7 +88,10 @@ export function inputRows(inputs: CaseInputs): Row[] {
     rows.push(["Poropressão", `Nível d'água horizontal em z = ${p.z_water} m; γw = ${p.gamma_water} kN/m³`]);
   }
 
-  if (kh) rows.push(["Sismo", `Pseudoestático: kh = ${kh}`]);
+  if (kh || kv) {
+    rows.push(["Sismo", `Pseudoestático: kh = ${kh ?? 0}${kv ? `; kv = ${kv}, calculado para baixo e para cima` : ""}`]);
+  }
+  if (critical) rows.push(["kh crítico", `Calculado com kv/kh = ${critical.kv_ratio}`]);
   if (q?.q) {
     const inY = q.length != null ? `; comprimento de ${q.length} m, com centro em y = ${q.y_center ?? 0} m` : "";
     rows.push(["Sobrecarga", `q = ${q.q} kPa na crista, de x = ${q.x_start} m a x = ${q.x_end} m${inY}`]);
@@ -120,7 +127,7 @@ export function limitsText(limits: SearchLimits): string {
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
-  const { layers, pore_pressure: p, kh, surcharge, surface } = inputs;
+  const { layers, pore_pressure: p, kh, kv, critical, surcharge, surface } = inputs;
   const { plan } = inputs.slope;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
@@ -165,13 +172,18 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
       "Rebaixamento rápido em três estágios (Duncan, Wright e Wong, 1990), com níveis horizontais antes e depois. Os solos com c_R e φ_R usam a menor entre a resistência não drenada e a drenada; os demais são tratados como drenantes, com a poropressão do nível final."
     );
   }
-  if (kh) {
+  if (kh || kv) {
     out.push(
-      `Sismo pseudoestático: força horizontal kh·W no centro de gravidade de cada coluna${surcharge?.q ? " e kh·Q na sobrecarga" : ""}, no sentido do deslizamento. Sem componente vertical, sem variação da poropressão e sem perda de resistência do solo.`
+      `Sismo pseudoestático: ${kh ? "força horizontal kh·W" : "só a componente vertical"}, no centro de gravidade de cada coluna${surcharge?.q ? (kh ? " e kh·Q na sobrecarga" : " e na sobrecarga") : ""}${kh ? ", no sentido do deslizamento" : ""}. ${kv ? "Força vertical kv·W, com a sobrecarga incluída, nos dois sentidos; vale o menor FS" : "Sem componente vertical"}, sem variação da poropressão e sem perda de resistência do solo.`
     );
     if (p?.mode === "piezometric" || p?.mode === "drawdown") {
       out.push("O sismo age no peso total do solo. A pressão hidrodinâmica da água externa não é considerada.");
     }
+  }
+  if (critical) {
+    out.push(
+      `kh crítico: valor que leva a superfície a FS = 1 no método de Bishop${critical.kv_ratio ? ", com o sentido de kv mais desfavorável" : ", sem sismo vertical"}. Não indica o deslocamento do talude.`
+    );
   }
   if (surcharge?.q) {
     out.push(

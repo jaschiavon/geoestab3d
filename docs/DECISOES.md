@@ -278,3 +278,12 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Validação do `kv`:** equivalência com `γ(1+kv)` e `kh/(1+kv)`; integração numérica independente em 3D; Sahoo e Shukla (2019), 2D, com `kh = 0,1` e `kv = 0,05` para baixo, `1.11`, contra `1.09` (ábaco) e `1.084` (Plaxis).
 * **Casos descartados de Sahoo e Shukla:** com `kv` para cima, o Plaxis dá `1.034`, e um cálculo de Bishop independente, `1.17`; com `kh = 0,5`, o ábaco dá `0.844`, e esse cálculo, `0.71`. A causa não foi identificada.
 * **Lacuna:** não foi encontrado caso 3D publicado com `kv` e superfície com dados completos.
+
+### D034 — Sismo vertical e `kh` crítico no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D033.
+* **Sentido de `kv` (escolha do usuário):** o painel recebe o módulo. O site calcula para baixo e para cima, mostra os dois valores e adota o menor FS. O sentido mais desfavorável muda com o solo: para cima no Exemplo 18, para baixo no Exemplo 1. As buscas também são feitas nos dois sentidos, o que dobra o tempo.
+* **`kh` crítico:** opção à parte do sismo informado, com a relação `kv/kh`. Mostra o valor da superfície e tem busca própria. O resultado de cada busca fica na tela ao lado do da outra.
+* **Código:** a escolha do sentido fica em `frontend/src/analysis/run.ts`, com testes, e vale para o cálculo no navegador e para a API.
+* **Arquivo:** formato `7`, com `kv` (módulo), `critical` (`kv_ratio`) e `kh_critico`, todos opcionais. Os formatos `1` a `6` continuam abrindo. A versão 0.14.0 recusa o formato `7`.
+* **Testes:** `tests/fixtures/analises-0.14.0.json` guarda 14 análises geradas pelo código da tag `etapa-12`. Uma delas é afetada pela `D032` e confere o aviso de FS diferente.
