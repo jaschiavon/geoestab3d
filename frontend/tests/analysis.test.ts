@@ -63,7 +63,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 8)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 9)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -261,7 +261,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 7);
+  assert.equal(file.versao_formato, 8);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -355,6 +355,55 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
   assert.equal(inputRows(base).length, 5);
   assert.ok(assumptions(inputs, false).some((a) => a.includes("kh·Q")));
   assert.ok(!assumptions(base, false).some((a) => /sismo|Sobrecarga/i.test(a)));
+});
+
+const fraca = exemplos.find((e: any) => e.id === 19).entradas;
+
+test("limite inferior: salva, abre, compara e entra no relatório", () => {
+  const top_profile = [[0, -1], [20, 2.5]];
+  const porPontos = { ...fraca, bedrock: { z_top: -5, top_profile } };
+  // só o modo em uso vai para o arquivo
+  assert.deepEqual(parseAnalysisFile(save(porPontos)).entradas.bedrock, { top_profile });
+  assert.deepEqual(parseAnalysisFile(save(fraca)).entradas.bedrock, { z_top: -0.91 });
+  assert.ok(!sameCase(fraca, { ...fraca, bedrock: undefined }));
+  assert.ok(!sameCase(fraca, { ...fraca, bedrock: { z_top: -1 } }));
+  assert.ok(sameCase(porPontos, { ...porPontos, bedrock: { top_profile } }));
+
+  const rows = Object.fromEntries(inputRows(fraca));
+  assert.match(rows["Limite inferior"], /horizontal em z = -0\.91 m/);
+  assert.match(rows["Malha"], /linha de corte/);
+  assert.match(Object.fromEntries(inputRows(porPontos))["Limite inferior"], /\(0; -1\), \(20; 2\.5\)/);
+  assert.ok(assumptions(fraca, true).some((a) => a.includes("limite inferior")));
+  assert.ok(assumptions(fraca, true).some((a) => a.includes("mais fino)")));
+  const sem = exemplos[0].entradas;
+  assert.ok(!("Limite inferior" in Object.fromEntries(inputRows(sem))));
+  assert.ok(!assumptions(sem, true).some((a) => /limite inferior|rocha/.test(a)));
+  assert.match(assumptions(sem, true).at(-1)!, /mínima de 0,1·H\. Os valores/);
+});
+
+test("as faixas das camadas terminam no limite inferior", () => {
+  const bands = layerBands(fraca.slope, fraca.layers, -10, 40, -8, [[0, fraca.bedrock.z_top]]);
+  const weak = bands.filter((b) => b.layer === 1);
+  assert.ok(weak.length > 0 && weak.every((b) => b.top[0] === -0.61 && b.bottom[0] === -0.91));
+  // sem ele, a última camada vai até o fundo do desenho
+  assert.ok(layerBands(fraca.slope, fraca.layers, -10, 40, -8).some((b) => b.layer === 1 && b.bottom[0] === -8));
+});
+
+test("recusa limite inferior inválido", () => {
+  for (const bedrock of [{}, { z_top: "1" }, { top_profile: [[0, 1]] }, { top_profile: [[0, 1], [2]] }, [1]]) {
+    assert.throws(() => parseAnalysisFile(edited((f) => (f.entradas.bedrock = bedrock), fraca)), /entradas\.bedrock/);
+  }
+});
+
+test("abre os arquivos salvos na versão 0.16.0", () => {
+  const files = fixture("0.16.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 7);
+    assert.equal(file.entradas.bedrock, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+  }
 });
 
 test("avisa quando o FS recalculado difere do salvo", () => {

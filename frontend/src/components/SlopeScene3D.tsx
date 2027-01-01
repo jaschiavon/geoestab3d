@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { layerBands, layerTops, orderLayers, profileAt } from "../analysis/layers";
 import { drawdownLine, planGeometry, slopeShape } from "../analysis/slope";
 import type {
+  BedrockParams,
   DidacticColumn,
   PorePressureParams,
   SceneVisibility,
@@ -22,6 +23,7 @@ interface SlopeScene3DProps {
   /** No sentido mais desfavorável, positivo para baixo. */
   kv: number;
   surcharge: SurchargeParams | null;
+  bedrock: BedrockParams | null;
   columns: DidacticColumn[];
   selectedColumnIndex: number | null;
   onSelectColumn: (index: number | null) => void;
@@ -54,6 +56,7 @@ function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: numbe
 const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
+const BEDROCK_COLOR = "#a8a29e";
 const layerColor = (idx: number) => LAYER_COLORS[idx % LAYER_COLORS.length];
 const PLAN_CELLS = [110, 72] as const; // divisões em x e em y do terreno com canto ou arco
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
@@ -66,6 +69,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   kh,
   kv,
   surcharge,
+  bedrock,
   columns,
   selectedColumnIndex,
   onSelectColumn,
@@ -255,7 +259,12 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       points[points.length - 1][0],
       slope.plan ? Math.min(crestSide + 4, xCrest + 2.5 * yHalfWidth) : 0
     );
-    const zBottom = zBase - 6;
+    /** Cota do limite inferior em x; -Infinity sem ele. */
+    const rockLine: Array<[number, number]> | null = bedrock
+      ? bedrock.top_profile?.length ? [...bedrock.top_profile].sort((a, b) => a[0] - b[0]) : [[xToe, bedrock.z_top ?? 0]]
+      : null;
+    const rockAt = (x: number) => (rockLine ? profileAt(x, rockLine) : -Infinity);
+    const zBottom = Math.min(zBase - 6, ...(rockLine ?? []).map((p) => p[1] - 2));
     const ground = (x: number, y: number) => profileAt(section(x, y), points);
 
     /** Superfície z(x, y) em malha regular; `keep` descarta as células sem interesse. */
@@ -402,7 +411,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       };
       // as duas laterais são iguais, por simetria
       const sideSlope = slope.plan ? { profile: sideProfile(yHalfWidth) } : slope;
-      const bands = layerBands(sideSlope, layers, xLeft, xRight, zBottom);
+      const bands = layerBands(sideSlope, layers, xLeft, xRight, zBottom, rockLine);
       const ordered = orderLayers(layers);
       const side = yHalfWidth + 0.03; // fora do terreno, para as faces não se confundirem
       layers.forEach((_, idx) => {
@@ -418,7 +427,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
           if (idx === 0) return; // aflora em toda parte
           const top = (x: number) => layerTops(x, ordered)[idx];
           const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-          addGrid((x, y) => Math.min(top(x), ground(x, y)), mat, (x, y) => top(x) < ground(x, y) - 1e-6);
+          addGrid((x, y) => Math.min(top(x), ground(x, y)), mat, (x, y) => top(x) < ground(x, y) - 1e-6 && top(x) > rockAt(x));
           return;
         }
         const tops = own
@@ -428,6 +437,30 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
           ]);
         addQuads(tops, color, 0.22);
       });
+    }
+
+    // Limite inferior: plano no interior do talude e faixa até o fundo nas duas laterais
+    if (visibility.layers && rockLine) {
+      const top = (x: number, y: number) => Math.min(rockAt(x), ground(x, y));
+      const mat = new THREE.MeshBasicMaterial({ color: BEDROCK_COLOR, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
+      addGrid(top, mat, (x, y) => rockAt(x) < ground(x, y) - 1e-6);
+      const lineMat = new THREE.LineBasicMaterial({ color: BEDROCK_COLOR });
+      for (const y of [yHalfWidth, -yHalfWidth]) {
+        const xs = [
+          ...sideProfile(y).map((p) => p[0]),
+          ...[...points, ...rockLine].map((p) => p[0]).filter((x) => x > xLeft && x < xRight),
+        ].sort((a, b) => a - b);
+        const face = new THREE.Shape();
+        face.moveTo(xLeft, zBottom);
+        for (const x of xs) face.lineTo(x, top(x, y));
+        face.lineTo(xRight, zBottom);
+        face.closePath();
+        const mesh = new THREE.Mesh(new THREE.ShapeGeometry(face), mat);
+        mesh.position.z = -y - Math.sign(y) * 0.05; // fora do terreno e das camadas
+        group.add(mesh);
+        const edge = xs.map((x) => new THREE.Vector3(x, top(x, y), -y - Math.sign(y) * 0.06));
+        group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge), lineMat));
+      }
     }
 
     // 3. Water table: faixas entre os pontos do perfil, prolongado na horizontal até as bordas
@@ -521,6 +554,14 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       const sphereGeo = new THREE.SphereGeometry(1, 28, 20, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
       // Geo (x, y, z) -> Three.js (x, z, -y)
       sphereGeo.scale(rx, rz, ry);
+      if (rockLine) {
+        // a superfície acompanha o limite inferior onde passaria abaixo dele
+        const position = sphereGeo.getAttribute("position");
+        for (let i = 0; i < position.count; i++) {
+          const rock = rockAt(position.getX(i) + surface.x0) - surface.z0;
+          if (position.getY(i) < rock) position.setY(i, rock);
+        }
+      }
       const surfMat = new THREE.MeshStandardMaterial({
         color: 0xf43f5e,
         wireframe: true,
@@ -590,7 +631,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, kv, surcharge, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, kv, surcharge, bedrock, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
 
   if (noWebGL) {
     return (
@@ -620,6 +661,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
           orderLayers(layers)
             .slice(0, LAYER_COLORS.length)
             .map((l, i) => <span key={i}><i style={{ background: layerColor(i) }} /> {l.name}</span>)}
+        {visibility.layers && bedrock && <span><i style={{ background: BEDROCK_COLOR }} /> Limite inferior</span>}
         {visibility.loads && surcharge && <span><i style={{ background: "#f97316" }} /> Sobrecarga</span>}
         {visibility.loads && (!!kh || !!kv) && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>

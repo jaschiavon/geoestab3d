@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Dezoito roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Dezenove roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -694,3 +694,54 @@ O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculo
 
 ### Referências
 * Loukidis, D.; Bandini, P.; Salgado, R. (2003). Stability of seismically loaded slopes using limit analysis. *Géotechnique*, 53(5), 463–479. O artigo foi consultado por meio do manual do Slide; confira o original antes de citá-lo.
+
+---
+
+## Exemplo 19 — Caso publicado: camada fraca (Fredlund e Krahn, 1977)
+
+**Objetivo:** ver o que muda quando a ruptura acompanha uma camada fraca, em vez de atravessá-la.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 12.2 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Camada: Argila | z_top = 12.2 m; c' = 28.7 kPa; φ' = 20°; γ = 18.85 kN/m³ |
+| Camada: Camada fraca | z_top = -0.61 m; c' = 0 kPa; φ' = 10°; γ = 18.85 kN/m³ |
+| Limite inferior | Horizontal, z = -0.91 m |
+| Poropressão | Seco |
+| Superfície | Elipsoide: centro (6.1; 0; 21.3) m; rx = 24.4 m; ry = 79 m; rz = 24.4 m |
+| Malha | 80 × 80, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.6007** (6 iterações; 2768 colunas ativas; volume 13134.4 m³)
+
+O talude é o do Exemplo 8, com uma camada de 30 cm, sem coesão e com `φ' = 10°`, apoiada em rocha.
+
+### Limite inferior
+* Em **Topo rochoso ou camada fraca**, marque **Limitar**. Onde a esfera ou o elipsoide passaria abaixo do limite, a ruptura o acompanha, com a resistência do solo logo acima.
+* Para uma camada fraca, o limite é a base dela. Para um topo rochoso sem camada fraca, basta o limite.
+* No trecho cortado, o braço de momento é `b = (z0 − z_base) / cos α`, em vez do raio da seção (Exemplo 6).
+* O limite pode ser inclinado, por pontos. Acima de 15°, o método de Bishop tende a subestimar o FS, e o site avisa.
+
+### Comparação com a literatura
+Bishop 3D, com a cunha de mesmo volume:
+
+| Condição | Lam e Fredlund (1993) | Hungr et al. (1989) | GeoLEM3D |
+| :--- | :---: | :---: | :---: |
+| Seco | 1.607 | 1.62 | 1.601 |
+| Com nível d'água | 1.511 | 1.54 | 1.504 |
+
+* Os artigos não informam a cota da camada. Ela foi lida na figura 17 de Lam e Fredlund, com a base a cerca de 0,9 m do pé. O semieixo `ry` foi obtido do volume da cunha: 79 m no caso seco (13 032 m³) e 99 m com água (16 290 m³).
+* Em 2D, com a base da camada a 5 ft (1,52 m) do pé, como no manual do Slide, o núcleo dá `1.377`, `1.118` (`ru = 0,25`) e `1.237` (nível d'água), contra `1.377`, `1.124` e `1.248` de Fredlund e Krahn (1977). Essa opção não existe no site.
+
+### Atividade
+1. Acrescente uma terceira camada, **Base resistente**, com topo em z = -0.91 m e os parâmetros da argila, e desmarque **Limitar**. O FS sobe para 2.0785. Na aba **Didático**, veja a **Camada na base**: por que esse valor é contra a segurança?
+2. Volte ao exemplo. Mantendo a espessura de 0,30 m, mude a base da camada para z = -0.30, -0.91 e -1.52 m (topo em 0.0, -0.61 e -1.22 m). Os valores esperados são 1.5111, 1.6007 e 1.7047. O que isso diz sobre a importância das sondagens?
+3. Volte ao exemplo e desligue **Multicamadas**, mantendo o limite: a rocha continua lá, mas sem a camada fraca. O FS deve ser 2.2421.
+4. Volte ao exemplo, escolha **Nível d'água por pontos**, com (0; 0) e (42.7; 6.1), e mude `ry` para 99 m. O FS deve ser 1.5042.
+5. Volte ao exemplo, mude o tipo para **Esfera** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5163. Por que a esfera encontrada é bem maior que a cunha?
+
+### Referências
+* Fredlund, D. G.; Krahn, J. (1977). Comparison of slope stability methods of analysis. *Canadian Geotechnical Journal*, 14(3), 429–439.
+* Hungr, O.; Salgado, F. M.; Byrne, P. M. (1989). Evaluation of a three-dimensional method of slope stability analysis. *Canadian Geotechnical Journal*, 26, 679–686.
+* Lam, L.; Fredlund, D. G. (1993). A general limit equilibrium model for three-dimensional slope stability analysis. *Canadian Geotechnical Journal*, 30, 905–919.

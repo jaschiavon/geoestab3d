@@ -30,6 +30,7 @@ import { findExample, type CaseInputs, type Example } from "./examples";
 import type {
   AnalyzeRequest,
   AnalyzeResponse,
+  BedrockParams,
   CriticalSeismic,
   DrawdownComparison,
   GridParams,
@@ -128,6 +129,7 @@ export const App: React.FC = () => {
   /** Relação kv/kh do kh crítico; null = não calcular. */
   const [criticalRatio, setCriticalRatio] = useState<number | null>(null);
   const [surcharge, setSurcharge] = useState<SurchargeParams | null>(null);
+  const [bedrock, setBedrock] = useState<BedrockParams | null>(null);
 
   const [surface, setSurface] = useState<SurfaceParams>({
     type: "sphere",
@@ -187,6 +189,7 @@ export const App: React.FC = () => {
     kv: kh == null ? undefined : kv,
     critical: criticalRatio == null ? undefined : { kv_ratio: criticalRatio },
     surcharge: surcharge ?? undefined,
+    bedrock: bedrock ?? undefined,
   });
   const example = findExample(inputs);
   /** O resultado na tela corresponde às entradas atuais? */
@@ -292,6 +295,7 @@ export const App: React.FC = () => {
     setKv(entradas.kv ?? 0);
     setCriticalRatio(entradas.critical?.kv_ratio ?? null);
     setSurcharge(entradas.surcharge ?? null);
+    setBedrock(entradas.bedrock ?? null);
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits(limits);
@@ -457,6 +461,8 @@ export const App: React.FC = () => {
           onCriticalRatioChange={setCriticalRatio}
           surcharge={surcharge}
           onSurchargeChange={setSurcharge}
+          bedrock={bedrock}
+          onBedrockChange={setBedrock}
           surface={surface}
           onSurfaceChange={setSurface}
           grid={grid}
@@ -503,6 +509,7 @@ export const App: React.FC = () => {
             kh={kh}
             kv={upToDate ? seismic?.kv ?? 0 : 0}
             surcharge={surcharge}
+            bedrock={bedrock}
             columns={result?.didactic?.columns ?? []}
             selectedColumnIndex={selectedColumnIndex}
             onSelectColumn={(idx) => {

@@ -3,6 +3,7 @@ import { hasProfile, orderLayers } from "../analysis/layers";
 import { planGeometry, slopeShape } from "../analysis/slope";
 import { EXAMPLES, type Example } from "../examples";
 import type {
+  BedrockParams,
   GridParams,
   PlanShape,
   PorePressureParams,
@@ -44,6 +45,9 @@ interface ParameterPanelProps {
   /** null = sem sobrecarga. */
   surcharge: SurchargeParams | null;
   onSurchargeChange: (val: SurchargeParams | null) => void;
+  /** null = sem limite inferior. */
+  bedrock: BedrockParams | null;
+  onBedrockChange: (val: BedrockParams | null) => void;
   surface: SurfaceParams;
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
@@ -120,6 +124,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onKhChange,
   surcharge,
   onSurchargeChange,
+  bedrock,
+  onBedrockChange,
   surface,
   onSurfaceChange,
   grid,
@@ -170,8 +176,9 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               radius: curvature === "concave" ? Math.max(plan?.radius ?? 0, Math.ceil(2 * faceWidth)) : (plan?.radius ?? 20),
             },
     });
-    // exigências do núcleo: superfície no eixo de simetria e carga de comprimento finito
+    // exigências do núcleo: superfície no eixo de simetria, limite inferior horizontal e carga de comprimento finito
     if (surface.y0 !== 0) onSurfaceChange({ ...surface, y0: 0 });
+    if (bedrock?.top_profile) onBedrockChange({ z_top: Math.min(...bedrock.top_profile.map((p) => p[1])) });
     if (surcharge && surcharge.length == null) {
       onSurchargeChange({ ...surcharge, y_center: 0, length: shape.height });
     }
@@ -209,6 +216,13 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
       const z = lyr.z_top ?? Math.max(...(lyr.top_profile ?? []).map((p) => p[1]));
       setLayer(idx, { z_top: z, top_profile: null }, list);
     }
+  };
+  const setBedrockShape = (byPoints: boolean) => {
+    if (!bedrock) return;
+    const z = bedrock.z_top ?? Math.min(...(bedrock.top_profile ?? [[0, shape.zBase]]).map((p) => p[1]));
+    onBedrockChange(
+      byPoints ? { z_top: z, top_profile: [[shape.xToe, z], [shape.xToe + 2 * shape.height, z]] } : { z_top: z, top_profile: null }
+    );
   };
   const moveLayer = (idx: number, step: 1 | -1) => {
     const next = [...layers];
@@ -460,6 +474,56 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               + Adicionar camada
             </button>
           </div>
+        )}
+      </div>
+
+      <div className="panel-section">
+        <div className="section-head">
+          <h3>Topo rochoso ou camada fraca</h3>
+          <label className="toggle-inline">
+            <input
+              type="checkbox"
+              checked={bedrock != null}
+              onChange={(e) =>
+                onBedrockChange(e.target.checked ? { z_top: Number((shape.zBase - 0.1 * shape.height).toFixed(2)) } : null)
+              }
+            />
+            <span>Limitar</span>
+          </label>
+        </div>
+        {bedrock && (
+          <>
+            <div className="grid-2">
+              <label className="field">
+                <span>Limite inferior</span>
+                <select
+                  value={bedrock.top_profile ? "points" : "flat"}
+                  onChange={(e) => setBedrockShape(e.target.value === "points")}
+                >
+                  <option value="flat">Horizontal</option>
+                  <option value="points" disabled={!!plan}>Por pontos</option>
+                </select>
+              </label>
+              {!bedrock.top_profile && (
+                <label className="field">
+                  <span>Cota do limite (m)</span>
+                  <input type="number" step="0.5" value={bedrock.z_top ?? 0} onChange={(e) => onBedrockChange({ z_top: num(e) })} />
+                </label>
+              )}
+            </div>
+            {bedrock.top_profile && (
+              <PointsEditor
+                points={bedrock.top_profile}
+                onChange={(top_profile) => onBedrockChange({ ...bedrock, top_profile })}
+                zLabel="Cota do limite (m)"
+              />
+            )}
+            <p className="example-note">
+              A ruptura não passa abaixo deste limite: no corte, ela o acompanha, com a resistência do solo logo acima. Para
+              uma camada fraca, informe-a em <strong>Multicamadas</strong> e ponha aqui a cota da base dela.
+              {plan && " Com canto ou arco em planta, o limite é horizontal."}
+            </p>
+          </>
         )}
       </div>
 
