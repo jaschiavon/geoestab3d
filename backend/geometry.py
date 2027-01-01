@@ -23,8 +23,40 @@ from backend.models import (
 )
 
 
+def section_abscissa(x, y, slope: SlopeParams):
+    """Posição de (x, y) na seção perpendicular à face. Sem forma em planta, é o próprio x.
+
+    Aceita números ou arrays do NumPy.
+    """
+    plan = slope.plan
+    if plan is None:
+        return x
+    u = x - slope.x_crest
+    sign = 1.0 if plan.curvature == "convex" else -1.0
+    if plan.shape == "corner":
+        # Distância ao lado mais próximo (convexo) ou ao mais distante (côncavo)
+        half = math.radians(0.5 * plan.angle_deg)
+        return slope.x_crest + u * math.sin(half) - sign * abs(y) * math.cos(half)
+    r = ((u - sign * plan.radius) ** 2 + y * y) ** 0.5
+    return slope.x_crest + sign * (plan.radius - r)
+
+
+def terrain_elevation(x: float, y: float, slope: SlopeParams) -> float:
+    """Cota z do terreno em (x, y)."""
+    return slope_elevation(section_abscissa(x, y, slope), slope)
+
+
+def terrain_grid(x: np.ndarray, y: np.ndarray, slope: SlopeParams) -> np.ndarray:
+    """O mesmo que terrain_elevation, para arrays."""
+    points = slope.profile or (
+        (slope.x_toe, slope.z_base),
+        (slope.x_crest, slope.z_base + slope.height),
+    )
+    return np.interp(section_abscissa(x, y, slope), [p[0] for p in points], [p[1] for p in points])
+
+
 def slope_elevation(x: float, slope: SlopeParams) -> float:
-    """Retorna a cota z do terreno em x."""
+    """Retorna a cota z da face em x, na seção perpendicular a ela."""
     if slope.profile is not None:
         points = slope.profile  # já em ordem crescente de x
         k = bisect_right(points, (x, math.inf))
@@ -112,6 +144,7 @@ def drawdown_pore_pressure(
 
 def _external_water(
     x: float,
+    y: float,
     z_base: float,
     z_top: float,
     dx: float,
@@ -127,13 +160,13 @@ def _external_water(
     ao peso. A horizontal, na face inclinada, empurra contra o talude (+x) e tem braço
     (z0 - z_top) em relação ao eixo; dividir por r a põe na mesma base de W * sin(alpha_x).
     """
-    zw = water_elevation(x, pore_pressure)
+    zw = water_elevation(section_abscissa(x, y, slope), pore_pressure)
     if zw is None or zw <= z_top:
         return 0.0, 0.0
     load = pore_pressure.gamma_water * (zw - z_top) * area_plan
     # Inclinação média do terreno na célula: trata as que cruzam o pé ou a crista
-    rise = slope_elevation(x + 0.5 * dx, slope) - slope_elevation(x - 0.5 * dx, slope)
-    if rise <= 0.0:
+    rise = terrain_elevation(x + 0.5 * dx, y, slope) - terrain_elevation(x - 0.5 * dx, y, slope)
+    if rise == 0.0:  # negativo só em arcos, no lado em que o terreno desce no sentido +x
         return load, 0.0
     r = math.hypot(x - x0, z0 - z_base)
     return load, load * (rise / dx) * (z0 - z_top) / r
@@ -189,7 +222,9 @@ def layer_warnings(
         return []
     ordered = _sorted_layers(soil, layers)
     warnings = []
-    terrain = {c.x: c.z_top for c in columns}
+    terrain = {}  # maior cota do terreno em cada x: os topos não variam em y
+    for c in columns:
+        terrain[c.x] = max(c.z_top, terrain.get(c.x, -math.inf))
     if any(_declared_top(x, ordered[0]) < z - LAYER_TOL for x, z in terrain.items()):
         warnings.append(
             f"O topo da primeira camada ('{ordered[0].name}') está abaixo do terreno em parte da cunha. "
@@ -233,7 +268,7 @@ def _column_pore_pressure(
     area_plan: float,
     pore_pressure: Optional[PorePressureParams],
 ) -> float:
-    """Calcula a poropressão u [kPa] na base da coluna."""
+    """Calcula a poropressão u [kPa] na base da coluna. `x` é a posição na seção da face."""
     if pore_pressure is None or pore_pressure.mode == "none":
         return 0.0
     if pore_pressure.mode == "ru":
@@ -254,11 +289,38 @@ def validate_loads(slope: SlopeParams, kh: float, surcharge: Optional[SurchargeP
     if surcharge is None:
         return
     x_crest = slope.x_crest
+    if slope.plan is not None:
+        if surcharge.length is None:
+            raise ValueError("Com canto ou arco em planta, informe o comprimento da sobrecarga em y.")
+        setback = surcharge_setback(slope, surcharge)
+        if setback < -CREST_TOL:
+            raise ValueError(
+                "A sobrecarga deve ficar toda na crista: com o canto ou o arco em planta, a área "
+                f"carregada passa {-setback:.2f} m da borda."
+            )
+        return
     if surcharge.x_start < x_crest - CREST_TOL:
         raise ValueError(
             f"A sobrecarga deve ficar na crista: o x inicial ({surcharge.x_start:g} m) é menor que "
             f"o x da crista ({x_crest:.2f} m)."
         )
+
+
+def surcharge_setback(slope: SlopeParams, surcharge: SurchargeParams) -> float:
+    """Menor distância [m] da área carregada à borda da crista; negativa se passar da borda."""
+    half = 0.5 * surcharge.length
+    xs = [surcharge.x_start, surcharge.x_end]
+    ys = [surcharge.y_center - half, surcharge.y_center + half]
+    # O mínimo fica em um vértice ou, no côncavo, no ponto mais próximo do eixo ou do centro do arco
+    xs.append(min(max(slope.x_crest - (slope.plan.radius or 0.0), xs[0]), xs[1]))
+    ys.append(min(max(0.0, ys[0]), ys[1]))
+    return min(section_abscissa(x, y, slope) for x in xs for y in ys) - slope.x_crest
+
+
+def validate_plan(slope: SlopeParams, y0: float) -> None:
+    """Com forma em planta, a superfície deve ser simétrica: o método só trata o deslizamento em x."""
+    if slope.plan is not None and y0 != 0.0:
+        raise ValueError("Com canto ou arco em planta, a superfície deve ficar no eixo de simetria (y0 = 0).")
 
 
 def loads_are_symmetric(surcharge: Optional[SurchargeParams], y0: float) -> bool:
@@ -287,9 +349,9 @@ def with_water_level(
     for c in columns:
         area_plan = c.dx * c.dy
         load, resisting = _external_water(
-            c.x, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure
+            c.x, c.y, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure
         )
-        u = _column_pore_pressure(c.x, c.z_base, c.weight, area_plan, pore_pressure)
+        u = _column_pore_pressure(section_abscissa(c.x, c.y, slope), c.z_base, c.weight, area_plan, pore_pressure)
         changed.append(replace(c, pore_pressure=u, water_load=load, water_resisting=resisting))
     return changed
 
@@ -357,7 +419,8 @@ def _eval_ellipsoid_column(
 
     uz = math.sqrt(rem)
     z_base = ellipsoid.z0 - ellipsoid.rz * uz
-    z_top = slope_elevation(x, slope)
+    s = section_abscissa(x, y, slope)
+    z_top = slope_elevation(s, slope)
     h = z_top - z_base
     if h <= 0.0:
         return None
@@ -370,9 +433,9 @@ def _eval_ellipsoid_column(
         area_plan=area_plan,
         strata=strata,
     )
-    u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
+    u = _column_pore_pressure(s, z_base, weight, area_plan, pore_pressure)
     water_load, water_resisting = _external_water(
-        x, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure
+        x, y, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure
     )
 
     # Gradiente de z_base(x, y) = z0 - rz * sqrt(1 - ux^2 - uy^2)
@@ -439,7 +502,7 @@ def _cell_is_partially_cut(
             cx = x_center + sx
             cy = y_center + sy
             zb = ellipsoid_base_elevation(cx, cy, ellipsoid)
-            if zb is not None and (slope_elevation(cx, slope) - zb) > 0.0:
+            if zb is not None and (terrain_elevation(cx, cy, slope) - zb) > 0.0:
                 active_count += 1
     return 0 < active_count < 4
 
@@ -466,6 +529,7 @@ def discretize_ellipsoid(
         raise ValueError("half=True exige ny par.")
     if half and not loads_are_symmetric(surcharge, ellipsoid.y0):
         raise ValueError("half=True exige sobrecarga centrada em y0.")
+    validate_plan(slope, ellipsoid.y0)
     validate_loads(slope, kh, surcharge)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
@@ -582,6 +646,8 @@ def discretize_cylinder(
     surcharge: Optional[SurchargeParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
+    if slope.plan is not None:
+        raise ValueError("O caso 2D não aceita canto nem arco em planta.")
     validate_loads(slope, kh, surcharge)
     if surcharge is not None and surcharge.length is not None:
         raise ValueError("No caso 2D, a sobrecarga tem comprimento ilimitado em y.")
@@ -619,7 +685,7 @@ def discretize_cylinder(
         )
         u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
         water_load, water_resisting = _external_water(
-            x, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure
+            x, 0.0, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure
         )
 
         cos_alpha = rz / radius
@@ -682,11 +748,7 @@ def reference_wedge_volume_mc(
     x = sphere.x0 + u[inside]
     z_base = sphere.z0 - np.sqrt(rem[inside])
 
-    points = slope.profile or (
-        (slope.x_toe, slope.z_base),
-        (slope.x_crest, slope.z_base + slope.height),
-    )
-    z_top = np.interp(x, [p[0] for p in points], [p[1] for p in points])
+    z_top = terrain_grid(x, sphere.y0 + v[inside], slope)
     heights = np.maximum(0.0, z_top - z_base)
     box_area = (2.0 * r) ** 2
     return float(box_area * (heights.sum() / n_samples))

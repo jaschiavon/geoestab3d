@@ -17,6 +17,7 @@ from backend.models import (
     GridParams,
     GridSearchConfig,
     GridSearchResult,
+    PlanShape,
     PorePressureParams,
     SlopeParams,
     SoilLayer,
@@ -54,7 +55,12 @@ def _layer(data: dict) -> SoilLayer:
 
 def _common(req: dict) -> dict:
     layers = [_layer(lyr) for lyr in req.get("layers") or []]
-    slope = _build(SlopeParams, _points(req["slope"], "profile"))
+    plan = req["slope"].get("plan")
+    slope = _build(
+        SlopeParams,
+        _points(req["slope"], "profile"),
+        plan=_build(PlanShape, plan, shape=plan.get("shape")) if plan else None,
+    )
     pore: Optional[PorePressureParams] = None
     if (req.get("pore_pressure") or {}).get("mode") == "drawdown":
         data = req["pore_pressure"]
@@ -131,6 +137,7 @@ def _search_response(res: GridSearchResult) -> dict:
         "candidates": [vars(c) for c in res.candidates],
         "warnings": res.warnings,
         "bounds": res.bounds,
+        "straight": vars(res.straight) if res.straight else None,
     }
 
 
