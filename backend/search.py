@@ -7,8 +7,20 @@ import math
 from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
 from backend.drawdown import UnstableBeforeDrawdownError, validate_staged
-from backend.geometry import discretize_ellipsoid, layer_warnings, loads_are_symmetric, slope_elevation, validate_loads
+from backend.geometry import (
+    discretize_ellipsoid,
+    layer_warnings,
+    loads_are_symmetric,
+    section_abscissa,
+    slope_elevation,
+    surcharge_setback,
+    terrain_grid,
+    validate_loads,
+    validate_plan,
+)
 from backend.models import (
     AutoSearchConfig,
     Bishop3DResult,
@@ -60,6 +72,8 @@ def grid_search_critical_surface(
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
     validate_loads(slope, kh, surcharge)
     validate_staged(soil, layers, pore_pressure, kh)
+    for y0 in config.y0_values:
+        validate_plan(slope, y0)
     candidates: List[SurfaceCandidateResult] = []
     n_unstable = 0
     best_result: Optional[Bishop3DResult] = None
@@ -182,7 +196,17 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
     n = 80
     xs = []
     half_y = 0.0
-    for k in range(n):
+    if slope.plan is not None:
+        ux, uy = np.meshgrid(2 * (np.arange(n) + 0.5) / n - 1, (np.arange(n) + 0.5) / n, indexing="ij")
+        x, y = s.x0 + s.rx * ux, s.ry * uy
+        uz = np.maximum(0.0, (s.z0 - terrain_grid(x, y, slope)) / s.rz)
+        inside = 1.0 - ux**2 - uy**2 - uz**2 > 0.0
+        where = section_abscissa(x, y, slope)[inside]
+        if not where.size or where.max() <= slope.x_toe or where.min() >= slope.x_crest:
+            return None
+        xs = [float(v) for v in x[inside.any(axis=1), 0]]
+        half_y = float(y[inside].max()) + 0.5 * s.ry / n
+    for k in range(n if slope.plan is None else 0):
         ux = 2 * (k + 0.5) / n - 1
         x = s.x0 + s.rx * ux
         uz = max(0.0, (s.z0 - slope_elevation(x, slope)) / s.rz)
@@ -190,7 +214,9 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
         if rem > 0.0:
             xs.append(x)
             half_y = max(half_y, s.ry * math.sqrt(rem))
-    if len(xs) < 2 or xs[-1] <= slope.x_toe or xs[0] >= slope.x_crest:  # não corta a face do talude
+    if len(xs) < 2:
+        return None
+    if slope.plan is None and (xs[-1] <= slope.x_toe or xs[0] >= slope.x_crest):  # não corta a face
         return None
 
     def divisions(full: float, part: float) -> int:
@@ -202,9 +228,12 @@ def _divisions(slope: SlopeParams, s: EllipsoidSurface, cells: int) -> Optional[
 def _auto_bounds(slope: SlopeParams, cfg: AutoSearchConfig) -> Tuple[List[Point], List[Point]]:
     """Faixa da varredura e limites do refino, ambos como [mínimos, máximos]."""
     h = slope.height
+    toe = slope.x_toe_axis
     width = h / math.tan(math.radians(slope.slope_angle_deg))
+    if slope.plan is not None:  # seção no eixo de simetria, mais suave que a da face nos cantos
+        width /= slope.plan.axis_factor
     face = math.hypot(h, width)
-    toe, crest = slope.x_toe, slope.x_toe + width
+    crest = toe + width
     base, top = slope.z_base, slope.z_base + h
 
     def pick(user: Optional[float], auto: float) -> float:
@@ -297,7 +326,7 @@ def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
     for ratio in RY_RATIOS:
         try:
             single = replace(config, ry_ratio=ratio, try_ry_ratios=False)
-            results.append((ratio, auto_search_critical_surface(config=single, **problem)))
+            results.append((ratio, _search_surface(config=single, **problem)))
         except Bishop3DError as exc:
             error = exc
     if not results:
@@ -320,7 +349,59 @@ def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
     )
 
 
+def _straight_surcharge(slope: SlopeParams, surcharge: Optional[SurchargeParams]) -> Optional[SurchargeParams]:
+    """A mesma carga no talude reto, à menor distância entre ela e a borda do canto ou do arco."""
+    if surcharge is None:
+        return None
+    x_start = slope.x_crest + max(0.0, surcharge_setback(slope, surcharge))
+    return replace(
+        surcharge, x_start=x_start, x_end=x_start + surcharge.x_end - surcharge.x_start, y_center=0.0
+    )
+
+
 def auto_search_critical_surface(
+    slope: SlopeParams,
+    soil: SoilParams,
+    config: AutoSearchConfig = AutoSearchConfig(),
+    surcharge: Optional[SurchargeParams] = None,
+    **problem,
+) -> GridSearchResult:
+    """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo.
+
+    Com canto ou arco em planta, só testa superfícies centradas no eixo de simetria. Como a ruptura
+    em um trecho reto pode ser mais crítica, busca também o mínimo do talude reto de mesma seção
+    (`straight`) e avisa qual é o menor. Demais argumentos: ver `_search_surface`.
+    """
+    result = _search_surface(slope, soil, config, surcharge=surcharge, **problem)
+    if slope.plan is None:
+        return result
+    shape = "canto" if slope.plan.shape == "corner" else "arco"
+    try:
+        # Os limites de x0 valem para o eixo do canto, e não para a seção do talude reto
+        result.straight = _search_surface(
+            replace(slope, plan=None),
+            soil,
+            replace(config, y0=None, x0_min=None, x0_max=None),
+            surcharge=_straight_surcharge(slope, surcharge),
+            **problem,
+        ).critical
+    except Bishop3DError:
+        result.warnings.append("Não foi possível calcular o talude reto de mesma seção para comparação.")
+        return result
+    fs, fs_straight = result.critical.fs, result.straight.fs
+    if fs_straight < fs:
+        result.warnings.append(
+            f"O talude reto de mesma seção tem FS menor ({fs_straight:.4f}) que o do {shape} ({fs:.4f}). "
+            f"Se houver trecho reto junto ao {shape}, adote o menor valor."
+        )
+    else:
+        result.warnings.append(
+            f"O FS do {shape} ({fs:.4f}) é menor ou igual ao do talude reto de mesma seção ({fs_straight:.4f})."
+        )
+    return result
+
+
+def _search_surface(
     slope: SlopeParams,
     soil: SoilParams,
     config: AutoSearchConfig = AutoSearchConfig(),
@@ -332,7 +413,7 @@ def auto_search_critical_surface(
     kh: float = 0.0,
     surcharge: Optional[SurchargeParams] = None,
 ) -> GridSearchResult:
-    """Busca o menor FS em uma faixa proporcional ao talude, com refino local em torno do mínimo."""
+    """Busca com uma só geometria do talude."""
     validate_loads(slope, kh, surcharge)
     validate_staged(soil, layers, pore_pressure, kh)
     if config.try_ry_ratios:
@@ -342,8 +423,9 @@ def auto_search_critical_surface(
         )
     y0 = config.y0
     if y0 is None:
-        # O talude não varia em y: só a carga de comprimento finito define onde a cunha se centra
-        y0 = 0.0 if surcharge is None or surcharge.length is None else surcharge.y_center
+        # Em talude reto, só a carga de comprimento finito define onde a cunha se centra
+        y0 = 0.0 if slope.plan is not None or surcharge is None or surcharge.length is None else surcharge.y_center
+    validate_plan(slope, y0)
     symmetric = loads_are_symmetric(surcharge, y0)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Optional[Evaluation]] = {}

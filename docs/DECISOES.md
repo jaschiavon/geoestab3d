@@ -228,3 +228,20 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Qual modo é mais conservador:** depende do solo. No talude de teste com berma, a busca deu `1.33` em tensões efetivas e `1.76` em três estágios; em Pilarcitos, com `c_R` baixo, `1.28` e `1.07`. O Exemplo 16 trata disso.
 * **Arquivo:** formato `5`, em que o talude pode ter só `profile`, o modo de poropressão pode ser `drawdown_staged`, e os solos, `c_r` e `phi_r_deg`, salvos só nesse modo. Os formatos `1` a `4` continuam abrindo. A versão 0.12.0 recusa o formato `5`.
 * **Testes:** `tests/fixtures/analises-0.12.0.json` guarda 14 análises geradas pelo código da tag `etapa-10`.
+
+### D030 — Talude em canto ou em arco em planta
+* **Data:** 2026-12-31
+* **Motivo:** Analisar pilhas, aterros, cavas e cantos de escavação, em que a forma em planta altera o FS.
+* **Escopo (escolha do usuário):** canto ou arco, convexo ou côncavo, simétrico em relação a y = 0. As outras opções estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Como:** campo opcional `plan` no talude, com `shape` (`corner` ou `arc`), `curvature` (`convex` ou `concave`) e `angle_deg` (30° a 180°) ou `radius` (raio da crista). A seção informada é a perpendicular à face e acompanha a forma em planta. O x da crista no eixo não muda; no canto, o pé no eixo fica mais afastado. Vale também para face por pontos.
+* **Ângulo:** o do maciço no canto convexo e o do vazio no côncavo.
+* **Método:** sem mudança. Por simetria, o deslizamento é no sentido -x.
+* **Água:** o nível por pontos e o rebaixamento acompanham a forma em planta, como a face. O empuxo da água externa usa a inclinação do terreno na direção x.
+* **Camadas:** continuam sem variação em y.
+* **Sobrecarga:** deve ter comprimento em y e ficar toda na crista, já com a forma em planta.
+* **Talude reto de mesma seção:** a busca calcula também o mínimo dele (campo `straight`) e avisa qual é o menor. Nos testes, o canto sempre teve FS maior; sem a comparação, o resultado seria contra a segurança. Com sobrecarga, o talude reto recebe a mesma carga, à menor distância entre ela e a borda. O tempo da busca praticamente dobra.
+* **Restrições:** superfície centrada no eixo (`y0 = 0`); arco côncavo com raio maior que a largura da face em planta.
+* **Validação publicada:** cone truncado de Huang et al. (2002), com ruptura esférica contida no cone: `FS = 2.094`, contra `2.099` no Slide3 (Bishop, *2D Swept Verification* #10). O artigo dá de 2,348 a 2,361 nos métodos simplificados; a diferença também existe no Slide3 e não foi explicada. O artigo foi consultado por meio do manual; confira o original antes de citá-lo.
+* **Outras conferências:** integração numérica independente em 9 casos, com água, sismo e sobrecarga, com diferença de até 0,24%; canto de 180° igual ao talude reto; talude submerso equivalente ao seco com `γ' = γ − γw`, com diferença de até 0,5%.
+* **Casos descartados:** cantos de 90° e 135° de Nian et al. (2012), no mesmo manual (#8 e #9). Nas figuras, a superfície crítica fica em um dos lados do talude, e não no canto.
+* **Lacuna:** não foi encontrado FS publicado para ruptura simétrica em canto com dois lados retos, nem para caso côncavo que o programa aceite.

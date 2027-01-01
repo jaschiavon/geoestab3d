@@ -49,8 +49,22 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **10.2** Buscas, API e cálculo no navegador; opção de testar as proporções do elipsoide (implementada).
   * **10.3** Site (painel e cena 3D), arquivo JSON (formato 4) e relatório (implementada).
   * **10.4** Roteiro 14 (Cheng et al., 2015) e documentos (implementada).
-* **Etapa 11 (`etapa-11`) — Implementada, aguardando a incorporação à `main`:** Rebaixamento rápido não drenado, em três estágios.
+* **Etapa 11 (`etapa-11`) — Concluída:** Rebaixamento rápido não drenado, em três estágios.
   * **11.1** Face do talude por pontos, com bermas e várias inclinações, no cálculo, nas buscas, na API e no cálculo no navegador (implementada).
   * **11.2** Método em três estágios de Duncan, Wright e Wong (1990) (implementada).
   * **11.3** Site (painel e cena 3D), arquivo JSON (formato 5) e relatório (implementada).
   * **11.4** Roteiros 15 (berma) e 16 (Pilarcitos) e documentos (implementada).
+* **Etapa 12 — Em andamento:** Talude em canto ou em arco em planta.
+  * **12.1** Forma em planta no núcleo: canto (ângulo) e arco (raio), convexos e côncavos, com água externa, rebaixamento, sismo e sobrecarga retangular (implementada).
+  * **12.2** Buscas, API e cálculo no navegador, com comparação com o talude reto de mesma seção (implementada).
+  * **12.3** Site (painel e cena 3D), arquivo JSON (formato 6) e relatório.
+  * **12.4** Roteiro 17 (cone de Huang et al., 2002) e documentos.
+
+## Etapas futuras
+Opções levantadas na definição da Etapa 12, a fazer por decisão do usuário. A ordem não está definida.
+
+| Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
+|---|---|---|---|---|
+| Sismo vertical (`kv`) e `kh` crítico (FS = 1) | Sismo sem componente vertical | Médio | Baixa a média | Sahoo e Shukla (2019), 2D: talude de 10 m a 60°, `kh = 0,1` e `kv = 0,05` para baixo, FS = 1,09 (Plaxis: 1,084). Loukidis et al. (2003) para o `kh` crítico |
+| Proporção `ry/rx` contínua na busca | Só cinco proporções testadas | Baixo (cerca de 1% no FS) | Baixa; a busca pode ficar mais lenta | Cheng et al. (2015), já usado na Etapa 10 |
+| Direção de deslizamento e giro em planta | Carga descentrada e ruptura assimétrica, inclusive em um dos lados de um canto | Alto em casos assimétricos | Alta; exige outra formulação | Cheng e Yip (2007). Falta encontrar caso com elipsoide e dados completos |

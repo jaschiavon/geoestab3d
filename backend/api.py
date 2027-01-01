@@ -15,6 +15,7 @@ from backend.models import (
     GridParams,
     GridSearchConfig,
     GridSearchResult,
+    PlanShape,
     PorePressureParams,
     SlopeParams,
     SoilLayer,
@@ -27,7 +28,7 @@ from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellip
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.9.0",
+    version="0.10.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
         "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -50,6 +51,15 @@ app.add_middleware(
 )
 
 
+class PlanRequest(BaseModel):
+    shape: Literal["corner", "arc"] = Field(..., description="Canto com dois lados retos ou arco de círculo")
+    curvature: Literal["convex", "concave"] = Field("convex", description="Convexo (pilha) ou côncavo (cava)")
+    angle_deg: Optional[float] = Field(
+        None, ge=30, le=180, description="Ângulo do canto em planta, do maciço (convexo) ou do vazio (côncavo) [graus]"
+    )
+    radius: Optional[float] = Field(None, gt=0, description="Raio da crista em planta, no arco [m]")
+
+
 class SlopeRequest(BaseModel):
     height: Optional[float] = Field(None, gt=0, description="Altura do talude H [m]; dispensada com profile")
     slope_angle_deg: Optional[float] = Field(
@@ -62,6 +72,7 @@ class SlopeRequest(BaseModel):
         description="Face por pontos [(x1, z1), (x2, z2), ...], que sobe ou fica horizontal no sentido +x; "
         "prevalece sobre os outros campos",
     )
+    plan: Optional[PlanRequest] = Field(None, description="Canto ou arco em planta, simétrico em y = 0; omitido = reto")
 
 
 class SoilRequest(BaseModel):
@@ -255,6 +266,9 @@ class SearchResponse(BaseModel):
     candidates: List[SurfaceCandidateOut]
     warnings: List[str] = []
     bounds: Optional[Dict[str, Tuple[float, float]]] = None
+    straight: Optional[SurfaceCandidateOut] = Field(
+        None, description="Mínimo do talude reto de mesma seção (só com canto ou arco em planta)"
+    )
 
 
 def _to_domain_slope(slope: SlopeRequest) -> SlopeParams:
@@ -262,6 +276,8 @@ def _to_domain_slope(slope: SlopeRequest) -> SlopeParams:
     if data["profile"] is not None:
         data["profile"] = tuple(data["profile"])
     try:
+        if data["plan"] is not None:
+            data["plan"] = PlanShape(**data["plan"])
         return SlopeParams(**data)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -327,13 +343,14 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
         candidates=[SurfaceCandidateOut(**vars(c)) for c in res.candidates],
         warnings=res.warnings,
         bounds=res.bounds,
+        straight=SurfaceCandidateOut(**vars(res.straight)) if res.straight else None,
     )
 
 
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.9.0"}
+    return {"status": "ok", "version": "0.10.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])

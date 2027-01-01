@@ -6,10 +6,46 @@ import math
 from dataclasses import dataclass, field
 from typing import List, Literal, Optional, Tuple
 
+MIN_CORNER_ANGLE = 30.0  # [graus] cantos mais agudos não são usuais em taludes
+
+
+@dataclass(frozen=True)
+class PlanShape:
+    """Forma do talude em planta, simétrica em relação ao plano y = 0.
+
+    - 'corner': dois lados retos que formam o ângulo `angle_deg`, com o vértice da crista em
+      (x_crest, 0). O ângulo é o do maciço no canto convexo e o do vazio no côncavo; 180° é reto.
+    - 'arc': crista em arco de círculo de raio `radius`, que passa por (x_crest, 0).
+
+    Convexo: o maciço avança no sentido -x (ex.: pilha, aterro). Côncavo: recua (ex.: cava).
+    """
+
+    shape: Literal["corner", "arc"]
+    curvature: Literal["convex", "concave"] = "convex"
+    angle_deg: Optional[float] = None
+    radius: Optional[float] = None  # raio da crista em planta [m]
+
+    def __post_init__(self) -> None:
+        if self.shape not in ("corner", "arc") or self.curvature not in ("convex", "concave"):
+            raise ValueError("Forma em planta desconhecida: use canto ou arco, convexo ou côncavo.")
+        if self.shape == "corner":
+            if self.angle_deg is None or not (MIN_CORNER_ANGLE <= self.angle_deg <= 180.0):
+                raise ValueError(f"O ângulo do canto em planta deve estar entre {MIN_CORNER_ANGLE:g}° e 180°.")
+        elif self.radius is None or not (math.isfinite(self.radius) and self.radius > 0.0):
+            raise ValueError("O raio da crista em planta deve ser positivo.")
+
+    @property
+    def axis_factor(self) -> float:
+        """Razão entre a distância perpendicular a um dos lados e a distância ao longo do eixo x."""
+        return math.sin(math.radians(0.5 * self.angle_deg)) if self.shape == "corner" else 1.0
+
 
 @dataclass(frozen=True)
 class SlopeParams:
-    """Geometria do talude, que sobe no sentido +x e não varia em y.
+    """Geometria do talude, que sobe no sentido +x.
+
+    Os campos abaixo definem a seção perpendicular à face. Sem `plan`, ela não varia em y. Com
+    `plan`, a seção acompanha a forma em planta, e o x da crista no eixo (y = 0) não muda.
 
     Talude simples, com uma só inclinação:
 
@@ -27,6 +63,7 @@ class SlopeParams:
     x_toe: float = 0.0
     z_base: float = 0.0
     profile: Optional[Tuple[Tuple[float, float], ...]] = None
+    plan: Optional[PlanShape] = None
 
     @property
     def x_crest(self) -> float:
@@ -64,6 +101,20 @@ class SlopeParams:
             raise ValueError("A altura do talude deve ser positiva.")
         if not (0.0 < self.slope_angle_deg < 90.0):
             raise ValueError("O ângulo do talude deve estar entre 0° e 90°.")
+        if self.plan is not None and self.plan.shape == "arc" and self.plan.curvature == "concave":
+            width = self.x_crest - self.x_toe
+            if self.plan.radius <= width:
+                raise ValueError(
+                    f"No arco côncavo, o raio da crista ({self.plan.radius:g} m) deve ser maior que a "
+                    f"largura da face em planta ({width:.2f} m)."
+                )
+
+    @property
+    def x_toe_axis(self) -> float:
+        """x do pé do talude no eixo de simetria (y = 0)."""
+        if self.plan is None:
+            return self.x_toe
+        return self.x_crest - (self.x_crest - self.x_toe) / self.plan.axis_factor
 
 
 def _check_undrained(c_r: Optional[float], phi_r_deg: Optional[float], where: str) -> None:
@@ -410,6 +461,7 @@ class GridSearchResult:
     critical_result: Bishop3DResult
     warnings: List[str] = field(default_factory=list)
     bounds: Optional[dict] = None  # faixa inicial da busca automática
+    straight: Optional[SurfaceCandidateResult] = None  # mínimo do talude reto de mesma seção
 
 
 @dataclass(frozen=True)
@@ -424,7 +476,7 @@ class AutoSearchConfig:
     ry_ratio: float = 1.0  # ry / rx
     rz_ratio: float = 1.0  # rz / rx
     try_ry_ratios: bool = False  # testa as proporções RY_RATIOS (search.py) no lugar de ry_ratio
-    y0: Optional[float] = None  # None: centro da sobrecarga de comprimento finito, ou 0
+    y0: Optional[float] = None  # None: centro da sobrecarga de comprimento finito, ou 0 (sempre 0 com forma em planta)
     x0_min: Optional[float] = None
     x0_max: Optional[float] = None
     z0_min: Optional[float] = None
