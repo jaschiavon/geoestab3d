@@ -10,8 +10,10 @@ import {
   sameCase,
   type AnalysisFile,
   type Identification,
+  type SavedResult,
 } from "./analysis/file";
 import type { ReportData } from "./analysis/report";
+import { analyzeCase, searchCase, type CaseRun } from "./analysis/run";
 import {
   analyzeSlope,
   DEFAULT_API_BASE_URL,
@@ -28,6 +30,7 @@ import { findExample, type CaseInputs, type Example } from "./examples";
 import type {
   AnalyzeRequest,
   AnalyzeResponse,
+  CriticalSeismic,
   DrawdownComparison,
   GridParams,
   PorePressureParams,
@@ -51,6 +54,14 @@ const PHONE = window.matchMedia("(max-width: 767px)");
 /** Identifica a busca; o arredondamento absorve a diferença de rx·(ry/rx) ao aplicar uma superfície. */
 const searchKey = (req: SearchRequest) =>
   JSON.stringify(req, (_, v) => (typeof v === "number" ? Number(v.toPrecision(9)) : v));
+
+/** O que vai para o arquivo JSON e é conferido ao abrir. */
+const savedResult = ({ result, drawdown, seismic, critical }: CaseRun): SavedResult => ({
+  fs: result.fs,
+  fs_antes: drawdown?.fs_initial,
+  fs_sem_sismo: seismic?.fs_static,
+  kh_critico: critical?.kh ?? undefined,
+});
 
 export const App: React.FC = () => {
   const [leftOpen, setLeftOpen] = useState(!NARROW.matches);
@@ -113,6 +124,9 @@ export const App: React.FC = () => {
   });
 
   const [kh, setKh] = useState<number | null>(null);
+  const [kv, setKv] = useState(0);
+  /** Relação kv/kh do kh crítico; null = não calcular. */
+  const [criticalRatio, setCriticalRatio] = useState<number | null>(null);
   const [surcharge, setSurcharge] = useState<SurchargeParams | null>(null);
 
   const [surface, setSurface] = useState<SurfaceParams>({
@@ -150,8 +164,11 @@ export const App: React.FC = () => {
   const [resultInputs, setResultInputs] = useState<CaseInputs | null>(null);
   const [drawdown, setDrawdown] = useState<DrawdownComparison | null>(null);
   const [seismic, setSeismic] = useState<SeismicComparison | null>(null);
+  const [critical, setCritical] = useState<CriticalSeismic | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
   const [searchResultKey, setSearchResultKey] = useState("");
+  const [khSearchResult, setKhSearchResult] = useState<SearchResponse | null>(null);
+  const [khSearchResultKey, setKhSearchResultKey] = useState("");
   const [selectedColumnIndex, setSelectedColumnIndex] = useState<number | null>(null);
 
   const [identification, setIdentification] = useState<Identification>({ titulo: "", autor: "", observacoes: "" });
@@ -167,6 +184,8 @@ export const App: React.FC = () => {
     layers: useLayers ? layers : undefined,
     pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     kh: kh ?? undefined,
+    kv: kh == null ? undefined : kv,
+    critical: criticalRatio == null ? undefined : { kv_ratio: criticalRatio },
     surcharge: surcharge ?? undefined,
   });
   const example = findExample(inputs);
@@ -179,39 +198,23 @@ export const App: React.FC = () => {
       setError(null);
       const analyze = (payload: AnalyzeRequest) =>
         useApi ? analyzeSlope(payload, apiUrl) : analyzeInBrowser(payload);
-      const pore = caseInputs.pore_pressure;
       try {
-        const res = await analyze({ ...caseInputs, include_didactic: true });
-        let comparison: DrawdownComparison | null = null;
-        if (pore?.mode === "drawdown") {
-          const before = await analyze({
-            ...caseInputs,
-            pore_pressure: { ...pore, mode: "piezometric", water_profile: null },
-            include_didactic: false,
-          });
-          comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: before.fs };
-        }
-        if (pore?.mode === "drawdown_staged" && res.stages) {
-          comparison = { z_initial: pore.z_water ?? 0, z_final: pore.z_drawdown ?? 0, fs_initial: res.stages.fs_before };
-        }
-        let withoutSeismic: SeismicComparison | null = null;
-        if (caseInputs.kh) {
-          const still = await analyze({ ...caseInputs, kh: undefined, include_didactic: false });
-          withoutSeismic = { kh: caseInputs.kh, fs_static: still.fs };
-        }
+        const run = await analyzeCase(caseInputs, analyze);
         if (!useApi) setEngineReady(true);
-        setResult(res);
+        setResult(run.result);
         setResultInputs(caseInputs);
-        setDrawdown(comparison);
-        setSeismic(withoutSeismic);
+        setDrawdown(run.drawdown);
+        setSeismic(run.seismic);
+        setCritical(run.critical);
         setSelectedColumnIndex(null);
-        return { fs: res.fs, fs_antes: comparison?.fs_initial, fs_sem_sismo: withoutSeismic?.fs_static };
+        return savedResult(run);
       } catch (err) {
         // sem resultado antigo na tela: ele não corresponde aos parâmetros atuais
         setResult(null);
         setResultInputs(null);
         setDrawdown(null);
         setSeismic(null);
+        setCritical(null);
         setSelectedColumnIndex(null);
         setError(err instanceof Error ? err.message : String(err));
         return null;
@@ -222,7 +225,7 @@ export const App: React.FC = () => {
     [apiUrl, useApi]
   );
 
-  const { surface: _surface, grid: _grid, ...ground } = normalizeCase(inputs);
+  const { surface: _surface, grid: _grid, critical: _critical, ...ground } = normalizeCase(inputs);
   const tryRatios = surface.type === "ellipsoid" && searchLimits.try_ry_ratios === true;
   const searchPayload: SearchRequest = {
     ...ground,
@@ -239,16 +242,27 @@ export const App: React.FC = () => {
     },
   };
 
+  const khSearchPayload: SearchRequest = {
+    ...searchPayload,
+    kh: undefined,
+    kv: undefined,
+    search: { ...searchPayload.search, objective: "kh", kv_ratio: criticalRatio ?? 0 },
+  };
+
   const runSearch = async (payload: SearchRequest) => {
+    const byKh = payload.search.objective === "kh";
+    const store = byKh ? setKhSearchResult : setSearchResult;
     setLoading(true);
     setError(null);
     try {
-      const res = useApi ? await searchCriticalSurface(payload, apiUrl) : await searchInBrowser(payload);
+      const res = await searchCase(payload, (req) =>
+        useApi ? searchCriticalSurface(req, apiUrl) : searchInBrowser(req)
+      );
       if (!useApi) setEngineReady(true);
-      setSearchResult(res);
-      setSearchResultKey(searchKey(payload));
+      store(res);
+      (byKh ? setKhSearchResultKey : setSearchResultKey)(searchKey(payload));
     } catch (err) {
-      setSearchResult(null);
+      store(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
@@ -274,11 +288,14 @@ export const App: React.FC = () => {
     setUseLayers(entradas.layers != null);
     if (entradas.layers) setLayers(entradas.layers);
     setPorePressure((prev) => ({ ...prev, water_profile: null, ...(entradas.pore_pressure ?? { mode: "none" }) }));
-    setKh(entradas.kh ?? null);
+    setKh(entradas.kh ?? (entradas.kv ? 0 : null));
+    setKv(entradas.kv ?? 0);
+    setCriticalRatio(entradas.critical?.kv_ratio ?? null);
     setSurcharge(entradas.surcharge ?? null);
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits(limits);
+    setKhSearchResult(null);
     setSearchResult(null); // o ranking anterior era de outro talude
     setRightTab("results");
     return runAnalyze(entradas);
@@ -298,7 +315,7 @@ export const App: React.FC = () => {
       identification,
       inputs,
       limits: searchLimits,
-      result: upToDate ? { fs: result.fs, fs_antes: drawdown?.fs_initial, fs_sem_sismo: seismic?.fs_static } : null,
+      result: upToDate ? savedResult({ result, drawdown, seismic, critical }) : null,
     });
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
@@ -353,6 +370,9 @@ export const App: React.FC = () => {
       result,
       drawdown,
       seismic,
+      critical,
+      khSearch:
+        criticalRatio != null && khSearchResult && khSearchResultKey === searchKey(khSearchPayload) ? khSearchResult : null,
       search: searchResult && searchResultKey === searchKey(searchPayload) ? searchResult : null,
       limits: searchLimits,
       image: captureRef.current?.() ?? null,
@@ -431,6 +451,10 @@ export const App: React.FC = () => {
           onPorePressureChange={setPorePressure}
           kh={kh}
           onKhChange={setKh}
+          kv={kv}
+          onKvChange={setKv}
+          criticalRatio={criticalRatio}
+          onCriticalRatioChange={setCriticalRatio}
           surcharge={surcharge}
           onSurchargeChange={setSurcharge}
           surface={surface}
@@ -444,6 +468,7 @@ export const App: React.FC = () => {
           onLoadExample={handleLoadExample}
           onAnalyze={() => void runAnalyze(inputs)}
           onSearch={() => void runSearch(searchPayload)}
+          onSearchKh={() => void runSearch(khSearchPayload)}
         />
 
         <section className="viewport-col">
@@ -476,6 +501,7 @@ export const App: React.FC = () => {
             layers={useLayers ? layers : []}
             porePressure={porePressure}
             kh={kh}
+            kv={upToDate ? seismic?.kv ?? 0 : 0}
             surcharge={surcharge}
             columns={result?.didactic?.columns ?? []}
             selectedColumnIndex={selectedColumnIndex}
@@ -512,8 +538,10 @@ export const App: React.FC = () => {
               result={result}
               drawdown={drawdown}
               seismic={seismic}
+              critical={critical}
               plan={resultInputs?.slope.plan}
               searchResult={searchResult}
+              khSearchResult={khSearchResult}
               onApplyCandidate={handleApplyCandidate}
             />
           ) : (

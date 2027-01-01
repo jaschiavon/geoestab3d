@@ -318,7 +318,7 @@ Sem sismo, FS = 1.6441 (Exemplo 1). O site mostra os dois valores.
 ### Hipóteses
 * **Força sísmica:** `kh · W` em cada coluna, horizontal, no sentido do deslizamento e aplicada no centro de gravidade (`z_cg`).
 * **Parcela do sismo:** `S = kh · W · (z0 − z_cg) / r`, em que `r` é a distância do eixo à base da coluna. Ela aumenta só a parcela solicitante, porque o método de Bishop obtém a força normal pelo equilíbrio vertical.
-* **Simplificações:** sem componente vertical, sem aumento de poropressão e sem perda de resistência. O método não serve para avaliar liquefação.
+* **Simplificações:** sem componente vertical (veja o Exemplo 18), sem aumento de poropressão e sem perda de resistência. O método não serve para avaliar liquefação.
 * **Com água:** a força usa o peso total do solo, e a pressão hidrodinâmica do reservatório não é considerada.
 
 ### Comparação com a literatura
@@ -334,7 +334,7 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 
 ### Atividade
 1. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.6441, 1.5172, 1.4062, 1.3081 e 1.2210. A relação é linear?
-2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.358.
+2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.358. Depois, marque **Calcular o kh crítico** e confira.
 3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2892. Compare com a busca do Exemplo 5 (1.4896): o raio aumentou ou diminuiu?
 4. Acrescente o nível d'água horizontal do Exemplo 3 (z = 6 m). O FS deve ser 1.4065, quase igual ao do talude seco, embora sem sismo os valores sejam 1.7282 e 1.6441. Por que o sismo reduz mais o FS do talude com água?
 5. Na aba **Didático**, escolha uma coluna e confira `S` com a equação acima.
@@ -640,3 +640,54 @@ O resultado concorda com o do Slide3. A causa da diferença dos dois programas e
 ### Referências
 * Huang, C. C.; Tsai, C. C.; Chen, Y. H. (2002). *Generalized method for three-dimensional slope stability analysis*. Journal of Geotechnical and Geoenvironmental Engineering, 128(10), 836–848. O artigo não foi consultado; os dados e o FS vêm do manual do Slide3. Confira o original antes de citá-lo.
 * Rocscience (Slide3). *Slope Stability Verification 2D Swept*, problema 10. https://www.rocscience.com/assets/verification-and-theory/Slide3/Slope-Stability-Verification-2D-Swept.pdf
+
+---
+
+## Exemplo 18 — Caso publicado: kh crítico (Loukidis et al., 2003)
+
+**Objetivo:** encontrar o sismo que leva o talude a FS = 1 e ver o efeito do sismo vertical.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 25 m; β = 18.435°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 25 kPa; φ' = 30°; γ = 20 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.432 |
+| Superfície | Esfera: centro (17.74; 0; 115.92) m; R = 119.25 m |
+| Malha | 80 × 80, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.0486** (4 iterações; 1040 colunas ativas; volume 73655.8 m³)
+
+Sem sismo, FS = 2.7966. O `kh` crítico desta superfície é 0.4628.
+
+### kh crítico
+* É o coeficiente sísmico horizontal que leva o talude a FS = 1. Em **Sismo e sobrecarga**, marque **Calcular o kh crítico (FS = 1)**; o resultado não depende do `kh` informado.
+* **Buscar menor kh crítico** procura a superfície mais desfavorável. Ela não é a mesma da busca sem sismo.
+* Com FS = 1, as parcelas resistente e solicitante são proporcionais ao sismo. Por isso, o valor sai direto, sem tentativas.
+
+### Sismo vertical
+* A força é `V = kv · (W + Q)`, positiva para baixo. Ela entra na força normal e na parcela solicitante e não altera a poropressão.
+* No site, informe `kv` sem sinal: o cálculo é feito para baixo e para cima, e vale o menor FS. No `kh` crítico, informe a relação `kv/kh`.
+
+### Comparação com a literatura
+O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculos que passam pelo pé; essa opção não existe no site.
+
+| Condição | Loukidis et al., 2D | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
+| :--- | :---: | :---: | :---: |
+| Seco | 0.432 | 0.426 | 0.463 |
+| ru = 0,5 | 0.132 | 0.127 | 0.160 |
+
+* O valor publicado usa o método de Spencer. O de Bishop é um pouco menor, como no Slide, que dá FS = 0.991 com `kh = 0.432`.
+* Em 3D, o `kh` crítico é maior, porque as laterais da cunha também resistem.
+
+### Atividade
+1. Use **Buscar menor kh crítico** com `kv/kh = 0`. O resultado deve ser kh = 0.4628. Repita com `ru = 0.5`: kh = 0.1601.
+2. Volte ao solo seco e mude `kv/kh` para 0.25, 0.5 e 1, sem mudar a superfície. Os valores esperados são 0.4309, 0.4031 e 0.3570. Qual é o sentido mais desfavorável?
+3. Com `kh = 0.432`, informe `kv = 0.1`. Os valores esperados são FS = 1.0916 para baixo e FS = 1.0019 para cima.
+4. Carregue o Exemplo 1 e informe `kh = 0.1` e `kv = 0.05`. Os valores esperados são FS = 1.3896 para baixo e FS = 1.4243 para cima. Por que o sentido mais desfavorável mudou? Compare `c'/(γH)` nos dois casos.
+5. Uma análise com FS menor que 1 durante o sismo significa ruptura do talude? O que o método pseudoestático deixa de considerar?
+
+### Referências
+* Loukidis, D.; Bandini, P.; Salgado, R. (2003). Stability of seismically loaded slopes using limit analysis. *Géotechnique*, 53(5), 463–479. O artigo foi consultado por meio do manual do Slide; confira o original antes de citá-lo.

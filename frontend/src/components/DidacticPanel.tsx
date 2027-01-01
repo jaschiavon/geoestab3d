@@ -49,6 +49,11 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.seismic}</code>
           </div>
         )}
+        {columns.some((c) => c.seismic_vertical) && (
+          <div className="eq-box">
+            <code>{didactic?.equations?.seismic_vertical}</code>
+          </div>
+        )}
         {columns.some((c) => c.staged) && (
           <div className="eq-box">
             <code>
@@ -88,6 +93,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
                 <div><span>Cotas do topo e da base</span><strong>{(selected.z_top ?? 0).toFixed(2)} e {(selected.z_base ?? 0).toFixed(2)} m</strong></div>
                 <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
               </>
+            )}
+            {!!selected.seismic_vertical && (
+              <div><span>Sismo vertical V (positivo para baixo)</span><strong>{selected.seismic_vertical.toFixed(2)} kN</strong></div>
             )}
             {selected.staged && (
               <>

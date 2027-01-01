@@ -217,6 +217,47 @@
         "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 2.095461, "iterations": 5, "n_active_columns": 1324, "total_volume": 291.55}
+    },
+    {
+      "id": 18,
+      "titulo": "Caso publicado: kh crítico (Loukidis et al., 2003)",
+      "objetivo": "Encontrar o sismo que leva o talude a FS = 1 e ver o efeito do sismo vertical.",
+      "entradas": {
+        "slope": {
+          "height": 25,
+          "slope_angle_deg": 18.435,
+          "x_toe": 0,
+          "z_base": 0
+        },
+        "soil": {
+          "cohesion": 25,
+          "phi_deg": 30,
+          "unit_weight": 20
+        },
+        "kh": 0.432,
+        "critical": {
+          "kv_ratio": 0
+        },
+        "surface": {
+          "type": "sphere",
+          "x0": 17.74,
+          "y0": 0,
+          "z0": 115.92,
+          "radius": 119.25
+        },
+        "grid": {
+          "nx": 80,
+          "ny": 80,
+          "refine_border": false,
+          "refine_subdiv": 2
+        }
+      },
+      "gabarito": {
+        "fs": 1.048557,
+        "iterations": 4,
+        "n_active_columns": 1040,
+        "total_volume": 73655.81
+      }
     }
   ],
   "busca": {

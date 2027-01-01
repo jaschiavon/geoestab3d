@@ -12,6 +12,7 @@ import {
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
+import { analyzeCase, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
@@ -22,7 +23,7 @@ const cone = exemplos.find((e: any) => e.id === 17).entradas;
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.14.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.15.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -62,7 +63,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 7)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 8)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -90,6 +91,8 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     [edited((f) => delete f.entradas.soil.phi_r_deg, pilarcitos), /"entradas\.soil\.phi_r_deg"/],
     [edited((f) => delete f.entradas.pore_pressure.z_drawdown, pilarcitos), /z_drawdown/],
     [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
+    [edited((f) => (f.entradas.kv = -0.1)), /"entradas\.kv" deve ser um número maior ou igual a zero/],
+    [edited((f) => (f.entradas.critical = { kv_ratio: "1" })), /critical\.kv_ratio/],
     [edited((f) => (f.entradas.surcharge = { q: 20, x_start: 10 })), /"entradas\.surcharge\.x_end"/],
     [edited((f) => delete f.entradas.surcharge.y_center, cheng), /"entradas\.surcharge\.y_center"/],
     [edited((f) => (f.entradas.surcharge.length = "4"), cheng), /"entradas\.surcharge\.length"/],
@@ -258,7 +261,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 6);
+  assert.equal(file.versao_formato, 7);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -357,7 +360,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.14\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.15\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });
@@ -365,4 +368,84 @@ test("avisa quando o FS recalculado difere do salvo", () => {
 test("nome do arquivo", () => {
   assert.equal(fileName("Seção A–A: talude nº 3"), "geolem3d-secao-a-a-talude-n-3.json");
   assert.equal(fileName("  "), "geolem3d-analise.json");
+});
+
+test("abre os arquivos salvos na versão 0.14.0", () => {
+  const files = fixture("0.14.0");
+  assert.equal(files.length, 14);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 6);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+    assert.deepEqual(file.limites_busca, old.limites_busca);
+  }
+});
+
+test("sismo vertical e kh crítico: salva, compara e entra no relatório", () => {
+  const base = exemplos[0].entradas;
+  const inputs = { ...base, kh: 0.1, kv: 0.05, critical: { kv_ratio: 0.5 } };
+  const file = parseAnalysisFile(save(inputs, {}, { fs: 1, fs_sem_sismo: 1.3, kh_critico: 0.3 }));
+  assert.equal(file.entradas.kv, 0.05);
+  assert.deepEqual(file.entradas.critical, { kv_ratio: 0.5 });
+  assert.match(compareResult(file, { fs: 1, fs_sem_sismo: 1.3, kh_critico: 0.31 })!, /kh crítico/);
+  assert.ok(!sameCase(inputs, { ...inputs, kv: undefined }));
+  assert.ok(!sameCase(inputs, { ...inputs, critical: undefined }));
+  assert.ok(sameCase(base, { ...base, kv: 0 }));
+
+  const rows = Object.fromEntries(inputRows(inputs));
+  assert.match(rows["Sismo"], /kh = 0\.1; kv = 0\.05, calculado para baixo e para cima/);
+  assert.match(rows["kh crítico"], /kv\/kh = 0\.5/);
+  const all = (i: any) => assumptions(i, false).join(" ");
+  assert.match(all(inputs), /vale o menor FS/);
+  assert.match(all({ ...base, kh: 0.1 }), /Sem componente vertical/);
+  assert.equal(seismicText(0.1, -0.05), "kh = 0.1 e kv = 0.05 (para cima)");
+  assert.equal(seismicText(0.1), "kh = 0.1");
+});
+
+test("análise com kv: calcula os dois sentidos e fica com o menor FS", async () => {
+  const calls: any[] = [];
+  const analyze = async (req: any) => {
+    calls.push(req);
+    assert.equal(req.critical, undefined);
+    const fs = req.kh ? 1.2 + (req.kv ?? 0) : 1.5; // menor com kv para cima
+    const critical_seismic = req.critical_kh
+      ? { kh: 0.3 + 0.1 * req.kv_ratio, kv: req.kv_ratio * (0.3 + 0.1 * req.kv_ratio), kv_ratio: req.kv_ratio }
+      : null;
+    return { fs, critical_seismic } as any;
+  };
+  const base = exemplos[0].entradas;
+  const run = await analyzeCase({ ...base, kh: 0.1, kv: 0.05, critical: { kv_ratio: 0.5 } }, analyze);
+  assert.equal(run.result.fs, 1.15);
+  assert.deepEqual(run.seismic, { kh: 0.1, kv: -0.05, fs_static: 1.5, fs_down: 1.25, fs_up: 1.15 });
+  assert.equal(run.critical!.kv_ratio, -0.5);
+  // o kh crítico não usa o sismo informado
+  assert.ok(calls.filter((c) => c.critical_kh).every((c) => c.kh === undefined && c.kv === undefined));
+
+  calls.length = 0;
+  const plain = await analyzeCase(base, analyze);
+  assert.equal(calls.length, 1);
+  assert.deepEqual([plain.seismic, plain.critical, plain.drawdown], [null, null, null]);
+
+  const none = { kh: null, kv: null, kv_ratio: 0.5, message: "motivo" };
+  assert.equal(governingCritical([none, none])!.message, "motivo");
+  assert.equal(governingCritical([none, { kh: 0.4, kv: -0.2, kv_ratio: -0.5 }])!.kh, 0.4);
+});
+
+test("busca com kv: fica com o sentido mais desfavorável", async () => {
+  const req: any = { slope: {}, soil: {}, kh: 0.1, kv: 0.05, search: { surface_type: "sphere" } };
+  const answer = (fs: number, straight: number, extra = {}) =>
+    ({ critical: { fs, ...extra }, straight: { fs: straight }, candidates: [], warnings: [] }) as any;
+  const found = await searchCase(req, async (r) => (r.kv! > 0 ? answer(1.1, 1.3) : answer(1.2, 1.05)));
+  assert.deepEqual([found.critical.fs, found.kv, found.straight!.fs], [1.1, 0.05, 1.05]);
+  assert.match(found.warnings[0], /talude reto.*outro sentido/);
+
+  const byKh = { ...req, kh: undefined, kv: undefined, search: { ...req.search, objective: "kh", kv_ratio: 0.5 } };
+  const kh = await searchCase(byKh, async (r) => {
+    if (r.search.kv_ratio! > 0) throw new Error("sem kh crítico");
+    return { ...answer(1, 1, { kh_critical: 0.3, kv_critical: -0.15 }), straight: null };
+  });
+  assert.equal(kh.kv, -0.15);
+  assert.match(kh.warnings[0], /sem kh crítico/);
+  await assert.rejects(searchCase(byKh, async () => Promise.reject(new Error("instável"))), /instável/);
 });

@@ -1,14 +1,64 @@
 import React, { useEffect, useRef } from "react";
 import { assumptions, inputRows, limitsText, type ReportData } from "../analysis/report";
+import { searchValue, seismicText } from "../analysis/run";
+import type { SearchOptions, SearchResponse } from "../types/geolem";
 
 interface ReportViewProps {
   data: ReportData;
   onClose: () => void;
 }
 
+const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; drawdown: boolean; ellipsoid: boolean }> = ({
+  search,
+  limits,
+  drawdown,
+  ellipsoid,
+}) => {
+  const userLimits = limitsText(limits);
+  const byKh = search.critical.kh_critical != null;
+  const name = byKh ? "kh crítico" : "FS";
+  return (
+    <section>
+      <h2>{byKh ? "Busca do menor kh crítico" : "Busca da superfície crítica"}</h2>
+      <p>
+        Menor {name} encontrado: <strong>{searchValue(search.critical).toFixed(4)}</strong>
+        {!!search.kv && `, com kv para ${search.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável`}, em {search.n_total} cálculos.{" "}
+        {userLimits ? `Limites informados: ${userLimits}.` : "Limites calculados pela geometria do talude."}
+        {limits.try_ry_ratios && ellipsoid && " Foram testadas várias proporções ry/rx do elipsoide."}
+        {drawdown && " A busca considera a condição após o rebaixamento."}
+        {search.straight && (
+          <>
+            {" "}Talude reto de mesma seção: <strong>{searchValue(search.straight).toFixed(4)}</strong>.
+          </>
+        )}
+      </p>
+      <table className="report-candidates">
+        <thead>
+          <tr>
+            {[name, "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", "Malha"].map((h) => (
+              <th key={h} scope="col">{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {search.candidates.map((c, i) => (
+            <tr key={i}>
+              <td>{searchValue(c).toFixed(4)}</td>
+              {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
+                <td key={k}>{v.toFixed(2)}</td>
+              ))}
+              <td>{c.nx && c.ny ? `${c.nx} × ${c.ny}` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+};
+
 /** Prévia do relatório. Na impressão, só ela aparece (ver @media print em index.css). */
 export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
-  const { identification: id, inputs, result, drawdown, seismic, search, limits, image } = data;
+  const { identification: id, inputs, result, drawdown, seismic, critical, search, khSearch, limits, image } = data;
   const printRef = useRef<HTMLButtonElement>(null);
   const title = id.titulo.trim() || data.exampleTitle || "Análise de estabilidade de talude";
 
@@ -27,8 +77,11 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
     };
   }, [onClose, title]);
 
-  const userLimits = limitsText(limits);
-  const warnings = [...result.warnings, ...(search?.warnings ?? []).map((w) => `Busca: ${w}`)];
+  const warnings = [
+    ...result.warnings,
+    ...(search?.warnings ?? []).map((w) => `Busca: ${w}`),
+    ...(khSearch?.warnings ?? []).map((w) => `Busca do kh crítico: ${w}`),
+  ];
 
   return (
     <div className="report-overlay" role="dialog" aria-modal="true" aria-label="Relatório da análise">
@@ -59,7 +112,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               <div>
                 <span>
                   FS antes do rebaixamento (água em z = {drawdown.z_initial} m)
-                  {seismic && `, com kh = ${seismic.kh}`}
+                  {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}`}
                 </span>
                 <strong>{drawdown.fs_initial.toFixed(4)}</strong>
               </div>
@@ -79,7 +132,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
             <div>
               <span>
                 {result.stages ? "FS da análise (estágio 3)" : drawdown ? `FS depois do rebaixamento (água em z = ${drawdown.z_final} m)` : "Fator de segurança (FS)"}
-                {seismic && `, com kh = ${seismic.kh}`}
+                {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}`}
               </span>
               <strong>{result.fs.toFixed(4)}</strong>
             </div>
@@ -103,6 +156,20 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                     {result.stages.n_undrained} colunas com a não drenada; {result.stages.n_drained} com a drenada, que é
                     menor; {result.stages.n_free_draining} em solo drenante
                   </td>
+                </tr>
+              )}
+              {seismic?.fs_down != null && seismic.fs_up != null && (
+                <tr>
+                  <th scope="row">Sentido de kv</th>
+                  <td>
+                    FS = {seismic.fs_down.toFixed(4)} para baixo; FS = {seismic.fs_up.toFixed(4)} para cima
+                  </td>
+                </tr>
+              )}
+              {critical && (
+                <tr>
+                  <th scope="row">kh crítico (FS = 1)</th>
+                  <td>{critical.kh == null ? critical.message : seismicText(critical.kh, critical.kv ?? 0, 4)}</td>
                 </tr>
               )}
               <tr>
@@ -148,7 +215,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               <figcaption>
                 Vista 3D com o ângulo e os itens escolhidos na tela. Vermelho: superfície de ruptura; azul-claro: água e
                 peso das colunas; setas verdes: resistência.{inputs.surcharge && " Laranja: sobrecarga."}
-                {inputs.kh && " Seta roxa: sentido do sismo."}
+                {(inputs.kh || inputs.kv) && " Seta roxa: sentido do sismo."}
                 {inputs.layers && " Faixas bege, anil, verde-limão e cinza: camadas, na ordem da tabela."}
               </figcaption>
             </>
@@ -157,41 +224,17 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
           )}
         </figure>
 
-        {search && (
-          <section>
-            <h2>Busca da superfície crítica</h2>
-            <p>
-              Menor FS encontrado: <strong>{search.critical.fs.toFixed(4)}</strong>, em {search.n_total} cálculos.{" "}
-              {userLimits ? `Limites informados: ${userLimits}.` : "Limites calculados pela geometria do talude."}
-              {limits.try_ry_ratios && inputs.surface.type === "ellipsoid" && " Foram testadas várias proporções ry/rx do elipsoide."}
-              {drawdown && " A busca considera a condição após o rebaixamento."}
-              {search.straight && (
-                <>
-                  {" "}Talude reto de mesma seção: <strong>{search.straight.fs.toFixed(4)}</strong>.
-                </>
-              )}
-            </p>
-            <table className="report-candidates">
-              <thead>
-                <tr>
-                  {["FS", "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", "Malha"].map((h) => (
-                    <th key={h} scope="col">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {search.candidates.map((c, i) => (
-                  <tr key={i}>
-                    <td>{c.fs.toFixed(4)}</td>
-                    {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
-                      <td key={k}>{v.toFixed(2)}</td>
-                    ))}
-                    <td>{c.nx && c.ny ? `${c.nx} × ${c.ny}` : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
+        {[search, khSearch].map(
+          (s, i) =>
+            s && (
+              <SearchSection
+                key={i}
+                search={s}
+                limits={limits}
+                drawdown={drawdown != null}
+                ellipsoid={inputs.surface.type === "ellipsoid"}
+              />
+            )
         )}
 
         {id.observacoes.trim() && (
@@ -204,7 +247,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
         <section>
           <h2>Hipóteses e limitações</h2>
           <ul>
-            {assumptions(inputs, search != null).map((a) => (
+            {assumptions(inputs, search != null || khSearch != null).map((a) => (
               <li key={a}>{a}</li>
             ))}
           </ul>

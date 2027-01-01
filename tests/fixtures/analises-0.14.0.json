@@ -1,0 +1,738 @@
+[
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude homogêneo seco",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6440874790663105
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Poropressão uniforme (ru = 0,20)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "ru",
+    "gamma_water": 9.81,
+    "ru": 0.2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.3801553643374163
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Rebaixamento rápido (de z = 6 m para 0 m)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown",
+    "gamma_water": 9.81,
+    "z_water": 6,
+    "z_drawdown": 0
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.2222263923668697,
+   "fs_antes": 1.7282338681375329
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Sismo pseudoestático (kh = 0,10)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kh": 0.1
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.4061725223908355,
+   "fs_sem_sismo": 1.6440874790663105
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: camadas inclinadas e sismo (ACADS 1d)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 34.02,
+    "y0": 0,
+    "z0": 44.5,
+    "radius": 20.84
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    }
+   ],
+   "kh": 0.15
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.0973035612424902,
+   "fs_sem_sismo": 1.5271328726137605
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: sobrecarga retangular (Cheng et al., 2015)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 6,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 20,
+    "phi_deg": 20,
+    "unit_weight": 20
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": -0.79,
+    "y0": 0,
+    "z0": 11.3,
+    "rx": 11.3,
+    "ry": 5.65,
+    "rz": 11.3
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "surcharge": {
+    "q": 100,
+    "x_start": 7,
+    "x_end": 9,
+    "y_center": 0,
+    "length": 4
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6054071761938573
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude com berma de 4 m",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      14,
+      10
+     ]
+    ]
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 0.72,
+    "y0": 0,
+    "z0": 20.75,
+    "radius": 21.25
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.9315232606130321
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: rebaixamento em três estágios (Pilarcitos)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      44.2,
+      17.7
+     ],
+     [
+      62.5,
+      23.8
+     ]
+    ]
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 45,
+    "unit_weight": 21.2,
+    "c_r": 2.87,
+    "phi_r_deg": 23
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 25.32,
+    "y0": 0,
+    "z0": 58.91,
+    "radius": 49.79
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown_staged",
+    "gamma_water": 9.81,
+    "z_water": 22,
+    "z_drawdown": 11.3
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.070889374515238,
+   "fs_antes": 2.8344456013497594
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Caso publicado: pilha em forma de cone truncado",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 6,
+    "slope_angle_deg": 26.565,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "arc",
+     "curvature": "convex",
+     "radius": 7.5
+    }
+   },
+   "soil": {
+    "cohesion": 9.81,
+    "phi_deg": 20,
+    "unit_weight": 16.68
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 3.35,
+    "y0": 0,
+    "z0": 14.38,
+    "radius": 14.38
+   },
+   "grid": {
+    "nx": 80,
+    "ny": 80,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 2.0954608319770585
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Canto convexo de 90°",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "corner",
+     "curvature": "convex",
+     "angle_deg": 90
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": -1,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.91502325339153
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Canto côncavo de 120°, com sismo",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "corner",
+     "curvature": "concave",
+     "angle_deg": 120
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": -1,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kh": 0.1
+  },
+  "limites_busca": {
+   "z_low_min": -2
+  },
+  "resultado": {
+   "fs": 1.617959777834286,
+   "fs_sem_sismo": 1.9142133721485681
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Arco côncavo com rebaixamento",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "arc",
+     "curvature": "concave",
+     "radius": 30
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": -1,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown",
+    "gamma_water": 9.81,
+    "z_water": 7,
+    "z_drawdown": 1
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.1987964393425428,
+   "fs_antes": 1.97842670614574
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Canto convexo com sobrecarga",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "corner",
+     "curvature": "convex",
+     "angle_deg": 120
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": -1,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "surcharge": {
+    "q": 30,
+    "x_start": 12,
+    "x_end": 15,
+    "y_center": 0,
+    "length": 4
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7518897009877845
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 6,
+  "versao_programa": "0.14.0",
+  "salvo_em": "2027-01-01T12:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude íngreme, superfície pelo pé (D032)",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 60,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 20,
+    "phi_deg": 25,
+    "unit_weight": 16
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": -5,
+    "y0": 0,
+    "z0": 15,
+    "radius": 15.811
+   },
+   "grid": {
+    "nx": 40,
+    "ny": 40,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.930289346491253
+  }
+ }
+]
