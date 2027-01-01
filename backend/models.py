@@ -222,6 +222,28 @@ class BedrockParams:
             raise ValueError("Informe a cota do limite inferior ou os pontos dele.")
 
 
+@dataclass(frozen=True)
+class TensionCrackParams:
+    """Trinca de tração vertical na crista, seca ou com água.
+
+    A superfície de ruptura termina na cota do fundo da trinca (crista - profundidade), e o solo além
+    dela não entra no cálculo. Sem `depth`, a profundidade é 2c'/(gamma * raiz(Ka)), com o solo da
+    crista. `water` é a altura de água, em fração da profundidade da trinca em cada ponto.
+    """
+
+    depth: Optional[float] = None  # [m]
+    water: float = 0.0
+    gamma_water: float = 9.81
+
+    def __post_init__(self) -> None:
+        if self.depth is not None and not (math.isfinite(self.depth) and self.depth > 0.0):
+            raise ValueError("A profundidade da trinca de tração deve ser positiva.")
+        if not (0.0 <= self.water <= 1.0):  # também recusa NaN
+            raise ValueError("A altura de água na trinca deve estar entre 0 e 100% da profundidade.")
+        if not (math.isfinite(self.gamma_water) and self.gamma_water > 0.0):
+            raise ValueError("gamma_water deve ser positivo.")
+
+
 def check_drawdown_levels(z_initial: Optional[float], z_final: Optional[float]) -> None:
     """Confere os níveis d'água antes e depois do rebaixamento rápido."""
     if z_initial is None or z_final is None:
@@ -402,6 +424,8 @@ class ColumnData:
     c_r: Optional[float] = None  # envoltória não drenada do solo na base; None = drenante
     phi_r_deg: Optional[float] = None
     on_bedrock: bool = False  # base no limite inferior, e não na esfera ou no elipsoide
+    at_crack: bool = False  # coluna encostada na parede da trinca de tração
+    crack_driving: float = 0.0  # empuxo da água da trinca no momento motor, já dividido pelo braço [kN]
     staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
 
 
@@ -436,6 +460,7 @@ class Bishop3DResult:
     status: str = "converged"
     surface_type: str = "sphere"
     didactic: Optional[dict] = None
+    tension_crack: Optional[dict] = None  # profundidade e cota do fundo usadas no cálculo
     stages: Optional[dict] = None  # FS e contagem de colunas do rebaixamento em três estágios
 
 

@@ -12,6 +12,7 @@ import numpy as np
 from backend.drawdown import UnstableBeforeDrawdownError, validate_staged
 from backend.geometry import (
     bedrock_elevation,
+    crack_warnings,
     discretize_ellipsoid,
     layer_warnings,
     loads_are_symmetric,
@@ -21,6 +22,7 @@ from backend.geometry import (
     surcharge_setback,
     terrain_grid,
     validate_bedrock,
+    validate_crack,
     validate_loads,
     validate_plan,
 )
@@ -39,6 +41,7 @@ from backend.models import (
     SphereSurface,
     SurchargeParams,
     SurfaceCandidateResult,
+    TensionCrackParams,
 )
 from backend.solver import (
     KH_REF,
@@ -83,11 +86,13 @@ def grid_search_critical_surface(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
     validate_loads(slope, kh, surcharge, kv)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     validate_bedrock(slope, bedrock)
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     for y0 in config.y0_values:
         validate_plan(slope, y0)
     candidates: List[SurfaceCandidateResult] = []
@@ -121,6 +126,7 @@ def grid_search_critical_surface(
                                 surcharge=surcharge,
                                 kv=kv,
                                 bedrock=bedrock,
+                                crack=crack,
                             )
                             rx, ry, rz = r, r, r
                         else:
@@ -143,6 +149,7 @@ def grid_search_critical_surface(
                                 surcharge=surcharge,
                                 kv=kv,
                                 bedrock=bedrock,
+                                crack=crack,
                             )
                     except (Bishop3DError, ValueError) as exc:
                         n_unstable += isinstance(exc, UnstableBeforeDrawdownError)
@@ -493,9 +500,9 @@ def _minimize_through_toe(
 def _minimize_simplex(
     evaluate: Callable[[Point, bool], Optional[float]], start: Point, scan: List[Point], limits: List[Point]
 ) -> Point:
-    """Refino por simplex (Nelder e Mead, 1965), usado só com limite inferior.
+    """Refino por simplex (Nelder e Mead, 1965), usado só com limite inferior ou trinca.
 
-    Com a base cortada, superfícies bem maiores têm FS parecido, desde que entrem e saiam nos mesmos
+    Com a base cortada ou a cabeça da cunha na trinca, superfícies bem maiores têm FS parecido, desde que entrem e saiam nos mesmos
     lugares. O mínimo fica em um vale estreito e inclinado, em que os passos fixos param cedo.
     """
     lower, upper = np.array(limits[0]), np.array(limits[1])
@@ -585,6 +592,7 @@ def _search_surface(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> GridSearchResult:
     """Busca com uma só geometria do talude.
 
@@ -593,6 +601,7 @@ def _search_surface(
     """
     validate_loads(slope, kh, surcharge, kv)
     validate_bedrock(slope, bedrock)
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     critical_kh = config.objective == "kh"
     if critical_kh:
@@ -603,6 +612,7 @@ def _search_surface(
         return _search_ry_ratios(
             config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
             fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv, bedrock=bedrock,
+            crack=crack,
         )
     y0 = config.y0
     if y0 is None:
@@ -637,7 +647,7 @@ def _search_surface(
             columns, _, _ = discretize_ellipsoid(
                 slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
                 layers=layers, pore_pressure=pore_pressure, half=half, kh=KH_REF, surcharge=surcharge,
-                bedrock=bedrock,
+                bedrock=bedrock, crack=crack,
             )
             if not accept(columns):
                 return None
@@ -659,7 +669,7 @@ def _search_surface(
                 lambda pore: discretize_ellipsoid(
                     slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
                     layers=layers, pore_pressure=pore, half=half, kh=load_kh, surcharge=surcharge, kv=load_kv,
-                    bedrock=bedrock,
+                    bedrock=bedrock, crack=crack,
                 ),
                 slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure,
                 kh=load_kh, kv=load_kv, accept=accept,
@@ -704,7 +714,7 @@ def _search_surface(
     for point in _minimize(evaluate, scan, limits):
         if sliding_band(slope, _surface_at(config, y0, point), bedrock) is not None:
             point = _minimize_through_toe(evaluate, slope, config, point, scan, limits)
-        if bedrock is not None:
+        if bedrock is not None or crack is not None:
             point = _minimize_simplex(evaluate, point, scan, limits)
         found = cached(_rounded(slope, config, y0, point, bedrock), FINAL_CELLS)
         if found is not None:
@@ -740,6 +750,7 @@ def _search_surface(
     warnings += layer_warnings(found[1].columns, soil, layers)
     warnings += surcharge_warnings(found[1].columns, surcharge)
     warnings += bedrock_warnings(found[1].columns, bedrock)
+    warnings += crack_warnings(found[1].columns, slope, soil, layers, crack)
     warnings += _unstable_warning(len(unstable))
 
     n_valid = sum(v is not None for v in cache.values())

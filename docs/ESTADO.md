@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 14** — camada fraca ou topo rochoso cortando a superfície. As 14.1 (PR #21), 14.2 e 14.3 (PR #22) estão na `main`; as 14.4 e 14.5 estão implementadas, e falta incorporar o PR e conferir o site em produção.
-* **Última etapa concluída:** Etapa 13 (PRs #19 e #20, tag `etapa-13` no commit `b4e1a48`); site `0.15.0` conferido em produção.
+* **Etapa atual:** **Etapa 15** — trinca de tração na crista. As 15.1 e 15.2 (núcleo, buscas, API e cálculo no navegador) estão implementadas, e falta incorporar o PR; depois, 15.3 e 15.4.
+* **Última etapa concluída:** Etapa 14 (PRs #21, #22 e #23, tag `etapa-14` no commit `449a3f6`); site `0.17.0` conferido em produção.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.17.0`, núcleo/API `0.13.0`.
+* **Versão:** frontend `0.17.0`, núcleo/API `0.14.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -21,6 +21,7 @@
 * **Sismo vertical e `kh` crítico (`D033`, `D034`):** no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório. O site calcula o `kv` nos dois sentidos e adota o menor FS.
 * **Braço de momento (`D035`):** o FS 3D vem do equilíbrio de momentos em torno do eixo de rotação, e não da soma das forças.
 * **Camada fraca ou topo rochoso (`D037`, `D038`):** limite inferior horizontal ou por pontos, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
+* **Trinca de tração (`D039`, `D040`):** vertical, seca ou com água, com profundidade informada ou calculada, no cálculo, nas buscas, na API e no cálculo no navegador. Ainda não está no site.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -32,8 +33,10 @@
 * **Os FS 3D desta lista já incluem o braço de momento (`D035`)**, exceto os das linhas que comparam versões ou registram conferências de versões anteriores.
 * Braço de momento: esfera em argila, `FS = 1.402` (solução exata: `1.402`); talude de 60° com elipsoide, `1.250` (analítica: `1.25`) e `1.260` (SLOPE3D: `1.262`). Sem o braço, as 77 análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, salvo as afetadas pelas `D023` e `D032`.
 * Camada fraca: Fredlund e Krahn (1977), 2D, `1.377`, `1.118` e `1.237`, contra `1.377`, `1.124` e `1.248`; Lam e Fredlund (1993), 3D, `1.606` e `1.511`, contra `1.607` e `1.511`. Integração independente em 3D (10 casos), até 0,4%; Spencer, em 2D, com limite de até 15°, até 2%.
+* Trinca de tração: ACADS 1(b), 2D, com busca, `1.593` com a trinca cheia, contra `1.596` (Slide); `1.659` com ela seca (ver a ressalva da `D040`). `xslope` 1.2.2, em 2D (9 casos), até 0,01%. Integração independente em 3D (11 casos), até 0,04%.
+* Sem trinca: 108 análises, com valores por coluna, e 17 buscas idênticas às da tag `etapa-14`.
 * Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
-* `pytest`: 487 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 535 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -92,8 +95,8 @@
 * Elipsoide com `rx ≠ rz`: não há eixo de rotação, e o FS é aproximado (`D035`).
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 * Limite inferior (`D037`): sem variação em y, horizontal nos taludes em canto ou arco e, acima de 15° de inclinação, com FS subestimado.
+* Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 14.4 e 14.5, após aprovação do usuário, e conferir o site `0.17.0` em produção.
-* Criar a tag `etapa-14` e definir, em nova sessão, o escopo da Etapa 15.
-* As opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.
+* Incorporar à `main` o PR das subetapas 15.1 e 15.2, após aprovação do usuário.
+* Fazer as subetapas 15.3 (site `0.18.0`, arquivo no formato 9 e relatório) e 15.4 (Roteiro 20 e documentos), em outro PR.

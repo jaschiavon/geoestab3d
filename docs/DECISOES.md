@@ -350,3 +350,33 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `8`, com `bedrock` opcional. Os formatos `1` a `7` continuam abrindo. A versão 0.16.0 recusa o formato `8`.
 * **Roteiro 19:** com solo resistente abaixo da camada fraca e sem o limite, o FS seria 2,078, contra 1,601 com ele.
 * **Testes:** `tests/fixtures/analises-0.16.0.json` guarda 14 análises geradas pelo código da subetapa 14.3.
+
+### D039 — Trinca de tração na crista
+* **Data:** 2027-01-01
+* **Escopo (escolha do usuário):** trinca de tração, lacuna que não estava registrada entre as limitações. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** em solo coesivo, a superfície que vai até o terreno mobiliza resistência em uma região tracionada, e o FS fica contra a segurança.
+* **Como:** campo opcional `tension_crack` na API (`crack` no núcleo), com `depth`, `water` (0 a 1) e `gamma_water`. A superfície termina na cota do fundo da trinca (crista − profundidade), e o solo além dela sai do cálculo, com o peso e a sobrecarga sobre ele.
+* **Forma em 3D:** a parede segue a curva de nível da superfície nessa cota. Vale também nas laterais que chegam à parte alta da face, onde a trinca é mais rasa: o fundo tem uma só cota, como a linha de trinca do GeoStudio. Parar só sob o patamar da crista criaria uma parede artificial ao longo da borda.
+* **Profundidade calculada:** sem `depth`, `2c'/(γ·√Ka)`, com o solo da crista. O valor é recusado se a trinca alcançar a altura do talude ou o limite inferior sob a crista, e solo sem coesão exige valor informado. Se a trinca atravessar outra camada, há um aviso.
+* **Água:** altura em fração da profundidade local da trinca. Empuxo de `0,5·γw·h²` por metro em y, a `h/3` do fundo, somado ao momento motor. Independe do nível d'água do talude. A componente em x não depende da direção da parede em planta.
+* **Equação:** `D = (W + Pw + Q + V)·sen α_x − Hw + S + T`, com `T = E·(z0 − z_E)/r`. O empuxo é horizontal e não entra na força normal de Bishop. O `kh` crítico continua com solução direta.
+* **Colunas:** divididas na parede da trinca, como no limite inferior (`D037`), sem o refino de borda.
+* **Busca:** a profundidade fica fixa. Usa o refino final por simplex, sem o qual o FS ficava até 0,6% acima do mínimo; com ele, até 0,4% nos 6 casos testados. Leva cerca de duas a três vezes o tempo de uma busca comum.
+* **Combinações:** camadas, água, sismo, `kh` crítico, sobrecarga, limite inferior e forma em planta. Não combina com o rebaixamento em três estágios.
+* **Alternativa descartada:** procurar a profundidade crítica na busca, que acrescentaria uma variável e exigiria limitar a profundidade por outro critério.
+
+### D040 — Validação da trinca de tração
+* **Data:** 2027-01-01
+* **Referência:** ACADS 1(b) (Giam e Donald, 1989), com a geometria e os parâmetros do manual do GeoStudio (item 2.2): 10 m, 2H:1V, `c' = 32 kPa`, `φ' = 10°`, `γ = 20 kN/m³` e trinca de cerca de 3,6 m. Foi usado 3,64 m; a fórmula do manual dá 3,81 m, com efeito de 0,003 no FS.
+* **Resultados em 2D, com busca:**
+
+| Condição | GeoLEM3D | Publicado (Bishop) |
+|---|---|---|
+| Trinca cheia | 1,593 | 1,596 (Slide) |
+| Trinca seca | 1,659 | — |
+| Sem trinca | 1,681 | — |
+
+* **Divergência entre as fontes:** o GeoStudio dá 1,664, e a ACADS, de 1,65 a 1,70. O manual do GeoStudio descreve a trinca como cheia, mas o valor dele coincide com o do cálculo seco. A causa não foi confirmada.
+* **Outras conferências:** `xslope` 1.2.2, em 2D, em 9 casos com água, sismo, sobrecarga e camadas, até 0,01%. Com sismo e sobrecarga juntos, a diferença é de 0,6%, porque o `xslope` não aplica o sismo à sobrecarga (`D020`); sem essa parcela, os dois coincidem. Integração independente em 3D, em 11 casos, até 0,04%.
+* **Efeito em 3D:** com a trinca cheia, o FS da busca cai 6% no talude do ACADS 1(b), 10% a 45° (`c' = 15 kPa`, `φ' = 25°`) e 19% a 60° (`c' = 20 kPa`, `φ' = 20°`).
+* **Lacuna:** não foi encontrado caso 3D publicado com trinca e geometria completa.
