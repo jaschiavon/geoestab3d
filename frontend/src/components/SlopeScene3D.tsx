@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { layerBands, orderLayers } from "../analysis/layers";
-import { drawdownLine, slopeShape } from "../analysis/slope";
+import { layerBands, layerTops, orderLayers, profileAt } from "../analysis/layers";
+import { drawdownLine, planGeometry, slopeShape } from "../analysis/slope";
 import type {
   DidacticColumn,
   PorePressureParams,
@@ -53,6 +53,7 @@ const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
 const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
 const layerColor = (idx: number) => LAYER_COLORS[idx % LAYER_COLORS.length];
+const PLAN_CELLS = [110, 72] as const; // divisões em x e em y do terreno com canto ou arco
 const CAMERA_OFFSET = new THREE.Vector3(16, 21, 36);
 
 export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
@@ -76,7 +77,16 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   onSelectRef.current = onSelectColumn;
   const viewRef = useRef<{ camera: THREE.PerspectiveCamera; controls: OrbitControls } | null>(null);
 
-  const { xToe, zBase } = slopeShape(slope);
+  const { xToe, xCrest, zBase } = slopeShape(slope);
+  const { plan } = slope;
+  // No canto, o pé no eixo fica mais afastado da crista que na seção perpendicular à face
+  const xToeAxis = planGeometry(plan, xCrest).line(xToe, 0) ?? xToe;
+  const planWidth =
+    plan?.shape === "arc" && plan.curvature === "convex"
+      ? Math.min((plan.radius ?? 0) + xCrest - xToe + 2, 2.5 * HALF_WIDTH) // a pilha inteira, se couber
+      : plan
+        ? 1.2 * (xCrest - xToe)
+        : 0;
 
   // O terreno e o enquadramento crescem quando a cunha é mais larga que o padrão.
   // Também cresce até a carga de comprimento finito, com um teto para não perder o talude de vista.
@@ -84,7 +94,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     surcharge?.q && surcharge.length != null ? Math.abs(surcharge.y_center ?? 0) + surcharge.length / 2 + 1 : 0;
   const yHalfWidth = columns.reduce(
     (w, c) => Math.max(w, Math.abs(c.y) + 1),
-    Math.max(HALF_WIDTH, Math.min(loadEdge, 4 * HALF_WIDTH))
+    Math.max(HALF_WIDTH, planWidth, Math.min(loadEdge, 4 * HALF_WIDTH))
   );
 
   useEffect(() => {
@@ -127,10 +137,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     // Reference grid & axes (mapping geo X->X, Z->Y, Y->-Z)
     const gridHelper = new THREE.GridHelper(60, 30, 0x334155, 0x1e293b);
-    gridHelper.position.set(xToe + 5, zBase - 0.05, 0);
+    gridHelper.position.set(xToeAxis + 5, zBase - 0.05, 0);
     scene.add(gridHelper);
     const axes = new THREE.AxesHelper(6);
-    axes.position.set(xToe - 14, zBase, 14);
+    axes.position.set(xToeAxis - 14, zBase, 14);
     scene.add(axes);
 
     const dynamicGroup = new THREE.Group();
@@ -208,20 +218,20 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       captureRef.current = null;
       viewRef.current = null;
     };
-  }, [xToe, zBase, captureRef]);
+  }, [xToeAxis, zBase, captureRef]);
 
   useEffect(() => {
     if (!viewRef.current) return;
     const { camera, controls } = viewRef.current;
     // o alvo acompanha a posição do talude, e a distância cresce com o comprimento e a largura
-    const { xToe, xCrest, zBase, height } = slopeShape(slope);
-    const run = xCrest - xToe;
+    const { xCrest, zBase, height } = slopeShape(slope);
+    const run = xCrest - xToeAxis;
     if (!Number.isFinite(run) || run <= 0) return;
-    controls.target.set(xToe + run / 2 + 1, zBase + height / 2, 0);
-    const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30) / 40);
+    controls.target.set(xToeAxis + run / 2 + 1, zBase + height / 2, 0);
+    const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30) / 40) * (slope.plan ? 1.25 : 1);
     camera.position.copy(CAMERA_OFFSET).multiplyScalar(scale).add(controls.target);
     controls.update();
-  }, [slope, yHalfWidth]);
+  }, [slope, xToeAxis, yHalfWidth]);
 
   useEffect(() => {
     const group = sceneGroupRef.current;
@@ -233,12 +243,114 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     const terrain = slopeShape(slope);
     const { points, xToe, xCrest, zBase, zCrest } = terrain;
-    const xLeft = Math.min(xToe - 14, points[0][0]);
-    const xRight = Math.max(xCrest + 16, points[points.length - 1][0]);
+    const { section, line: planLine } = planGeometry(slope.plan, xCrest);
+    const xLeft = Math.min(xToeAxis - 14, points[0][0]);
+    // no canto convexo, a crista recua com y; na pilha, mostra até o outro lado, se couber
+    const crestSide = planLine(xCrest, yHalfWidth) ?? xCrest + 2 * (slope.plan?.radius ?? 0) + xCrest - xToe;
+    const xRight = Math.max(
+      xCrest + 16,
+      points[points.length - 1][0],
+      slope.plan ? Math.min(crestSide + 4, xCrest + 2.5 * yHalfWidth) : 0
+    );
     const zBottom = zBase - 6;
+    const ground = (x: number, y: number) => profileAt(section(x, y), points);
+
+    /** Superfície z(x, y) em malha regular; `keep` descarta as células sem interesse. */
+    const addGrid = (z: (x: number, y: number) => number, mat: THREE.Material, keep?: (x: number, y: number) => boolean) => {
+      const [nx, ny] = PLAN_CELLS;
+      const xs = Array.from({ length: nx + 1 }, (_, i) => xLeft + ((xRight - xLeft) * i) / nx);
+      const ys = Array.from({ length: ny + 1 }, (_, j) => yHalfWidth * ((2 * j) / ny - 1));
+      const vertices = xs.flatMap((x) => ys.flatMap((y) => [x, z(x, y), -y]));
+      const index: number[] = [];
+      for (let i = 0; i < nx; i++) {
+        for (let j = 0; j < ny; j++) {
+          if (keep && !keep((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)) continue;
+          const a = i * (ny + 1) + j;
+          const b = a + ny + 1;
+          index.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+      geo.setIndex(index);
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat);
+      group.add(mesh);
+      return mesh;
+    };
+    /** Terreno em um plano y constante, para as faces laterais. */
+    const sideProfile = (y: number): Array<[number, number]> =>
+      Array.from({ length: PLAN_CELLS[0] + 1 }, (_, i) => {
+        const x = xLeft + ((xRight - xLeft) * i) / PLAN_CELLS[0];
+        return [x, ground(x, y)];
+      });
 
     // 1. Slope solid mesh (extruded in Three.js Z, representing geo Y)
-    if (visibility.slope) {
+    if (visibility.slope && slope.plan) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        transparent: true,
+        opacity: 0.5,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+      });
+      addGrid(ground, mat);
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.8 });
+      const contourMat = new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.35 });
+      const addLine = (pts: THREE.Vector3[], material = lineMat) => {
+        if (pts.length > 1) group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material));
+      };
+      // pé, crista e bermas, com a forma em planta, e curvas de nível entre eles, para mostrar o relevo
+      const contours = points.slice(1).flatMap(([x2, z2], i) => {
+        const [x1, z1] = points[i];
+        const parts = z2 > z1 ? Math.max(1, Math.round((6 * (z2 - z1)) / (zCrest - zBase))) : 1;
+        return Array.from({ length: parts - 1 }, (_, k) => {
+          const t = (k + 1) / parts;
+          return [x1 + t * (x2 - x1), z1 + t * (z2 - z1), contourMat] as const;
+        });
+      });
+      for (const [s, z, material] of [...points.map(([x, z]) => [x, z, lineMat] as const), ...contours]) {
+        if (slope.plan.shape === "arc") {
+          const sign = slope.plan.curvature === "convex" ? 1 : -1;
+          const radius = slope.plan.radius ?? 0;
+          const r = radius - sign * (s - xCrest);
+          const pts: THREE.Vector3[] = [];
+          for (let k = 0; k <= 180 && r > 0; k++) {
+            const a = (k / 90) * Math.PI;
+            const [x, y] = [xCrest + sign * radius + r * Math.cos(a), r * Math.sin(a)];
+            if (x >= xLeft && x <= xRight && Math.abs(y) <= yHalfWidth) pts.push(new THREE.Vector3(x, z + 0.08, -y));
+            else {
+              addLine(pts.splice(0), material);
+            }
+          }
+          addLine(pts, material);
+        } else {
+          for (const side of [1, -1]) {
+            const end = planLine(s, yHalfWidth) ?? s;
+            const start = planLine(s, 0) ?? s;
+            const limit = Math.min(Math.max(end, xLeft), xRight);
+            const t = end === start ? 1 : (limit - start) / (end - start);
+            addLine([
+              new THREE.Vector3(start, z + 0.08, 0),
+              new THREE.Vector3(limit, z + 0.08, -side * t * yHalfWidth),
+            ], material);
+          }
+        }
+      }
+      // faces laterais e contorno do bloco
+      for (const y of [yHalfWidth, -yHalfWidth]) {
+        const top = sideProfile(y);
+        const face = new THREE.Shape();
+        face.moveTo(xLeft, zBottom);
+        for (const [x, z] of top) face.lineTo(x, z);
+        face.lineTo(xRight, zBottom);
+        face.closePath();
+        const sideMesh = new THREE.Mesh(new THREE.ShapeGeometry(face), mat);
+        sideMesh.position.z = -y;
+        group.add(sideMesh);
+        addLine([...top, [xRight, zBottom], [xLeft, zBottom], top[0]].map(([x, z]) => new THREE.Vector3(x, z, -y)));
+      }
+    } else if (visibility.slope) {
       const shape = new THREE.Shape();
       shape.moveTo(xLeft, zBottom);
       shape.lineTo(xRight, zBottom);
@@ -285,7 +397,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         });
         group.add(new THREE.Mesh(geo, mat));
       };
-      const bands = layerBands(slope, layers, xLeft, xRight, zBottom);
+      // as duas laterais são iguais, por simetria
+      const sideSlope = slope.plan ? { profile: sideProfile(yHalfWidth) } : slope;
+      const bands = layerBands(sideSlope, layers, xLeft, xRight, zBottom);
+      const ordered = orderLayers(layers);
       const side = yHalfWidth + 0.03; // fora do terreno, para as faces não se confundirem
       layers.forEach((_, idx) => {
         const own = bands.filter((b) => b.layer === idx);
@@ -295,6 +410,13 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             x[0], top[0], y, x[0], bottom[0], y, x[1], top[1], y, x[1], bottom[1], y,
           ]);
           addQuads(face, color, 0.3);
+        }
+        if (slope.plan) {
+          if (idx === 0) return; // aflora em toda parte
+          const top = (x: number) => layerTops(x, ordered)[idx];
+          const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+          addGrid((x, y) => Math.min(top(x), ground(x, y)), mat, (x, y) => top(x) < ground(x, y) - 1e-6);
+          return;
         }
         const tops = own
           .filter((b) => b.buried)
@@ -308,6 +430,12 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     // 3. Water table: faixas entre os pontos do perfil, prolongado na horizontal até as bordas
     if (visibility.waterTable) {
       const addWater = (points: Array<[number, number]>, opacity: number) => {
+        if (slope.plan && points.length > 1) {
+          // o nível acompanha a forma em planta, como no núcleo
+          const mat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+          addGrid((x, y) => profileAt(section(x, y), points) + 0.03, mat).renderOrder = -1;
+          return;
+        }
         const sorted = [...points].sort((a, b) => a[0] - b[0]);
         const line: Array<[number, number]> = [
           [Math.min(xLeft, sorted[0][0]), sorted[0][1]],
@@ -457,7 +585,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, surcharge, columns, selectedColumnIndex, visibility, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, surcharge, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
 
   if (noWebGL) {
     return (

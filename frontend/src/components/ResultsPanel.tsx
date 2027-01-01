@@ -1,7 +1,9 @@
 import React from "react";
+import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
   DrawdownComparison,
+  PlanShape,
   SearchResponse,
   SeismicComparison,
   SurfaceCandidate,
@@ -11,6 +13,8 @@ interface ResultsPanelProps {
   result: AnalyzeResponse | null;
   drawdown: DrawdownComparison | null;
   seismic: SeismicComparison | null;
+  /** Forma em planta das entradas que geraram o resultado. */
+  plan: PlanShape | null | undefined;
   searchResult: SearchResponse | null;
   onApplyCandidate: (candidate: SurfaceCandidate) => void;
 }
@@ -19,6 +23,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   result,
   drawdown,
   seismic,
+  plan,
   searchResult,
   onApplyCandidate,
 }) => {
@@ -28,6 +33,18 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   const searchCard = searchResult && (
     <div className="card-block">
       <h4>Superfície crítica: FS = {searchResult.critical.fs.toFixed(4)}</h4>
+      {searchResult.straight && (
+        <div className="metrics-grid">
+          <div className="metric-box">
+            <span>FS no eixo do canto ou arco</span>
+            <strong>{searchResult.critical.fs.toFixed(4)}</strong>
+          </div>
+          <div className="metric-box">
+            <span>FS do talude reto de mesma seção</span>
+            <strong>{searchResult.straight.fs.toFixed(4)}</strong>
+          </div>
+        </div>
+      )}
       {searchResult.warnings.length > 0 && (
         <div className="warning-box">
           {searchResult.warnings.map((w, i) => (
@@ -120,6 +137,13 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           {result.surface_type}
         </div>
       </div>
+
+      {plan && (
+        <p className="example-note">
+          Este FS vale para a ruptura no eixo do {planName(plan)}. Um trecho reto ao lado pode ter FS menor: use a busca,
+          que calcula os dois.
+        </p>
+      )}
 
       {result.stages && drawdown && (
         <div className="card-block">

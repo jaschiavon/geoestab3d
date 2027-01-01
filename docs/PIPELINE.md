@@ -8,6 +8,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
 * **O usuário é acionado apenas para:**
   1. **Decisões** (plano e escopo de etapa, escolhas técnicas, aprovação de PR);
   2. **Ações externas** que o assistente não consegue executar (ex.: configurações da conta GitHub).
+* **Links diretos:** sempre que pedir ao usuário para criar, abrir, aprovar ou conferir algo, o assistente inclui o link de acesso direto na mesma mensagem, já preenchido quando possível (ex.: PR, criação de tag, site em produção).
 
 ## Ciclo de cada etapa
 1. Abrir uma sessão nova (para economizar tokens) e ler `PIPELINE.md`, `ESTADO.md` e `DECISOES.md` em `docs/`, na `main` atualizada.
@@ -54,11 +55,11 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **11.2** Método em três estágios de Duncan, Wright e Wong (1990) (implementada).
   * **11.3** Site (painel e cena 3D), arquivo JSON (formato 5) e relatório (implementada).
   * **11.4** Roteiros 15 (berma) e 16 (Pilarcitos) e documentos (implementada).
-* **Etapa 12 — Em andamento:** Talude em canto ou em arco em planta.
+* **Etapa 12 (`etapa-12`) — Implementada, aguardando a incorporação à `main`:** Talude em canto ou em arco em planta.
   * **12.1** Forma em planta no núcleo: canto (ângulo) e arco (raio), convexos e côncavos, com água externa, rebaixamento, sismo e sobrecarga retangular (implementada).
   * **12.2** Buscas, API e cálculo no navegador, com comparação com o talude reto de mesma seção (implementada).
-  * **12.3** Site (painel e cena 3D), arquivo JSON (formato 6) e relatório.
-  * **12.4** Roteiro 17 (cone de Huang et al., 2002) e documentos.
+  * **12.3** Site (painel e cena 3D), arquivo JSON (formato 6) e relatório (implementada).
+  * **12.4** Roteiro 17 (cone de Huang et al., 2002) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas na definição da Etapa 12, a fazer por decisão do usuário. A ordem não está definida.

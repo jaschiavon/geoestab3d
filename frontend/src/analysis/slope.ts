@@ -1,4 +1,4 @@
-import type { SlopeParams } from "../types/geolem";
+import type { PlanShape, SlopeParams } from "../types/geolem";
 
 type Point = [number, number];
 
@@ -41,4 +41,38 @@ export function drawdownLine({ points }: SlopeShape, zInitial: number, zFinal: n
     line.push([x2, z2]);
   }
   return line.map(([x, z]) => [x, level(z)]);
+}
+
+/** Nome da forma em planta, para textos: "canto" ou "arco". */
+export const planName = (plan: PlanShape) => (plan.shape === "corner" ? "canto" : "arco");
+
+/** Geometria em planta, com as mesmas regras do núcleo (section_abscissa). */
+export interface PlanGeometry {
+  /** Posição de (x, y) na seção perpendicular à face. */
+  section: (x: number, y: number) => number;
+  /** x do ponto da seção `s` em cada y; null onde ele não existe (arco, longe do eixo). */
+  line: (s: number, y: number) => number | null;
+}
+
+export function planGeometry(plan: PlanShape | null | undefined, xCrest: number): PlanGeometry {
+  if (!plan) return { section: (x) => x, line: (s) => s };
+  const sign = plan.curvature === "convex" ? 1 : -1;
+  if (plan.shape === "corner") {
+    // limites só para o desenho não degenerar enquanto o valor é digitado
+    const half = (Math.min(180, Math.max(10, plan.angle_deg ?? 180)) * Math.PI) / 360;
+    const [sin, cos] = [Math.sin(half), Math.cos(half)];
+    return {
+      section: (x, y) => xCrest + (x - xCrest) * sin - sign * Math.abs(y) * cos,
+      line: (s, y) => xCrest + (s - xCrest + sign * Math.abs(y) * cos) / sin,
+    };
+  }
+  const radius = Math.max(0.01, plan.radius ?? 1);
+  const center = xCrest + sign * radius;
+  return {
+    section: (x, y) => xCrest + sign * (radius - Math.hypot(x - center, y)),
+    line: (s, y) => {
+      const r = radius - sign * (s - xCrest);
+      return r > 0 && Math.abs(y) <= r ? center - sign * Math.sqrt(r * r - y * y) : null;
+    },
+  };
 }

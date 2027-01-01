@@ -239,9 +239,19 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Água:** o nível por pontos e o rebaixamento acompanham a forma em planta, como a face. O empuxo da água externa usa a inclinação do terreno na direção x.
 * **Camadas:** continuam sem variação em y.
 * **Sobrecarga:** deve ter comprimento em y e ficar toda na crista, já com a forma em planta.
-* **Talude reto de mesma seção:** a busca calcula também o mínimo dele (campo `straight`) e avisa qual é o menor. Nos testes, o canto sempre teve FS maior; sem a comparação, o resultado seria contra a segurança. Com sobrecarga, o talude reto recebe a mesma carga, à menor distância entre ela e a borda. O tempo da busca praticamente dobra.
+* **Talude reto de mesma seção:** a busca calcula também o mínimo dele (campo `straight`) e avisa qual é o menor. Nos testes, o canto teve FS maior que o do talude reto; sem a comparação, o resultado seria contra a segurança. Em arco convexo suave ocorreu o contrário, com diferença de cerca de 0,3%, da ordem do erro da malha. Com sobrecarga, o talude reto recebe a mesma carga, à menor distância entre ela e a borda. O tempo da busca praticamente dobra.
 * **Restrições:** superfície centrada no eixo (`y0 = 0`); arco côncavo com raio maior que a largura da face em planta.
 * **Validação publicada:** cone truncado de Huang et al. (2002), com ruptura esférica contida no cone: `FS = 2.094`, contra `2.099` no Slide3 (Bishop, *2D Swept Verification* #10). O artigo dá de 2,348 a 2,361 nos métodos simplificados; a diferença também existe no Slide3 e não foi explicada. O artigo foi consultado por meio do manual; confira o original antes de citá-lo.
 * **Outras conferências:** integração numérica independente em 9 casos, com água, sismo e sobrecarga, com diferença de até 0,24%; canto de 180° igual ao talude reto; talude submerso equivalente ao seco com `γ' = γ − γw`, com diferença de até 0,5%.
 * **Casos descartados:** cantos de 90° e 135° de Nian et al. (2012), no mesmo manual (#8 e #9). Nas figuras, a superfície crítica fica em um dos lados do talude, e não no canto.
 * **Lacuna:** não foi encontrado FS publicado para ruptura simétrica em canto com dois lados retos, nem para caso côncavo que o programa aceite.
+
+### D031 — Canto e arco em planta no site, no arquivo e no relatório
+* **Data:** 2026-12-31
+* **Complementa:** D030.
+* **Painel:** campo **Forma em planta** na seção **Talude**: reta, canto ou arco, convexo ou côncavo. Ao escolher canto ou arco, a superfície vai para o eixo (`y0 = 0`) e a sobrecarga passa a ter comprimento em y.
+* **Resultados:** a busca mostra lado a lado o FS no eixo e o do talude reto de mesma seção. Na análise de uma só superfície, uma nota lembra que o trecho reto pode ter FS menor e indica a busca. O talude reto não é calculado nesse caso, porque a mesma superfície não seria a crítica dele.
+* **Relatório:** inclui a forma em planta e o FS do talude reto. Sem busca atualizada, avisa que falta essa comparação.
+* **Cena 3D:** terreno em malha, com curvas de nível. Água por pontos, rebaixamento e camadas são cortados pelo terreno em planta. O talude reto continua com o desenho anterior.
+* **Arquivo:** formato `6`, em que o talude pode ter `plan`. Os formatos `1` a `5` continuam abrindo. A versão 0.13.0 recusa o formato `6`.
+* **Testes:** `tests/fixtures/analises-0.13.0.json` guarda 14 análises geradas pelo código da tag `etapa-11`.

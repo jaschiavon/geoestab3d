@@ -10,7 +10,7 @@ import {
   sameCase,
 } from "../src/analysis/file.ts";
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
-import { drawdownLine, slopeShape } from "../src/analysis/slope.ts";
+import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
@@ -18,10 +18,11 @@ const acads = exemplos.find((e: any) => e.id === 12).entradas;
 const cheng = exemplos.find((e: any) => e.id === 14).entradas;
 const berma = exemplos.find((e: any) => e.id === 15).entradas;
 const pilarcitos = exemplos.find((e: any) => e.id === 16).entradas;
+const cone = exemplos.find((e: any) => e.id === 17).entradas;
 const identification = { titulo: "Título", autor: "Autor", observacoes: "linha 1\nlinha 2" };
 const save = (inputs: any, limits = {}, result: any = { fs: 1.5 }) =>
   JSON.stringify(
-    buildAnalysisFile({ version: "0.13.0", date: new Date(0), identification, inputs, limits, result })
+    buildAnalysisFile({ version: "0.14.0", date: new Date(0), identification, inputs, limits, result })
   );
 const edited = (change: (f: any) => void, inputs = exemplos[0].entradas) => {
   const file = JSON.parse(save(inputs));
@@ -61,7 +62,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 6)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 7)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -82,6 +83,10 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ],
     [edited((f) => (f.entradas.slope.profile = [[0, 0]]), berma), /"entradas\.slope\.profile" deve ser uma lista com 2/],
     [edited((f) => (f.entradas.slope.profile[1] = [5]), berma), /ponto 2.*slope\.profile/],
+    [edited((f) => (f.entradas.slope.plan = "arco"), cone), /"entradas\.slope\.plan"/],
+    [edited((f) => (f.entradas.slope.plan.shape = "oval"), cone), /slope\.plan\.shape" deve ser "corner" ou "arc"/],
+    [edited((f) => delete f.entradas.slope.plan.radius, cone), /slope\.plan\.radius/],
+    [edited((f) => (f.entradas.slope.plan = { shape: "corner", curvature: "convex" }), cone), /slope\.plan\.angle_deg/],
     [edited((f) => delete f.entradas.soil.phi_r_deg, pilarcitos), /"entradas\.soil\.phi_r_deg"/],
     [edited((f) => delete f.entradas.pore_pressure.z_drawdown, pilarcitos), /z_drawdown/],
     [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
@@ -97,6 +102,57 @@ test("recusa arquivos inválidos com mensagem clara", () => {
 
 const fixture = (version: string) =>
   JSON.parse(readFileSync(new URL(`../../tests/fixtures/analises-${version}.json`, import.meta.url), "utf8"));
+
+test("abre os arquivos salvos na versão 0.13.0", () => {
+  const files = fixture("0.13.0");
+  assert.equal(files.length, 14);
+  for (const old of files) {
+    const file = parseAnalysisFile(JSON.stringify(old));
+    assert.equal(old.versao_formato, 5);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), old.entradas);
+    assert.deepEqual(file.resultado, old.resultado);
+  }
+});
+
+test("canto e arco em planta: salva, compara, relatório e geometria da cena", () => {
+  const withPlan = (plan: any, base = cone) => ({ ...base, slope: { ...base.slope, plan } });
+  const corner = { shape: "corner", curvature: "concave", angle_deg: 90 };
+  // a medida da outra forma, que ficou na tela, não é salva nem comparada
+  assert.deepEqual(parseAnalysisFile(save(withPlan({ ...corner, radius: 5 }))).entradas.slope.plan, corner);
+  assert.ok(sameCase(withPlan(corner), withPlan({ ...corner, radius: 5 })));
+  assert.ok(!sameCase(cone, withPlan(null)));
+  assert.ok(!sameCase(withPlan(corner), withPlan({ ...corner, curvature: "convex" })));
+  assert.ok(!sameCase(withPlan(corner), withPlan({ ...corner, angle_deg: 100 })));
+  const bermed = parseAnalysisFile(save(withPlan(corner, berma))).entradas.slope;
+  assert.deepEqual(bermed, { profile: berma.slope.profile, plan: corner });
+
+  const row = (inputs: any) => Object.fromEntries(inputRows(inputs))["Forma em planta"];
+  assert.equal(row(cone), "Arco convexo com raio da crista de 7.5 m");
+  assert.match(row(withPlan(corner)), /Canto côncavo de 90°, com vértice da crista em \(12; 0\) m/);
+  assert.equal(row(withPlan(null)), undefined);
+  const has = (searched: boolean, text: string) => assumptions(cone, searched).some((a) => a.includes(text));
+  assert.ok(has(true, "a busca calculou o talude reto") && has(false, "não inclui a comparação"));
+  assert.ok(!has(true, "seção constante"));
+
+  // mesma regra do núcleo: distância perpendicular aos lados, ou ao centro do arco
+  const h = Math.SQRT1_2;
+  const convex = planGeometry({ shape: "corner", curvature: "convex", angle_deg: 90 }, 12);
+  const concave = planGeometry(corner as any, 12);
+  const pile = planGeometry({ shape: "arc", curvature: "convex", radius: 7.5 }, 12);
+  const pit = planGeometry({ shape: "arc", curvature: "concave", radius: 20 }, 12);
+  for (const [x, y] of [[3, 0], [8, 5], [15, -7]]) {
+    const u = x - 12;
+    assert.ok(Math.abs(convex.section(x, y) - (12 + Math.min(u * h + y * h, u * h - y * h))) < 1e-9);
+    assert.ok(Math.abs(concave.section(x, y) - (12 + Math.max(u * h + y * h, u * h - y * h))) < 1e-9);
+    assert.ok(Math.abs(pile.section(x, y) - (19.5 - Math.hypot(x - 19.5, y))) < 1e-9);
+    assert.ok(Math.abs(pit.section(x, y) - (-8 + Math.hypot(x + 8, y))) < 1e-9);
+  }
+  // as linhas do pé e da crista ficam na cota certa
+  for (const g of [convex, concave, pile, pit]) {
+    for (const s of [0, 12]) for (const y of [0, 3, -6]) assert.ok(Math.abs(g.section(g.line(s, y)!, y) - s) < 1e-9);
+  }
+  assert.equal(pile.line(12, 8), null);
+});
 
 test("abre os arquivos salvos na versão 0.12.0", () => {
   const files = fixture("0.12.0");
@@ -202,7 +258,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 5);
+  assert.equal(file.versao_formato, 6);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -301,7 +357,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
 test("avisa quando o FS recalculado difere do salvo", () => {
   const file = parseAnalysisFile(save(exemplos[0].entradas, {}, { fs: 1.2222, fs_antes: 1.7282 }));
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
-  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.13\.0/);
+  assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.14\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });

@@ -10,6 +10,7 @@ import type {
 } from "../types/geolem";
 import type { Identification } from "./file";
 import { hasProfile, orderLayers } from "./layers.ts";
+import { planName, slopeShape } from "./slope.ts";
 
 /** Cópia congelada da análise no momento em que o relatório foi pedido. */
 export interface ReportData {
@@ -49,6 +50,17 @@ export function inputRows(inputs: CaseInputs): Row[] {
       ? ["Talude", `Face por pontos (x; z), em m: ${pointsText(slope.profile)}`]
       : ["Talude", `H = ${slope.height} m; β = ${slope.slope_angle_deg}°; x pé = ${slope.x_toe} m; z base = ${slope.z_base} m`],
   ];
+  if (slope.plan) {
+    const { shape, curvature, angle_deg, radius } = slope.plan;
+    const size =
+      shape === "corner"
+        ? `de ${angle_deg}°, com vértice da crista em (${n(slopeShape(slope).xCrest)}; 0) m`
+        : `com raio da crista de ${radius} m`;
+    rows.push([
+      "Forma em planta",
+      `${shape === "corner" ? "Canto" : "Arco"} ${curvature === "convex" ? "convexo" : "côncavo"} ${size}`,
+    ]);
+  }
   if (layers?.length) {
     // de cima para baixo
     for (const l of orderLayers(layers)) {
@@ -109,12 +121,26 @@ export function limitsText(limits: SearchLimits): string {
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   const { layers, pore_pressure: p, kh, surcharge, surface } = inputs;
+  const { plan } = inputs.slope;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
-    `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento na direção x.`,
+    plan
+      ? `Talude em ${planName(plan)} na planta, com a seção informada perpendicular à face. Superfície centrada no eixo de simetria e deslizamento na direção x.`
+      : `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento na direção x.`,
     `O FS vale para a superfície de ruptura ${surface.type === "sphere" ? "esférica" : "elipsoidal"} informada; outra superfície pode ter FS menor.`,
     "O FS depende da malha de colunas; convém conferir o resultado com uma malha mais fina.",
   ];
+  if (plan) {
+    out.push(
+      `A ruptura em um trecho reto junto ao ${planName(plan)} não é analisada aqui. ` +
+        (searched
+          ? "Para comparação, a busca calculou o talude reto de mesma seção."
+          : "Este relatório não inclui a comparação com o talude reto de mesma seção, que pode ter FS menor: faça a busca antes de gerá-lo.")
+    );
+    if (p?.water_profile || p?.mode === "drawdown") {
+      out.push("O nível d'água acompanha a forma em planta, como a face do talude.");
+    }
+  }
   if (surface.type === "ellipsoid" && surface.rx !== surface.rz) {
     out.push("Elipsoide com rx ≠ rz: o braço do momento motor e o do empuxo da água externa são aproximados.");
   }

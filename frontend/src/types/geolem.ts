@@ -1,3 +1,13 @@
+/** Canto (dois lados retos) ou arco em planta, simétrico em relação a y = 0. */
+export interface PlanShape {
+  shape: "corner" | "arc";
+  curvature: "convex" | "concave";
+  /** Ângulo do canto [graus]: do maciço, no convexo, e do vazio, no côncavo. */
+  angle_deg?: number;
+  /** Raio da crista em planta, no arco [m]. */
+  radius?: number;
+}
+
 /** Altura e ângulo ou, com prioridade, a face por pontos. */
 export interface SlopeParams {
   height?: number;
@@ -6,6 +16,8 @@ export interface SlopeParams {
   z_base?: number;
   /** Pontos (x, z) da face, que sobe ou fica horizontal no sentido +x. */
   profile?: Array<[number, number]> | null;
+  /** Forma em planta; ausente = talude reto. */
+  plan?: PlanShape | null;
 }
 
 /** Envoltória não drenada R, usada só no modo "drawdown_staged"; ausente = solo drenante. */
@@ -265,6 +277,8 @@ export interface SearchResponse {
   candidates: SurfaceCandidate[];
   warnings: string[];
   bounds?: Record<"x0" | "z0" | "z_low", [number, number]> | null;
+  /** Mínimo do talude reto de mesma seção; só com canto ou arco em planta. */
+  straight?: SurfaceCandidate | null;
 }
 
 export interface SceneVisibility {

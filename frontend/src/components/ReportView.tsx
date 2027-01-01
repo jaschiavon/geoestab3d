@@ -165,6 +165,11 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               {userLimits ? `Limites informados: ${userLimits}.` : "Limites calculados pela geometria do talude."}
               {limits.try_ry_ratios && inputs.surface.type === "ellipsoid" && " Foram testadas várias proporções ry/rx do elipsoide."}
               {drawdown && " A busca considera a condição após o rebaixamento."}
+              {search.straight && (
+                <>
+                  {" "}Talude reto de mesma seção: <strong>{search.straight.fs.toFixed(4)}</strong>.
+                </>
+              )}
             </p>
             <table className="report-candidates">
               <thead>

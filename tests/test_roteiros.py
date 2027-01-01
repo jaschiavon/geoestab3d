@@ -38,6 +38,10 @@ def tabela_entradas(ex) -> str:
         linhas = [
             ("Talude", f"H = {t['height']} m; β = {t['slope_angle_deg']}°; x pé = {t['x_toe']} m; z base = {t['z_base']} m")
         ]
+    if p := t.get("plan"):
+        forma = f"{'Canto' if p['shape'] == 'corner' else 'Arco'} {'convexo' if p['curvature'] == 'convex' else 'côncavo'}"
+        medida = f"de {p['angle_deg']}°" if p["shape"] == "corner" else f"com raio da crista de {p['radius']} m"
+        linhas.append(("Forma em planta", f"{forma} {medida}"))
     if e.get("layers"):
         for c in e["layers"]:
             pontos = ", ".join(f"({x}; {z})" for x, z in c.get("top_profile", []))
@@ -299,7 +303,28 @@ def test_exemplo_16_tres_estagios():
     assert lista(fs(z_drawdown=z) for z in (18, 14.5, 11.3, 5)) in texto
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14)])
+def test_exemplo_17_cone():
+    e, texto = EXEMPLOS[17]["entradas"], secao(17)
+
+    def busca(cota_minima=None, **plan):
+        slope = {**e["slope"], "plan": plan or e["slope"]["plan"]}
+        res = run("search_auto", {**e, "slope": slope, "search": {"z_low_min": cota_minima}})
+        return res["critical"]["fs"], res["straight"]["fs"]
+
+    cone, reto = busca(0)
+    assert cone == pytest.approx(EXEMPLOS[17]["gabarito"]["fs"], rel=2e-3)
+    assert f"GeoLEM3D | {cone:.3f} |" in texto
+    assert f"FS = {cone:.4f} para o cone e FS = {reto:.4f} para o talude reto" in texto
+    livre, reto = busca()
+    assert f"cai para {livre:.4f}, e o do talude reto, para {reto:.4f}" in texto
+    assert lista(busca(shape="arc", radius=r)[0] for r in (3, 7.5, 20, 100)) in texto
+    convexos = [busca(shape="corner", angle_deg=a)[0] for a in (135, 90, 60)]
+    concavos = [busca(shape="corner", curvature="concave", angle_deg=a)[0] for a in (135, 90)]
+    assert lista(convexos) in texto and lista(concavos) in texto
+    assert min(convexos + concavos) > reto
+
+
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14)])
 def test_arquivos_de_versoes_anteriores_mantem_o_fs(versao, total):
     """Análises salvas por versões anteriores: o FS recalculado é o que está no arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))

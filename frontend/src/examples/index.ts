@@ -39,6 +39,7 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, surcharge: 
   const staged = pore?.mode === "drawdown_staged";
   const envelope = (s: SoilParams | SoilLayer) => (staged && s.c_r != null ? [s.c_r, s.phi_r_deg] : null);
   return JSON.stringify([
+    slope.plan ? [slope.plan.shape, slope.plan.curvature, slope.plan.angle_deg ?? slope.plan.radius] : null,
     slope.profile ?? [slope.height, slope.slope_angle_deg, slope.x_toe, slope.z_base],
     [soil.cohesion, soil.phi_deg, soil.unit_weight, envelope(soil)],
     layers?.map((l) => [l.top_profile ?? l.z_top, l.cohesion, l.phi_deg, l.unit_weight, envelope(l)]) ?? null,
