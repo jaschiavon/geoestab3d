@@ -199,6 +199,29 @@ class SoilLayer:
         _check_undrained(self.c_r, self.phi_r_deg, f"da camada '{self.name}'")
 
 
+@dataclass(frozen=True)
+class BedrockParams:
+    """Limite inferior da superfície de ruptura: topo rochoso ou base de uma camada fraca.
+
+    Horizontal (`z_top`) ou por pontos (x, z) em `top_profile`, como o topo das camadas e sem
+    variação em y. Onde a esfera ou o elipsoide passaria abaixo dele, a superfície o acompanha, com
+    a resistência da camada de solo logo acima.
+    """
+
+    z_top: Optional[float] = None
+    top_profile: Optional[Tuple[Tuple[float, float], ...]] = None
+
+    def __post_init__(self) -> None:
+        if self.top_profile is not None:
+            if len(self.top_profile) < 2:
+                raise ValueError("O limite inferior por pontos deve ter ao menos 2 pontos (x, z).")
+            _check_profile(self.top_profile, "limite inferior")
+            points = tuple(sorted((float(x), float(z)) for x, z in self.top_profile))
+            object.__setattr__(self, "top_profile", points)
+        elif self.z_top is None or not math.isfinite(self.z_top):
+            raise ValueError("Informe a cota do limite inferior ou os pontos dele.")
+
+
 def check_drawdown_levels(z_initial: Optional[float], z_final: Optional[float]) -> None:
     """Confere os níveis d'água antes e depois do rebaixamento rápido."""
     if z_initial is None or z_final is None:
@@ -378,6 +401,7 @@ class ColumnData:
     z_cg: Optional[float] = None  # cota do centro de gravidade (só calculada com sismo horizontal)
     c_r: Optional[float] = None  # envoltória não drenada do solo na base; None = drenante
     phi_r_deg: Optional[float] = None
+    on_bedrock: bool = False  # base no limite inferior, e não na esfera ou no elipsoide
     staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
 
 
