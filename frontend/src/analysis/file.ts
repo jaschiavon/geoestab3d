@@ -422,5 +422,9 @@ export function compareResult(
     .filter(([, a, b]) => a != null && b != null && Math.abs(a - b) > 1e-4)
     .map(([label, a, b]) => `${label} recalculado (${b!.toFixed(4)}) difere do salvo (${a!.toFixed(4)})`);
   if (!diffs.length) return null;
-  return `${diffs.join("; ")}. O arquivo foi salvo na versão ${saved.versao_programa} ou foi editado.`;
+  const [major, minor] = saved.versao_programa.split(".").map(Number);
+  const cause = major === 0 && minor < 16
+    ? " Desde a versão 0.16.0, o FS 3D considera o braço de momento de cada seção e é um pouco menor."
+    : "";
+  return `${diffs.join("; ")}. O arquivo foi salvo na versão ${saved.versao_programa} ou foi editado.${cause}`;
 }

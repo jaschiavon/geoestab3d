@@ -362,6 +362,8 @@ test("avisa quando o FS recalculado difere do salvo", () => {
   assert.equal(compareResult(file, { fs: 1.22225, fs_antes: 1.7282 }), null);
   assert.match(compareResult(file, { fs: 1.3, fs_antes: 1.7282 })!, /1\.3000.*1\.2222.*0\.15\.0/);
   assert.match(compareResult(file, { fs: 1.2222, fs_antes: 1.8 })!, /antes do rebaixamento/);
+  assert.match(compareResult(file, { fs: 1.3 })!, /braço de momento/);
+  assert.doesNotMatch(compareResult({ ...file, versao_programa: "0.16.0" }, { fs: 1.3 })!, /braço de momento/);
   assert.equal(compareResult({ ...file, resultado: null }, { fs: 9 }), null);
 });
 

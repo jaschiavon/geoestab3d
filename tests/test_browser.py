@@ -29,14 +29,14 @@ def run(kind, payload):
 @pytest.mark.parametrize(
     "extra, fs",
     [
-        ({}, 1.644087),
-        ({"pore_pressure": {"mode": "ru", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.380155),
-        ({"pore_pressure": {"mode": "piezometric", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.728234),
+        ({}, 1.624906),
+        ({"pore_pressure": {"mode": "ru", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.362191),
+        ({"pore_pressure": {"mode": "piezometric", "ru": 0.2, "z_water": 6, "gamma_water": 9.81}}, 1.703311),
         ({"pore_pressure": {"mode": "piezometric", "water_profile": [[-10, 2], [20, 8]]}}, None),
-        ({"pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0}}, 1.222226),
+        ({"pore_pressure": {"mode": "drawdown", "z_water": 6, "z_drawdown": 0}}, 1.199672),
         ({"layers": LAYERS}, None),
-        ({"grid": {**GRID, "refine_border": True}}, 1.637535),
-        ({"surface": {"type": "ellipsoid", "x0": 2, "y0": 0, "z0": 14, "rx": 15, "ry": 10, "rz": 15}}, 1.775291),
+        ({"grid": {**GRID, "refine_border": True}}, 1.61992),
+        ({"surface": {"type": "ellipsoid", "x0": 2, "y0": 0, "z0": 14, "rx": 15, "ry": 10, "rz": 15}}, 1.741816),
     ],
 )
 def test_analyze_igual_a_api(extra, fs):

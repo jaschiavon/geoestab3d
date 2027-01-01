@@ -182,6 +182,8 @@ export interface DidacticColumn {
   m_alpha?: number;
   resisting_term?: number;
   driving_term?: number;
+  /** Braço de momento da coluna [m]. */
+  arm?: number;
   /** Nome da parcela resistente no payload do núcleo Python. */
   shear_resistance?: number;
   /** Só no rebaixamento em três estágios. */

@@ -23,7 +23,9 @@ def test_bishop3d_convergence_and_exports():
     assert res.n_active_columns == len(res.columns) > 0
     assert res.fs > 0.0
     # Reconstrução do FS global a partir das colunas exportadas
-    rebuilt_fs = sum(c.shear_resistance for c in res.columns) / sum(c.driving_term for c in res.columns)
+    rebuilt_fs = sum(c.shear_resistance * c.arm for c in res.columns) / sum(
+        c.driving_term * c.arm for c in res.columns
+    )
     assert math.isclose(res.fs, rebuilt_fs, rel_tol=1e-9)
 
 

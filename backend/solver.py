@@ -35,7 +35,7 @@ class Bishop3DError(ValueError):
 
 
 def _driving_term(col: ColumnData) -> float:
-    """Parcela solicitante da coluna, incluindo água acima do terreno, sobrecarga e sismo."""
+    """Parcela solicitante da coluna (a multiplicar pelo braço), incluindo água acima do terreno, sobrecarga e sismo."""
     vertical = col.weight + col.water_load + col.surcharge_load + col.seismic_vertical
     return vertical * col.sin_alpha_x - col.water_resisting + col.seismic_driving
 
@@ -49,13 +49,14 @@ def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[Surcha
 
 def build_didactic_payload(result: Bishop3DResult) -> dict:
     """Gera payload didático passo a passo que permite reconstruir o FS global manualmente."""
-    resisting_sum = sum(col.shear_resistance for col in result.columns)
-    driving_sum = sum(col.driving_term for col in result.columns)
+    resisting_sum = sum(col.shear_resistance * col.arm for col in result.columns)
+    driving_sum = sum(col.driving_term * col.arm for col in result.columns)
     rebuilt_fs = resisting_sum / driving_sum if abs(driving_sum) > 1e-12 else 0.0
 
     return {
         "equations": {
-            "fs_formula": "FS = sum(R_i) / sum(D_i)",
+            "fs_formula": "FS = sum(R_i * b_i) / sum(D_i * b_i)",
+            "moment_arm": "b_i = raio da seção da superfície na posição y da coluna (braço em relação ao eixo de rotação)",
             "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i + V_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
             "driving_term": "D_i = (W_i + Pw_i + Q_i + V_i) * sin(alpha_x_i) - Hw_i + S_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
@@ -111,6 +112,7 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "m_alpha": c.m_alpha,
                 "shear_resistance": c.shear_resistance,
                 "driving_term": c.driving_term,
+                "arm": c.arm,
                 "is_refined": c.is_refined,
                 **({"staged": c.staged} if c.staged else {}),
             }
@@ -144,7 +146,7 @@ def solve_bishop_3d_columns(
     if max_iter < 1:
         raise Bishop3DError("max_iter deve ser >= 1.")
 
-    driving_sum = sum(_driving_term(col) for col in columns)
+    driving_sum = sum(_driving_term(col) * col.arm for col in columns)
     if not math.isfinite(driving_sum) or abs(driving_sum) <= 1e-12:
         raise Bishop3DError("Momento motor nulo ou inválido (divisão por zero evitada).")
     if driving_sum < 0.0:
@@ -191,7 +193,7 @@ def solve_bishop_3d_columns(
             col.shear_resistance = contrib
             col.driving_term = _driving_term(col)
 
-            resisting_sum += contrib
+            resisting_sum += contrib * col.arm
             if m_alpha < min_m_alpha:
                 min_m_alpha = m_alpha
 
@@ -427,10 +429,10 @@ def critical_kh_value(
             raise Bishop3DError("m_alpha inválido para FS = 1: a superfície é íngreme demais junto ao pé.")
         area_plan = col.base_area * col.cos_theta
         vertical = col.weight + col.water_load + col.surcharge_load
-        resisting += (cohesion * area_plan + (vertical - col.pore_pressure * area_plan) * tan_phi) / m_alpha
-        driving += vertical * col.sin_alpha_x - col.water_resisting
+        resisting += col.arm * (cohesion * area_plan + (vertical - col.pore_pressure * area_plan) * tan_phi) / m_alpha
+        driving += col.arm * (vertical * col.sin_alpha_x - col.water_resisting)
         inertia = kv_ratio * (col.weight + col.surcharge_load)
-        rate += col.seismic_driving / KH_REF + inertia * (col.sin_alpha_x - tan_phi / m_alpha)
+        rate += col.arm * (col.seismic_driving / KH_REF + inertia * (col.sin_alpha_x - tan_phi / m_alpha))
     if driving <= 0.0 or rate <= 0.0:
         return None
     return (resisting - driving) / rate

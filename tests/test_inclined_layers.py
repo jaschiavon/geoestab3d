@@ -146,10 +146,11 @@ def _fs_por_integracao(rx, ry, rz, kh, q, agua):
     p = np.where((x >= 50) & (x <= 54), q, 0.0)
     gx, gy = rz * (x - x0) / (rx**2 * s), rz * dy / (ry**2 * s)
     sen, cos = gx / np.sqrt(1 + gx**2), 1 / np.sqrt(1 + gx**2 + gy**2)
-    motor = (area * ((w + p) * sen + kh * (m + p * (z0 - zt)) / np.hypot(x - x0, z0 - zb))).sum()
+    braco = np.hypot(x - x0, z0 - zb)  # momento em torno do eixo, e não soma de forças
+    motor = (area * braco * ((w + p) * sen + kh * (m + p * (z0 - zt)) / braco)).sum()
     fs = 1.0
     for _ in range(100):
-        fs = (area * (c + (w + p - u) * tan) / (cos + sen * tan / fs)).sum() / motor
+        fs = (area * braco * (c + (w + p - u) * tan) / (cos + sen * tan / fs)).sum() / motor
     return fs
 
 
@@ -220,7 +221,7 @@ def test_primeira_camada_vai_ate_o_terreno(por_pontos):
     base = SoilLayer("B", 4, 1, 5, 18)
     baixa = solve_bishop_3d(slope, SOIL, esfera, grid, layers=[topo(8.0), base])
     cheia = solve_bishop_3d(slope, SOIL, esfera, grid, layers=[topo(10.0), base])
-    assert baixa.fs == cheia.fs == pytest.approx(0.452076, abs=1e-6)
+    assert baixa.fs == cheia.fs == pytest.approx(0.426608, abs=1e-6)
     assert {c.layer_name for c in baixa.columns if c.z_base > 8} == {"A"}
     assert "abaixo do terreno" in baixa.warnings[0]
     assert not cheia.warnings

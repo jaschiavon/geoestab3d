@@ -26,9 +26,14 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
         <div className="eq-box">
           <code>
             {didactic?.equations?.fs_formula ??
-              "FS = Σ [ (c'·A_i·cosγ + (W_i - u_i·A_p)·tanφ') / m_α,i ] / Σ [ W_i·sinα_x,i ]"}
+              "FS = Σ (R_i·b_i) / Σ (D_i·b_i)"}
           </code>
         </div>
+        {didactic?.equations?.moment_arm && (
+          <div className="eq-box">
+            <code>{didactic.equations.moment_arm}</code>
+          </div>
+        )}
         {didactic?.equations?.resisting_term && (
           <div className="eq-box">
             <code>{didactic.equations.resisting_term}</code>
@@ -115,8 +120,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <div><span>Inclinação α_x</span><strong>{selected.alpha_x_deg != null ? `${selected.alpha_x_deg.toFixed(2)}°` : "—"}</strong></div>
             <div><span>cos θ</span><strong>{selected.cos_theta != null ? selected.cos_theta.toFixed(4) : "—"}</strong></div>
             <div><span>m_α</span><strong>{selected.m_alpha != null ? selected.m_alpha.toFixed(4) : "—"}</strong></div>
-            <div><span>Parcela resistente</span><strong>{resisting != null ? `${resisting.toFixed(2)} kN` : "—"}</strong></div>
-            <div><span>Parcela solicitante</span><strong>{selected.driving_term != null ? `${selected.driving_term.toFixed(2)} kN` : "—"}</strong></div>
+            <div><span>Parcela resistente R</span><strong>{resisting != null ? `${resisting.toFixed(2)} kN` : "—"}</strong></div>
+            <div><span>Parcela solicitante D</span><strong>{selected.driving_term != null ? `${selected.driving_term.toFixed(2)} kN` : "—"}</strong></div>
+            <div><span>Braço de momento b</span><strong>{selected.arm != null ? `${selected.arm.toFixed(2)} m` : "—"}</strong></div>
           </div>
         )}
       </div>
@@ -125,9 +131,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
         <div className="card-block">
           <h4>Somatórios (todas as colunas)</h4>
           <div className="kv-list">
-            <div><span>Σ parcelas resistentes</span><strong>{Number(summary.resisting_sum).toFixed(2)} kN</strong></div>
-            <div><span>Σ parcelas solicitantes</span><strong>{Number(summary.driving_sum).toFixed(2)} kN</strong></div>
-            <div><span>FS = Σ R / Σ D</span><strong>{Number(summary.rebuilt_fs).toFixed(4)}</strong></div>
+            <div><span>Momento resistente Σ (R·b)</span><strong>{Number(summary.resisting_sum).toFixed(0)} kN·m</strong></div>
+            <div><span>Momento motor Σ (D·b)</span><strong>{Number(summary.driving_sum).toFixed(0)} kN·m</strong></div>
+            <div><span>FS = Σ (R·b) / Σ (D·b)</span><strong>{Number(summary.rebuilt_fs).toFixed(4)}</strong></div>
           </div>
         </div>
       )}
