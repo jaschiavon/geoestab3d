@@ -9,6 +9,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from backend.direction import validate_direction
 from backend.drawdown import UnstableBeforeDrawdownError, validate_staged
 from backend.geometry import (
     bedrock_elevation,
@@ -30,6 +31,7 @@ from backend.models import (
     AutoSearchConfig,
     BedrockParams,
     Bishop3DResult,
+    DirectionParams,
     EllipsoidSurface,
     GridParams,
     GridSearchConfig,
@@ -47,6 +49,7 @@ from backend.solver import (
     KH_REF,
     NO_CRITICAL_KH,
     NO_STATIC_STABILITY,
+    OBLIQUE_CRITICAL_KH,
     Bishop3DError,
     bedrock_warnings,
     critical_kh_value,
@@ -87,12 +90,15 @@ def grid_search_critical_surface(
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
+    direction: Optional[DirectionParams] = None,
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
     validate_loads(slope, kh, surcharge, kv)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     validate_bedrock(slope, bedrock)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
+    equal_axes = config.surface_type == "sphere" or config.rz_ratio == 1.0
+    validate_direction(slope, direction, kh, equal_axes, bedrock, crack, pore_pressure)
     for y0 in config.y0_values:
         validate_plan(slope, y0)
     candidates: List[SurfaceCandidateResult] = []
@@ -127,6 +133,7 @@ def grid_search_critical_surface(
                                 kv=kv,
                                 bedrock=bedrock,
                                 crack=crack,
+                                direction=direction,
                             )
                             rx, ry, rz = r, r, r
                         else:
@@ -150,6 +157,7 @@ def grid_search_critical_surface(
                                 kv=kv,
                                 bedrock=bedrock,
                                 crack=crack,
+                                direction=direction,
                             )
                     except (Bishop3DError, ValueError) as exc:
                         n_unstable += isinstance(exc, UnstableBeforeDrawdownError)
@@ -170,6 +178,7 @@ def grid_search_critical_surface(
                         iterations=res.iterations,
                         n_active_columns=res.n_active_columns,
                         total_volume=res.total_volume,
+                        direction_deg=res.direction_deg,
                     )
                     candidates.append(cand)
 
@@ -593,6 +602,7 @@ def _search_surface(
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
+    direction: Optional[DirectionParams] = None,
 ) -> GridSearchResult:
     """Busca com uma só geometria do talude.
 
@@ -604,6 +614,10 @@ def _search_surface(
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     critical_kh = config.objective == "kh"
+    equal_axes = config.surface_type == "sphere" or config.rz_ratio == 1.0
+    oblique = validate_direction(slope, direction, kh, equal_axes, bedrock, crack, pore_pressure)
+    if critical_kh and direction is not None and (direction.find or direction.kh_angle_deg != 0.0):
+        raise ValueError(OBLIQUE_CRITICAL_KH)
     if critical_kh:
         if kh != 0.0 or kv != 0.0:
             raise ValueError("Na busca do kh crítico, não informe kh nem kv: use a relação kv/kh.")
@@ -612,14 +626,15 @@ def _search_surface(
         return _search_ry_ratios(
             config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
             fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv, bedrock=bedrock,
-            crack=crack,
+            crack=crack, direction=direction,
         )
     y0 = config.y0
     if y0 is None:
         # Em talude reto, só a carga de comprimento finito define onde a cunha se centra
         y0 = 0.0 if slope.plan is not None or surcharge is None or surcharge.length is None else surcharge.y_center
     validate_plan(slope, y0)
-    symmetric = loads_are_symmetric(surcharge, y0)
+    # Com o sismo fora do plano da seção, as duas metades da cunha não são iguais
+    symmetric = not oblique and loads_are_symmetric(surcharge, y0)
     min_depth = _min_depth(slope, bedrock)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Union[Evaluation, float, None]] = {}
@@ -672,7 +687,7 @@ def _search_surface(
                     bedrock=bedrock, crack=crack,
                 ),
                 slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure,
-                kh=load_kh, kv=load_kv, accept=accept,
+                kh=load_kh, kv=load_kv, accept=accept, direction=direction,
                 fs_init=fs_init, tol=tol, max_iter=max_iter,
             )
         except UnstableBeforeDrawdownError:
@@ -696,6 +711,7 @@ def _search_surface(
             ny=mesh[1],
             kh_critical=kh_critical,
             kv_critical=None if kh_critical is None else load_kv,
+            direction_deg=res.direction_deg,
         )
         return cand, res
 
