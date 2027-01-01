@@ -81,6 +81,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
           <div className="kv-list">
             <div><span>Coordenadas (x, y)</span><strong>({selected.x.toFixed(2)}, {selected.y.toFixed(2)}) m</strong></div>
             <div><span>Camada na base</span><strong>{selected.layer_name ?? "Homogêneo"}</strong></div>
+            {columns.some((c) => c.on_bedrock) && (
+              <div><span>Base da coluna</span><strong>{selected.on_bedrock ? "No limite inferior" : "Na esfera ou no elipsoide"}</strong></div>
+            )}
             <div><span>Peso W</span><strong>{(selected.weight ?? 0).toFixed(2)} kN</strong></div>
             <div><span>Poropressão u</span><strong>{(selected.pore_pressure ?? selected.u ?? 0).toFixed(2)} kPa</strong></div>
             {(selected.water_load ?? 0) > 0 && (

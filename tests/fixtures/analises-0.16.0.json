@@ -1,0 +1,786 @@
+[
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Talude homogêneo seco",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6249059495105858
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "kv sem kh",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kv": 0.1
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.5692146501437416,
+   "fs_sem_sismo": 1.6249059495105858
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "kh e kv com água",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "z_water": 6
+   },
+   "kh": 0.1,
+   "kv": 0.05
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.3643525779132575,
+   "fs_sem_sismo": 1.7033106263510538
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "kh crítico com kv/kh",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "critical": {
+    "kv_ratio": 0.5
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6249059495105858,
+   "kh_critico": 0.34639487209267866
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "kh crítico já instável",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Areia compacta",
+     "z_top": 10,
+     "cohesion": 15,
+     "phi_deg": 25,
+     "unit_weight": 18
+    },
+    {
+     "name": "Argila mole",
+     "z_top": 4,
+     "cohesion": 5,
+     "phi_deg": 15,
+     "unit_weight": 17
+    }
+   ],
+   "critical": {
+    "kv_ratio": 0
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 0.9652708422460373
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Camadas, kv e sobrecarga",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Areia compacta",
+     "z_top": 10,
+     "cohesion": 15,
+     "phi_deg": 25,
+     "unit_weight": 18
+    },
+    {
+     "name": "Argila mole",
+     "z_top": 4,
+     "cohesion": 5,
+     "phi_deg": 15,
+     "unit_weight": 17
+    }
+   ],
+   "kh": 0.05,
+   "kv": 0.05,
+   "surcharge": {
+    "q": 20,
+    "x_start": 10,
+    "x_end": 15
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 0.8279217435445418,
+   "fs_sem_sismo": 0.9092721596237316
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Elipsoide estreito",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "rx": 15,
+    "ry": 10,
+    "rz": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.7418164805420355
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Rebaixamento com sismo",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown",
+    "gamma_water": 9.81,
+    "z_water": 6,
+    "z_drawdown": 0
+   },
+   "kh": 0.05,
+   "kv": 0.03
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.0986537924513884,
+   "fs_antes": 1.5114591442411298,
+   "fs_sem_sismo": 1.1996723233765938
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Camadas inclinadas com ru",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 26.565,
+    "x_toe": 30,
+    "z_base": 25
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 38,
+    "unit_weight": 19.5
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 33.63,
+    "y0": 0,
+    "z0": 43.94,
+    "radius": 20.28
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "layers": [
+    {
+     "name": "Solo 1",
+     "z_top": 35,
+     "cohesion": 0,
+     "phi_deg": 38,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 2",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       50,
+       29
+      ],
+      [
+       54,
+       31
+      ],
+      [
+       70,
+       31
+      ]
+     ],
+     "cohesion": 5.3,
+     "phi_deg": 23,
+     "unit_weight": 19.5
+    },
+    {
+     "name": "Solo 3",
+     "top_profile": [
+      [
+       30,
+       25
+      ],
+      [
+       40,
+       27
+      ],
+      [
+       52,
+       24
+      ],
+      [
+       70,
+       24
+      ]
+     ],
+     "cohesion": 7.2,
+     "phi_deg": 20,
+     "unit_weight": 19.5
+    }
+   ],
+   "pore_pressure": {
+    "mode": "ru",
+    "gamma_water": 9.81,
+    "ru": 0.1
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.358641850579285
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Sobrecarga retangular com kv",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 6,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0
+   },
+   "soil": {
+    "cohesion": 20,
+    "phi_deg": 20,
+    "unit_weight": 20
+   },
+   "surface": {
+    "type": "ellipsoid",
+    "x0": -0.79,
+    "y0": 0,
+    "z0": 11.3,
+    "rx": 11.3,
+    "ry": 5.65,
+    "rz": 11.3
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kh": 0.05,
+   "kv": 0.05,
+   "surcharge": {
+    "q": 100,
+    "x_start": 7,
+    "x_end": 9,
+    "y_center": 0,
+    "length": 4
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.4311003925913823,
+   "fs_sem_sismo": 1.5685197140642884
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Berma com nível por pontos",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      9,
+      5
+     ],
+     [
+      14,
+      10
+     ]
+    ]
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 1,
+    "y0": 0,
+    "z0": 20.75,
+    "radius": 21.09
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "piezometric",
+    "gamma_water": 9.81,
+    "water_profile": [
+     [
+      -5,
+      0
+     ],
+     [
+      14,
+      6
+     ]
+    ]
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.6440554695738268
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Três estágios",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "profile": [
+     [
+      0,
+      0
+     ],
+     [
+      44.2,
+      17.7
+     ],
+     [
+      62.5,
+      23.8
+     ]
+    ]
+   },
+   "soil": {
+    "cohesion": 0,
+    "phi_deg": 45,
+    "unit_weight": 21.2,
+    "c_r": 2.87,
+    "phi_r_deg": 23
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 25.32,
+    "y0": 0,
+    "z0": 58.91,
+    "radius": 49.79
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "pore_pressure": {
+    "mode": "drawdown_staged",
+    "gamma_water": 9.81,
+    "z_water": 22,
+    "z_drawdown": 11.3
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.0700704372210392,
+   "fs_antes": 2.8361425566134724
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Arco convexo com kh crítico",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "arc",
+     "curvature": "convex",
+     "radius": 12
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "critical": {
+    "kv_ratio": 0.25
+   }
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.5925122230004851,
+   "kh_critico": 0.33287627832663574
+  }
+ },
+ {
+  "formato": "geolem3d-analise",
+  "versao_formato": 7,
+  "versao_programa": "0.16.0",
+  "salvo_em": "2027-01-01T16:00:00.000Z",
+  "identificacao": {
+   "titulo": "Canto côncavo com sismo",
+   "autor": "",
+   "observacoes": ""
+  },
+  "entradas": {
+   "slope": {
+    "height": 10,
+    "slope_angle_deg": 45,
+    "x_toe": 0,
+    "z_base": 0,
+    "plan": {
+     "shape": "corner",
+     "curvature": "concave",
+     "angle_deg": 120
+    }
+   },
+   "soil": {
+    "cohesion": 15,
+    "phi_deg": 25,
+    "unit_weight": 18
+   },
+   "surface": {
+    "type": "sphere",
+    "x0": 2,
+    "y0": 0,
+    "z0": 14,
+    "radius": 15
+   },
+   "grid": {
+    "nx": 50,
+    "ny": 50,
+    "refine_border": false,
+    "refine_subdiv": 2
+   },
+   "kh": 0.1
+  },
+  "limites_busca": {},
+  "resultado": {
+   "fs": 1.866092541886993,
+   "fs_sem_sismo": 2.27099630367517
+  }
+ }
+]

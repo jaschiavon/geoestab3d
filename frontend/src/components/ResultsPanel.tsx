@@ -135,6 +135,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
 
   const fsColor = result.fs >= 1.5 ? "#10b981" : result.fs >= 1.0 ? "#f59e0b" : "#f43f5e";
   const history = result.history ?? [];
+  const onBedrock = result.didactic?.columns.filter((c) => c.on_bedrock).length ?? 0;
 
   // SVG chart bounds
   const svgW = 320;
@@ -283,6 +284,12 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           <span>Colunas ativas</span>
           <strong>{result.n_active_columns}</strong>
         </div>
+        {onBedrock > 0 && (
+          <div className="metric-box">
+            <span>Colunas no limite inferior</span>
+            <strong>{onBedrock}</strong>
+          </div>
+        )}
         <div className="metric-box">
           <span>Volume</span>
           <strong>{result.total_volume.toFixed(1)} m³</strong>

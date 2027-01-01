@@ -47,7 +47,7 @@ const pointsText = (points: Array<[number, number]>) =>
   [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
 
 export function inputRows(inputs: CaseInputs): Row[] {
-  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, surface: s, grid } = inputs;
+  const { slope, soil, layers, pore_pressure: p, kh, kv, critical, surcharge: q, bedrock, surface: s, grid } = inputs;
   const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
     slope.profile
@@ -73,6 +73,15 @@ export function inputRows(inputs: CaseInputs): Row[] {
     }
   } else {
     rows.push(["Solo", solo(soil, staged)]);
+  }
+
+  if (bedrock) {
+    rows.push([
+      "Limite inferior",
+      `Topo rochoso ou base de camada fraca, ${
+        bedrock.top_profile ? `por pontos (x; z), em m: ${pointsText(bedrock.top_profile)}` : `horizontal em z = ${bedrock.z_top} m`
+      }`,
+    ]);
   }
 
   if (!p || p.mode === "none") rows.push(["Poropressão", "Seco"]);
@@ -104,7 +113,10 @@ export function inputRows(inputs: CaseInputs): Row[] {
       ? `Esfera: ${center}; R = ${n(s.radius)} m`
       : `Elipsoide: ${center}; rx = ${n(s.rx)} m; ry = ${n(s.ry)} m; rz = ${n(s.rz)} m`,
   ]);
-  rows.push(["Malha", `${grid.nx} × ${grid.ny}, ${grid.refine_border ? "com" : "sem"} refino de borda`]);
+  rows.push([
+    "Malha",
+    `${grid.nx} × ${grid.ny}, ${bedrock ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
+  ]);
   return rows;
 }
 
@@ -127,7 +139,7 @@ export function limitsText(limits: SearchLimits): string {
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
-  const { layers, pore_pressure: p, kh, kv, critical, surcharge, surface } = inputs;
+  const { layers, pore_pressure: p, kh, kv, critical, surcharge, bedrock, surface } = inputs;
   const { plan } = inputs.slope;
   const out = [
     "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
@@ -157,6 +169,12 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
         ? "Topos das camadas em trechos retos, constantes na direção y. Onde duas camadas se cruzam, prevalece a de cima."
         : "Camadas horizontais.",
       "A primeira camada vai até o terreno. A resistência é a da camada em que está a base de cada coluna."
+    );
+  }
+  if (bedrock) {
+    out.push(
+      "A superfície de ruptura não passa abaixo do limite inferior: no corte, ela o acompanha, com a resistência do solo logo acima. O limite não varia na direção y.",
+      "Com limite inferior de até 15° de inclinação, o FS de Bishop fica próximo do de equilíbrio completo; acima disso, tende a ser subestimado."
     );
   }
   if (p?.mode === "piezometric" || p?.mode === "drawdown" || p?.mode === "drawdown_staged") {
@@ -195,7 +213,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   }
   if (searched) {
     out.push(
-      "Busca com o centro na cota da crista ou acima e cunha com espessura mínima de 0,1·H. Os valores são mínimos locais encontrados na faixa pesquisada."
+      `Busca com o centro na cota da crista ou acima e cunha com espessura mínima de 0,1·H${bedrock ? " (ou menor, se o solo sobre a rocha for mais fino)" : ""}. Os valores são mínimos locais encontrados na faixa pesquisada.`
     );
   }
   return out;

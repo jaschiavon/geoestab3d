@@ -339,3 +339,14 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Limite íngreme:** acima de 15°, o método subestima o FS: cerca de 6% a 20° e 14% a 25°, no caso mais desfavorável testado. O programa avisa.
 * **Forma da superfície:** o corte cria superfícies que a esfera não representa, mais largas e rasas. Por isso, o FS da busca pode ser menor com rocha do que sem ela.
 * **Sem limite inferior:** 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
+
+### D038 — Limite inferior no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D037.
+* **Painel:** seção **Topo rochoso ou camada fraca**, desligada por padrão, com limite horizontal ou por pontos. Ao escolher canto ou arco em planta, o limite por pontos passa a horizontal, na menor cota.
+* **Camada fraca:** é informada em **Multicamadas**, e o limite fica na base dela. Não há um campo próprio de resistência no corte, para não haver duas fontes para o mesmo dado.
+* **Resultados:** número de colunas no limite inferior; na aba **Didático**, indicação de onde está a base de cada coluna.
+* **Cena 3D:** rocha em cinza, com as camadas cortadas no limite; a superfície de ruptura acompanha o limite.
+* **Arquivo:** formato `8`, com `bedrock` opcional. Os formatos `1` a `7` continuam abrindo. A versão 0.16.0 recusa o formato `8`.
+* **Roteiro 19:** com solo resistente abaixo da camada fraca e sem o limite, o FS seria 2,078, contra 1,601 com ele.
+* **Testes:** `tests/fixtures/analises-0.16.0.json` guarda 14 análises geradas pelo código da subetapa 14.3.

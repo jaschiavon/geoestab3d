@@ -44,14 +44,24 @@ export function layerTops(x: number, ordered: SoilLayer[]): number[] {
   });
 }
 
-/** Trechos com espessura de cada camada, já cortados pelo terreno e pela camada de cima (D022, D023). */
-export function layerBands(slope: SlopeParams, layers: SoilLayer[], xMin: number, xMax: number, zMin: number): Band[] {
+/**
+ * Trechos com espessura de cada camada, já cortados pelo terreno e pela camada de cima (D022, D023).
+ * O fundo é `zMin` ou, se houver, o limite inferior da superfície de ruptura (`floor`).
+ */
+export function layerBands(
+  slope: SlopeParams,
+  layers: SoilLayer[],
+  xMin: number,
+  xMax: number,
+  zMin: number,
+  floor?: Point[] | null
+): Band[] {
   if (!layers.length) return [];
   const { points: terrain, xToe } = slopeShape(slope);
   const lines: Point[][] = [
     terrain,
     ...orderLayers(layers).slice(1).map((l): Point[] => l.top_profile ?? [[xToe, l.z_top ?? 0]]),
-    [[xToe, zMin]],
+    floor ?? [[xToe, zMin]],
   ];
 
   // Os cortes só mudam de inclinação nos pontos informados e nos cruzamentos entre as linhas.

@@ -1,5 +1,6 @@
 import type { CaseInputs } from "../examples";
 import type {
+  BedrockParams,
   PlanShape,
   PorePressureParams,
   SearchOptions,
@@ -18,7 +19,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 5: o talude pode ter só "profile"; modo "drawdown_staged", com "c_r" e "phi_r_deg" nos solos.
 // 6 (0.14.0): o talude pode ter "plan", com a forma em planta.
 // 7 (0.15.0): "kv" (módulo), "critical" e "kh_critico", todos opcionais.
-export const FILE_VERSION = 7;
+// 8 (0.17.0): "bedrock", o limite inferior da superfície, opcional.
+export const FILE_VERSION = 8;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -65,6 +67,7 @@ export function normalizeCase({
   kv,
   critical,
   surcharge,
+  bedrock,
   surface,
   grid,
 }: CaseInputs): CaseInputs {
@@ -104,6 +107,7 @@ export function normalizeCase({
     const { q, x_start, x_end, y_center, length } = surcharge;
     out.surcharge = { q, x_start, x_end, ...(length != null && { y_center: y_center ?? 0, length }) };
   }
+  if (bedrock) out.bedrock = bedrock.top_profile ? { top_profile: bedrock.top_profile } : { z_top: bedrock.z_top };
   return out;
 }
 
@@ -276,6 +280,13 @@ function parseSurcharge(value: unknown): SurchargeParams | undefined {
   };
 }
 
+function parseBedrock(value: unknown): BedrockParams | undefined {
+  if (value == null) return undefined;
+  const path = "entradas.bedrock";
+  const b = dict(value, path);
+  return b.top_profile != null ? { top_profile: points(b.top_profile, `${path}.top_profile`) } : { z_top: num(b, "z_top", path) };
+}
+
 /** Módulo do sismo vertical: o sentido não é guardado, porque o site calcula os dois. */
 function parseKv(value: unknown, path: string): number | undefined {
   if (value == null) return undefined;
@@ -329,6 +340,7 @@ function parseCase(value: unknown): CaseInputs {
         ? undefined
         : { kv_ratio: parseKv(dict(e.critical, "entradas.critical").kv_ratio, "entradas.critical.kv_ratio") ?? 0 },
     surcharge: parseSurcharge(e.surcharge),
+    bedrock: parseBedrock(e.bedrock),
     surface: {
       type,
       x0: num(s, "x0", sp),

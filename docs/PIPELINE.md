@@ -66,12 +66,12 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **13.3** `kh` crítico (FS = 1), de uma superfície e na busca (implementada).
   * **13.4** Site (painel e resultados), arquivo JSON (formato 7) e relatório (implementada).
   * **13.5** Roteiro 18 (Loukidis et al., 2003) e documentos (implementada).
-* **Etapa 14 (`etapa-14`) — Em andamento:** Camada fraca ou topo rochoso cortando a superfície.
+* **Etapa 14 (`etapa-14`) — Implementada, aguardando a incorporação à `main`:** Camada fraca ou topo rochoso cortando a superfície.
   * **14.1** Correção do braço de momento no FS 3D (implementada).
   * **14.2** Corte da superfície por um limite inferior, horizontal ou por pontos, no núcleo (implementada).
   * **14.3** Buscas, API e cálculo no navegador (implementada).
-  * **14.4** Site (painel e cena 3D), arquivo JSON (formato 8) e relatório.
-  * **14.5** Roteiro 19 e documentos.
+  * **14.4** Site (painel e cena 3D), arquivo JSON (formato 8) e relatório (implementada).
+  * **14.5** Roteiro 19 (Fredlund e Krahn, 1977; Lam e Fredlund, 1993) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 14, a fazer por decisão do usuário. A ordem não está definida.

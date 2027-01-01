@@ -45,6 +45,14 @@ export interface SoilLayer extends UndrainedEnvelope {
   unit_weight: number;
 }
 
+/** Limite inferior da superfície de ruptura: topo rochoso ou base de camada fraca. */
+export interface BedrockParams {
+  /** Cota, se horizontal. */
+  z_top?: number | null;
+  /** Por pontos (x, z); tem prioridade sobre z_top. */
+  top_profile?: Array<[number, number]> | null;
+}
+
 export type PorePressureMode = "none" | "ru" | "piezometric" | "drawdown" | "drawdown_staged";
 
 export interface PorePressureParams {
@@ -107,6 +115,7 @@ export interface AnalyzeRequest {
   critical_kh?: boolean;
   kv_ratio?: number;
   surcharge?: SurchargeParams;
+  bedrock?: BedrockParams;
   include_didactic: boolean;
   fs_init?: number;
   tol?: number;
@@ -184,6 +193,8 @@ export interface DidacticColumn {
   driving_term?: number;
   /** Braço de momento da coluna [m]. */
   arm?: number;
+  /** A base está no limite inferior, e não na esfera ou no elipsoide. */
+  on_bedrock?: boolean;
   /** Nome da parcela resistente no payload do núcleo Python. */
   shear_resistance?: number;
   /** Só no rebaixamento em três estágios. */
@@ -277,6 +288,7 @@ export interface SearchRequest {
   kh?: number;
   kv?: number;
   surcharge?: SurchargeParams;
+  bedrock?: BedrockParams;
 }
 
 export interface SurfaceCandidate {

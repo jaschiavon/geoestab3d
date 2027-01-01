@@ -49,6 +49,8 @@ def tabela_entradas(ex) -> str:
             linhas.append((f"Camada: {c['name']}", f"{topo}; {solo(c)}"))
     else:
         linhas.append(("Solo", solo(e["soil"])))
+    if b := e.get("bedrock"):
+        linhas.append(("Limite inferior", f"Horizontal, z = {b['z_top']} m"))
     p = e.get("pore_pressure")
     if p is None:
         linhas.append(("Poropressão", "Seco"))
@@ -349,11 +351,17 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
+    if versao == "0.16.0":  # já com o braço: nada muda
+        for a in arquivos:
+            e, kv = a["entradas"], a["entradas"].get("kv", 0)
+            fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
+            assert fs == pytest.approx(a["resultado"]["fs"], abs=1e-9)
+        return
     for a in arquivos:  # com o braço, o FS 3D diminui; só no estágio final de alguns rebaixamentos ele quase não muda
         assert 0.9 * a["resultado"]["fs"] < run("analyze", a["entradas"])["fs"] < 1.002 * a["resultado"]["fs"] or "D0" in a[
             "identificacao"]["titulo"]
@@ -376,6 +384,31 @@ def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
             assert run("analyze", antes)["fs"] == pytest.approx(salvo["fs_antes"], abs=1e-9)
         if "fs_sem_sismo" in salvo:
             assert run("analyze", {**e, "kh": None})["fs"] == pytest.approx(salvo["fs_sem_sismo"], abs=1e-9)
+
+
+def test_exemplo_19_camada_fraca():
+    """Lam e Fredlund (1993), Bishop 3D: 1,607 (seco) e 1,511 (nível d'água)."""
+    e, texto = EXEMPLOS[19]["entradas"], secao(19)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+    argila, fraca = e["layers"]
+
+    def fs(**mudancas):
+        return run("analyze", {**e, **mudancas})["fs"]
+
+    assert fs() == pytest.approx(1.607, rel=0.006) and f"| Seco | 1.607 | 1.62 | {fs():.3f} |" in texto
+    agua = {"mode": "piezometric", "water_profile": [[0, 0], [42.7, 6.1]], "gamma_water": 9.81}
+    com_agua = run("analyze", {**e, "pore_pressure": agua, "surface": {**e["surface"], "ry": 99}})
+    assert com_agua["fs"] == pytest.approx(1.511, rel=0.006)
+    assert f"| Com nível d'água | 1.511 | 1.54 | {com_agua['fs']:.3f} |" in texto
+    assert f"FS deve ser {com_agua['fs']:.4f}" in texto
+
+    resistente = [argila, fraca, {**argila, "name": "Base resistente", "z_top": -0.91}]
+    sem, com = fs(layers=resistente, bedrock=None), fs(layers=resistente)
+    assert com == fs() and sem > 1.25 * com
+    assert f"FS sobe para {sem:.4f}" in texto
+    assert lista(fs(layers=[argila, {**fraca, "z_top": round(0.3 - d, 2)}], bedrock={"z_top": -d}) for d in (0.3, 0.91, 1.52)) in texto
+    assert f"FS deve ser {fs(layers=None):.4f}" in texto
+    assert f"FS = {run('search_auto', {**base, 'search': {'surface_type': 'sphere'}})['critical']['fs']:.4f}" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():
