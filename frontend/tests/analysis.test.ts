@@ -13,7 +13,7 @@ import { automaticDepth, crackDepth, crackFloor } from "../src/analysis/crack.ts
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
-import { analyzeCase, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
+import { analyzeCase, directionText, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
@@ -64,7 +64,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 10)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 11)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -93,6 +93,8 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     [edited((f) => delete f.entradas.pore_pressure.z_drawdown, pilarcitos), /z_drawdown/],
     [edited((f) => (f.entradas.kh = "0.1")), /"entradas\.kh"/],
     [edited((f) => (f.entradas.kv = -0.1)), /"entradas\.kv" deve ser um número maior ou igual a zero/],
+    [edited((f) => (f.entradas.kh_angle_deg = "45")), /"entradas\.kh_angle_deg"/],
+    [edited((f) => (f.entradas.sliding_direction = 1)), /sliding_direction" deve ser true ou false/],
     [edited((f) => (f.entradas.critical = { kv_ratio: "1" })), /critical\.kv_ratio/],
     [edited((f) => (f.entradas.surcharge = { q: 20, x_start: 10 })), /"entradas\.surcharge\.x_end"/],
     [edited((f) => delete f.entradas.surcharge.y_center, cheng), /"entradas\.surcharge\.y_center"/],
@@ -262,7 +264,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 9);
+  assert.equal(file.versao_formato, 10);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -527,6 +529,59 @@ test("análise com kv: calcula os dois sentidos e fica com o menor FS", async ()
   const none = { kh: null, kv: null, kv_ratio: 0.5, message: "motivo" };
   assert.equal(governingCritical([none, none])!.message, "motivo");
   assert.equal(governingCritical([none, { kh: 0.4, kv: -0.2, kv_ratio: -0.5 }])!.kh, 0.4);
+});
+
+test("abre os arquivos salvos na versão 0.18.0", () => {
+  const files = fixture("0.18.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 9);
+    assert.equal(file.entradas.kh_angle_deg, undefined);
+    assert.equal(file.entradas.sliding_direction, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+  }
+});
+
+const obliquo = exemplos.find((e: any) => e.id === 21).entradas;
+
+test("sismo oblíquo e direção de deslizamento: salva, compara e entra no relatório", () => {
+  assert.equal(parseAnalysisFile(save({ ...obliquo, kh_angle_deg: -30 })).entradas.kh_angle_deg, -30);
+  assert.ok(!sameCase(obliquo, { ...obliquo, kh_angle_deg: -45 }));
+  // sem kh, o ângulo que ficou na tela não conta
+  assert.ok(sameCase({ ...obliquo, kh: undefined }, { ...obliquo, kh: undefined, kh_angle_deg: undefined }));
+  const carga = { ...cheng, sliding_direction: true };
+  assert.equal(parseAnalysisFile(save(carga)).entradas.sliding_direction, true);
+  assert.ok(!sameCase(carga, cheng));
+  assert.ok(sameCase(cheng, { ...cheng, sliding_direction: false }));
+
+  assert.match(Object.fromEntries(inputRows(obliquo))["Sismo"], /kh = 0\.2; ângulo em planta de 45\.0° para \+y/);
+  assert.equal(Object.fromEntries(inputRows(obliquo))["Direção de deslizamento"], "Calculada com o FS");
+  assert.equal(Object.fromEntries(inputRows(cheng))["Direção de deslizamento"], undefined);
+  const all = (i: any) => assumptions(i, false).join(" ");
+  assert.match(all(obliquo), /na direção calculada.*eixo vertical não é verificada.*a 45\.0° para \+y do sentido de descida/);
+  assert.match(all({ ...carga, surcharge: { ...cheng.surcharge, y_center: 2 } }), /desvio da direção de deslizamento é considerado/);
+  assert.match(all({ ...cheng, surcharge: { ...cheng.surcharge, y_center: 2 } }), /tendência de giro em planta não é considerada/);
+  assert.doesNotMatch(all({ ...obliquo, kh_angle_deg: undefined }), /eixo vertical/);
+  assert.deepEqual([12.34, -5, 0.01].map(directionText), ["12.3° para +y", "5.0° para −y", "0.0° (sentido da descida)"]);
+});
+
+test("análise com sismo oblíquo: compara com o sentido da descida, e o kh crítico não usa o ângulo", async () => {
+  const calls: any[] = [];
+  const analyze = async (req: any) => {
+    calls.push(req);
+    const critical_seismic = req.critical_kh ? { kh: 0.3, kv: 0, kv_ratio: 0 } : null;
+    return { fs: !req.kh ? 1.9 : (req.kh_angle_deg ? 1.6 : 1.4) + (req.kv ?? 0), critical_seismic } as any;
+  };
+  const run = await analyzeCase({ ...obliquo, kv: 0.1, sliding_direction: true, critical: { kv_ratio: 0 } }, analyze);
+  assert.equal(run.result.fs, 1.5);
+  assert.equal(run.seismic!.angle_deg, 45);
+  assert.ok(Math.abs(run.seismic!.fs_front! - 1.3) < 1e-9);
+  assert.equal(run.seismic!.fs_static, 1.9);
+  const critical = calls.find((c) => c.critical_kh);
+  assert.deepEqual([critical.kh_angle_deg, critical.sliding_direction], [undefined, undefined]);
+  const front = await analyzeCase({ ...obliquo, kh_angle_deg: undefined }, analyze);
+  assert.equal(front.seismic!.fs_front, undefined);
 });
 
 test("busca com kv: fica com o sentido mais desfavorável", async () => {

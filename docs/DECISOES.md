@@ -426,3 +426,15 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Integração independente:** 9 casos em 3D, com a normal e os momentos de todas as forças explícitos e outro polo, com água, `ru`, `kv`, camadas e carga descentrada: FS até 0,3% e direção até 0,1°.
 * **Sem sismo oblíquo:** 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
 * **Lacuna:** não foi encontrado caso publicado com carga descentrada nem com a superfície crítica sob sismo oblíquo.
+
+### D044 — Sismo oblíquo e direção de deslizamento no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D042 e D043. Na equação da direção (`D042`), `V` é a carga vertical total da coluna; na aba **Didático**, ela aparece como `P`, porque ali `V` é o sismo vertical.
+* **Painel:** o sismo recebe o ângulo em planta (0° a 90°) e o lado (+y ou −y). Com carga de comprimento finito, há a opção **Calcular a direção de deslizamento**, desligada por padrão.
+* **Comparação com o sentido da descida:** com sismo oblíquo, o site calcula também o FS com o mesmo `kh` a 0°, na mesma superfície, e diz qual é o mais desfavorável. Sem isso, um FS maior com sismo oblíquo poderia ser adotado em projeto, contra a segurança.
+* **`kh` crítico:** continua com o sismo no sentido da descida, mesmo que haja ângulo informado; o painel avisa.
+* **Resultados:** direção de deslizamento na análise e em cada superfície da busca. Na aba **Didático**, as equações e a inclinação `α` na direção de deslizamento.
+* **Cena 3D:** a seta do sismo segue o ângulo, e uma seta rosa mostra a direção de deslizamento.
+* **Correção na cena:** as setas de resistência não acompanhavam a base da coluna. Agora são tangentes a ela e opostas ao deslizamento. Só o desenho mudou.
+* **Arquivo:** formato `10`, com `kh_angle_deg` e `sliding_direction`, opcionais. Os formatos `1` a `9` continuam abrindo. A versão 0.18.0 recusa o formato `10`.
+* **Testes:** `tests/fixtures/analises-0.18.0.json` guarda 14 análises geradas pelo código da tag `etapa-15`.

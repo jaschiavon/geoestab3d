@@ -154,10 +154,10 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
         payload["summary"]["direction_deg"] = result.direction_deg
         payload["equations"].update({
             "moment_arm": "b_i = (z0 - z_base_i) / cos(alpha_i), com alpha_i = inclinação da base na direção de deslizamento",
-            "driving_term": "D_i = V_i * sin(alpha_i) + [Ms_i * cos(theta_e - a) - Mw_i * cos(a)] / b_i, com V_i = W_i + Pw_i + Q_i + kv * (W_i + Q_i)",
+            "driving_term": "D_i = P_i * sin(alpha_i) + [Ms_i * cos(theta_e - a) - Mw_i * cos(a)] / b_i, com P_i = W_i + Pw_i + Q_i + V_i e Mw_i = momento do empuxo da água externa",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_i) * tan(phi'_i)] / FS",
             "seismic": "Ms_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)]; theta_e = ângulo do sismo em planta",
-            "direction": "a = direção em que se anula o momento transversal: sum[(z0 - z_base_i) * (V_i - R_i * sin(alpha_i) / FS) * dz/dp_i] = sum[Ms_i * sin(theta_e - a) + Mw_i * sin(a)]",
+            "direction": "a = direção em que se anula o momento transversal: sum[(z0 - z_base_i) * (P_i - R_i * sin(alpha_i) / FS) * dz/dp_i] = sum[Ms_i * sin(theta_e - a) + Mw_i * sin(a)]",
         })
     return payload
 

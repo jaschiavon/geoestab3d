@@ -54,6 +54,11 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.seismic}</code>
           </div>
         )}
+        {didactic?.equations?.direction && (
+          <div className="eq-box">
+            <code>{didactic.equations.direction}</code>
+          </div>
+        )}
         {columns.some((c) => c.seismic_vertical) && (
           <div className="eq-box">
             <code>{didactic?.equations?.seismic_vertical}</code>
@@ -107,7 +112,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
               <>
                 <div><span>Cota do centro de gravidade z_cg</span><strong>{selected.z_cg.toFixed(2)} m</strong></div>
                 <div><span>Cotas do topo e da base</span><strong>{(selected.z_top ?? 0).toFixed(2)} e {(selected.z_base ?? 0).toFixed(2)} m</strong></div>
-                <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
+                {selected.alpha_slide_deg == null && (
+                  <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
+                )}
               </>
             )}
             {!!selected.seismic_vertical && (
@@ -132,6 +139,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <div><span>Altura h</span><strong>{(selected.height ?? 0).toFixed(2)} m</strong></div>
             <div><span>Área em planta A_p</span><strong>{selected.area_plan != null ? `${selected.area_plan.toFixed(4)} m²` : "—"}</strong></div>
             <div><span>Inclinação α_x</span><strong>{selected.alpha_x_deg != null ? `${selected.alpha_x_deg.toFixed(2)}°` : "—"}</strong></div>
+            {selected.alpha_slide_deg != null && (
+              <div><span>Inclinação α na direção de deslizamento</span><strong>{selected.alpha_slide_deg.toFixed(2)}°</strong></div>
+            )}
             <div><span>cos θ</span><strong>{selected.cos_theta != null ? selected.cos_theta.toFixed(4) : "—"}</strong></div>
             <div><span>m_α</span><strong>{selected.m_alpha != null ? selected.m_alpha.toFixed(4) : "—"}</strong></div>
             <div><span>Parcela resistente R</span><strong>{resisting != null ? `${resisting.toFixed(2)} kN` : "—"}</strong></div>
@@ -145,6 +155,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
         <div className="card-block">
           <h4>Somatórios (todas as colunas)</h4>
           <div className="kv-list">
+            {summary.direction_deg != null && (
+              <div><span>Direção de deslizamento a</span><strong>{Number(summary.direction_deg).toFixed(2)}°</strong></div>
+            )}
             <div><span>Momento resistente Σ (R·b)</span><strong>{Number(summary.resisting_sum).toFixed(0)} kN·m</strong></div>
             <div><span>Momento motor Σ (D·b)</span><strong>{Number(summary.driving_sum).toFixed(0)} kN·m</strong></div>
             <div><span>FS = Σ (R·b) / Σ (D·b)</span><strong>{Number(summary.rebuilt_fs).toFixed(4)}</strong></div>

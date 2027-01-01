@@ -22,7 +22,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 7 (0.15.0): "kv" (módulo), "critical" e "kh_critico", todos opcionais.
 // 8 (0.17.0): "bedrock", o limite inferior da superfície, opcional.
 // 9 (0.18.0): "tension_crack", a trinca de tração na crista, opcional.
-export const FILE_VERSION = 9;
+// 10 (0.19.0): "kh_angle_deg" e "sliding_direction", do sismo oblíquo e da direção de deslizamento, opcionais.
+export const FILE_VERSION = 10;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -67,6 +68,8 @@ export function normalizeCase({
   pore_pressure: pore,
   kh,
   kv,
+  kh_angle_deg,
+  sliding_direction,
   critical,
   surcharge,
   bedrock,
@@ -105,6 +108,8 @@ export function normalizeCase({
   if (pore && pore.mode !== "none") out.pore_pressure = normalizePore(pore);
   if (kh) out.kh = kh;
   if (kv) out.kv = kv;
+  if (kh && kh_angle_deg) out.kh_angle_deg = kh_angle_deg; // sem kh, o ângulo não tem efeito
+  if (sliding_direction) out.sliding_direction = true;
   if (critical) out.critical = { kv_ratio: critical.kv_ratio };
   if (surcharge?.q) {
     const { q, x_start, x_end, y_center, length } = surcharge;
@@ -317,6 +322,9 @@ function parseCase(value: unknown): CaseInputs {
   if (typeof g.refine_border !== "boolean") {
     throw new Error('Arquivo inválido: "entradas.grid.refine_border" deve ser true ou false.');
   }
+  if (e.sliding_direction != null && typeof e.sliding_direction !== "boolean") {
+    throw new Error('Arquivo inválido: "entradas.sliding_direction" deve ser true ou false.');
+  }
   const layers =
     e.layers == null
       ? undefined
@@ -346,6 +354,8 @@ function parseCase(value: unknown): CaseInputs {
     pore_pressure: parsePore(e.pore_pressure),
     kh: e.kh == null ? undefined : num(e, "kh", "entradas"),
     kv: parseKv(e.kv, "entradas.kv"),
+    kh_angle_deg: e.kh_angle_deg == null ? undefined : num(e, "kh_angle_deg", "entradas"),
+    sliding_direction: e.sliding_direction ?? undefined,
     critical:
       e.critical == null
         ? undefined

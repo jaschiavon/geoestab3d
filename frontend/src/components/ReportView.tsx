@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { assumptions, inputRows, limitsText, type ReportData } from "../analysis/report";
-import { searchValue, seismicText } from "../analysis/run";
+import { directionText, searchValue, seismicText } from "../analysis/run";
 import type { SearchOptions, SearchResponse } from "../types/geolem";
 
 interface ReportViewProps {
@@ -17,6 +17,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
   const userLimits = limitsText(limits);
   const byKh = search.critical.kh_critical != null;
   const name = byKh ? "kh crítico" : "FS";
+  const direction = search.candidates.some((c) => c.direction_deg != null);
   return (
     <section>
       <h2>{byKh ? "Busca do menor kh crítico" : "Busca da superfície crítica"}</h2>
@@ -35,7 +36,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
       <table className="report-candidates">
         <thead>
           <tr>
-            {[name, "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", "Malha"].map((h) => (
+            {[name, "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
               <th key={h} scope="col">{h}</th>
             ))}
           </tr>
@@ -47,6 +48,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
               {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
                 <td key={k}>{v.toFixed(2)}</td>
               ))}
+              {direction && <td>{c.direction_deg != null ? directionText(c.direction_deg) : "—"}</td>}
               <td>{c.nx && c.ny ? `${c.nx} × ${c.ny}` : "—"}</td>
             </tr>
           ))}
@@ -112,7 +114,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               <div>
                 <span>
                   FS antes do rebaixamento (água em z = {drawdown.z_initial} m)
-                  {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}`}
+                  {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}${seismic.angle_deg ? ` a ${directionText(seismic.angle_deg)}` : ""}`}
                 </span>
                 <strong>{drawdown.fs_initial.toFixed(4)}</strong>
               </div>
@@ -132,7 +134,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
             <div>
               <span>
                 {result.stages ? "FS da análise (estágio 3)" : drawdown ? `FS depois do rebaixamento (água em z = ${drawdown.z_final} m)` : "Fator de segurança (FS)"}
-                {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}`}
+                {seismic && `, com ${seismicText(seismic.kh, seismic.kv)}${seismic.angle_deg ? ` a ${directionText(seismic.angle_deg)}` : ""}`}
               </span>
               <strong>{result.fs.toFixed(4)}</strong>
             </div>
@@ -164,6 +166,18 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                   <td>
                     FS = {seismic.fs_down.toFixed(4)} para baixo; FS = {seismic.fs_up.toFixed(4)} para cima
                   </td>
+                </tr>
+              )}
+              {result.direction_deg != null && (
+                <tr>
+                  <th scope="row">Direção de deslizamento</th>
+                  <td>{directionText(result.direction_deg)}, a partir do sentido de descida do talude</td>
+                </tr>
+              )}
+              {seismic?.fs_front != null && (
+                <tr>
+                  <th scope="row">Mesmo sismo no sentido da descida</th>
+                  <td>FS = {seismic.fs_front.toFixed(4)}, na mesma superfície</td>
                 </tr>
               )}
               {critical && (
@@ -216,6 +230,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
                 Vista 3D com o ângulo e os itens escolhidos na tela. Vermelho: superfície de ruptura; azul-claro: água e
                 peso das colunas; setas verdes: resistência.{inputs.surcharge && " Laranja: sobrecarga."}
                 {(inputs.kh || inputs.kv) && " Seta roxa: sentido do sismo."}
+                {result.direction_deg != null && " Seta rosa: direção de deslizamento."}
                 {inputs.layers && " Faixas bege, anil, verde-limão e cinza: camadas, na ordem da tabela."}
               </figcaption>
             </>

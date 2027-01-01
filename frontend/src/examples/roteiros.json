@@ -288,6 +288,20 @@
         "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 1.789701, "iterations": 4, "n_active_columns": 2460, "total_volume": 4126.05}
+    },
+    {
+      "id": 21,
+      "titulo": "Caso publicado: sismo oblíquo (Wan et al., 2018)",
+      "objetivo": "Ver como a direção do sismo em planta altera o FS e a direção de deslizamento.",
+      "entradas": {
+        "slope": {"height": 12.2, "slope_angle_deg": 26.565, "x_toe": 12.2, "z_base": 12.2},
+        "soil": {"cohesion": 29, "phi_deg": 20, "unit_weight": 18.8},
+        "kh": 0.2,
+        "kh_angle_deg": 45,
+        "surface": {"type": "ellipsoid", "x0": 20.3, "y0": 0, "z0": 36.34, "rx": 27.32, "ry": 30, "rz": 27.32},
+        "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.591333, "iterations": 5, "n_active_columns": 2508, "total_volume": 6835.846}
     }
   ],
   "busca": {

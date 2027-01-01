@@ -128,6 +128,8 @@ export const App: React.FC = () => {
 
   const [kh, setKh] = useState<number | null>(null);
   const [kv, setKv] = useState(0);
+  const [khAngle, setKhAngle] = useState(0);
+  const [slidingDirection, setSlidingDirection] = useState(false);
   /** Relação kv/kh do kh crítico; null = não calcular. */
   const [criticalRatio, setCriticalRatio] = useState<number | null>(null);
   const [surcharge, setSurcharge] = useState<SurchargeParams | null>(null);
@@ -190,6 +192,9 @@ export const App: React.FC = () => {
     pore_pressure: porePressure.mode === "none" ? undefined : porePressure,
     kh: kh ?? undefined,
     kv: kh == null ? undefined : kv,
+    kh_angle_deg: khAngle,
+    // a opção fica junto da carga de comprimento finito, o caso em que ela faz diferença
+    sliding_direction: slidingDirection && surcharge?.length != null && !slope.plan,
     critical: criticalRatio == null ? undefined : { kv_ratio: criticalRatio },
     surcharge: surcharge ?? undefined,
     bedrock: bedrock ?? undefined,
@@ -253,6 +258,8 @@ export const App: React.FC = () => {
     ...searchPayload,
     kh: undefined,
     kv: undefined,
+    kh_angle_deg: undefined,
+    sliding_direction: undefined,
     search: { ...searchPayload.search, objective: "kh", kv_ratio: criticalRatio ?? 0 },
   };
 
@@ -297,6 +304,8 @@ export const App: React.FC = () => {
     setPorePressure((prev) => ({ ...prev, water_profile: null, ...(entradas.pore_pressure ?? { mode: "none" }) }));
     setKh(entradas.kh ?? (entradas.kv ? 0 : null));
     setKv(entradas.kv ?? 0);
+    setKhAngle(entradas.kh_angle_deg ?? 0);
+    setSlidingDirection(entradas.sliding_direction ?? false);
     setCriticalRatio(entradas.critical?.kv_ratio ?? null);
     setSurcharge(entradas.surcharge ?? null);
     setBedrock(entradas.bedrock ?? null);
@@ -462,6 +471,10 @@ export const App: React.FC = () => {
           onKhChange={setKh}
           kv={kv}
           onKvChange={setKv}
+          khAngle={khAngle}
+          onKhAngleChange={setKhAngle}
+          slidingDirection={slidingDirection}
+          onSlidingDirectionChange={setSlidingDirection}
           criticalRatio={criticalRatio}
           onCriticalRatioChange={setCriticalRatio}
           surcharge={surcharge}
@@ -515,6 +528,8 @@ export const App: React.FC = () => {
             porePressure={porePressure}
             kh={kh}
             kv={upToDate ? seismic?.kv ?? 0 : 0}
+            khAngle={khAngle}
+            directionDeg={upToDate ? result.direction_deg ?? null : null}
             surcharge={surcharge}
             bedrock={bedrock}
             crack={crack}

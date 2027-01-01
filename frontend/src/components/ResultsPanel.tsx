@@ -1,5 +1,5 @@
 import React from "react";
-import { searchValue, seismicText } from "../analysis/run";
+import { directionText, searchValue, seismicText } from "../analysis/run";
 import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
@@ -21,6 +21,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
   const name = byKh ? "kh crítico" : "FS";
   // ry só aparece se as superfícies não forem todas esféricas
   const showRy = search.candidates.some((c) => c.ry !== c.rx);
+  const showDirection = search.candidates.some((c) => c.direction_deg != null);
   return (
     <div className="card-block">
       <h4>
@@ -59,6 +60,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
               <th>z0</th>
               <th>R/rx</th>
               {showRy && <th>ry</th>}
+              {showDirection && <th>Direção</th>}
               <th></th>
             </tr>
           </thead>
@@ -70,6 +72,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
                 {showRy && <td>{c.ry.toFixed(2)}</td>}
+                {showDirection && <td>{c.direction_deg != null ? `${c.direction_deg.toFixed(1)}°` : "—"}</td>}
                 <td>
                   <button className="btn-link" onClick={() => onApply(c)}>
                     Aplicar
@@ -239,14 +242,25 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
                 ))
             ) : (
               <div className="metric-box">
-                <span>FS com kh = {seismic.kh}</span>
+                <span>FS com kh = {seismic.kh}{seismic.angle_deg ? ` a ${directionText(seismic.angle_deg)}` : ""}</span>
                 <strong>{result.fs.toFixed(4)}</strong>
+              </div>
+            )}
+            {seismic.fs_front != null && (
+              <div className="metric-box">
+                <span>FS com o mesmo sismo no sentido da descida</span>
+                <strong>{seismic.fs_front.toFixed(4)}</strong>
               </div>
             )}
           </div>
           <p className="example-note">
             Variação de {((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície
-            {seismic.kv ? `, com kv para ${seismic.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável` : ""}. Com sismo, a
+            {seismic.kv ? `, com kv para ${seismic.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável` : ""}.
+            {seismic.fs_front != null &&
+              (seismic.fs_front <= result.fs
+                ? " No sentido da descida, o mesmo sismo é mais desfavorável: adote-o em projeto."
+                : " Nesta superfície, o sismo oblíquo é mais desfavorável que no sentido da descida.")}{" "}
+            Com sismo, a
             superfície crítica pode ser outra: use a busca, que considera o sismo informado.
           </p>
         </div>
@@ -280,6 +294,12 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
       )}
 
       <div className="metrics-grid">
+        {result.direction_deg != null && (
+          <div className="metric-box">
+            <span>Direção de deslizamento, a partir da descida do talude</span>
+            <strong>{directionText(result.direction_deg)}</strong>
+          </div>
+        )}
         <div className="metric-box">
           <span>Colunas ativas</span>
           <strong>{result.n_active_columns}</strong>
