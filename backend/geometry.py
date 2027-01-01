@@ -20,6 +20,7 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    TensionCrackParams,
     check_drawdown_levels,
 )
 
@@ -468,6 +469,113 @@ def with_water_level(
     return changed
 
 
+def crack_depth(
+    slope: SlopeParams, soil: SoilParams, layers: Optional[Sequence[SoilLayer]], crack: TensionCrackParams
+) -> float:
+    """Profundidade da trinca: a informada ou a de tração nula no estado ativo, com o solo da crista."""
+    if crack.depth is not None:
+        return crack.depth
+    top = _sorted_layers(soil, layers)[0]
+    # raiz(Ka) = tan(45° - phi/2)
+    return 2.0 * top.cohesion / (top.unit_weight * math.tan(math.radians(45.0 - 0.5 * top.phi_deg)))
+
+
+def crack_floor(
+    slope: SlopeParams,
+    soil: SoilParams,
+    layers: Optional[Sequence[SoilLayer]],
+    crack: Optional[TensionCrackParams],
+) -> float:
+    """Cota do fundo da trinca, em que a superfície termina; +inf se não houver trinca."""
+    if crack is None:
+        return math.inf
+    return slope.z_base + slope.height - crack_depth(slope, soil, layers, crack)
+
+
+def validate_crack(
+    slope: SlopeParams,
+    soil: SoilParams,
+    layers: Optional[Sequence[SoilLayer]],
+    crack: Optional[TensionCrackParams],
+    bedrock: Optional[BedrockParams] = None,
+    pore_pressure: Optional[PorePressureParams] = None,
+) -> None:
+    """Confere a trinca com o talude, o solo da crista, o limite inferior e a condição de água."""
+    if crack is None:
+        return
+    if pore_pressure is not None and pore_pressure.mode == "drawdown_staged":
+        raise ValueError("A trinca de tração não pode ser combinada com o rebaixamento em três estágios.")
+    depth = crack_depth(slope, soil, layers, crack)
+    if depth <= 0.0:
+        raise ValueError("O solo da crista não tem coesão: a profundidade calculada da trinca é nula. Informe um valor.")
+    if depth >= slope.height:
+        raise ValueError(
+            f"A trinca de tração ({depth:.2f} m) deve ser mais rasa que a altura do talude ({slope.height:g} m)."
+        )
+    if bedrock_elevation(slope.x_crest, bedrock) >= slope.z_base + slope.height - depth:
+        raise ValueError(f"A trinca de tração ({depth:.2f} m) atinge o limite inferior sob a crista. Reduza a profundidade.")
+
+
+def crack_warnings(
+    columns: Sequence[ColumnData],
+    slope: SlopeParams,
+    soil: SoilParams,
+    layers: Optional[Sequence[SoilLayer]],
+    crack: Optional[TensionCrackParams],
+) -> List[str]:
+    """Avisos sobre a trinca: se não corta a superfície ou se atravessa mais de uma camada."""
+    if crack is None:
+        return []
+    walls = [c for c in columns if c.at_crack]
+    if not walls:
+        return ["A trinca de tração não corta esta superfície e não altera o FS dela."]
+    floor = crack_floor(slope, soil, layers, crack)
+    ordered = _sorted_layers(soil, layers)
+    if len(ordered) > 1 and any(_strata_at(c.x, ordered)[1][0] > floor + LAYER_TOL for c in walls):
+        return [
+            "A trinca de tração atravessa mais de uma camada. A profundidade calculada usa só o solo da crista; "
+            "confira se ela vale para as camadas de baixo."
+        ]
+    return []
+
+
+def _add_crack_walls(
+    columns: List[ColumnData],
+    slope: SlopeParams,
+    surface: EllipsoidSurface,
+    bedrock: Optional[BedrockParams],
+    crack: TensionCrackParams,
+    floor: float,
+) -> None:
+    """Marca as colunas junto à trinca e soma a elas o empuxo da água, `0,5·gamma_w·h²` por metro em y.
+
+    A parede da trinca é a curva de nível da superfície na cota do fundo. A força é normal a ela, e a
+    componente em x, por metro de y, não depende da direção da parede em planta. A água age sobre a
+    cunha no sentido -x se a parede estiver do lado +x. As colunas devem ter bordas na parede.
+    """
+    rows = {}
+    for c in columns:
+        rows.setdefault(c.j, []).append(c)
+    tol = 1e-4 * slope.height
+    for row in rows.values():
+        row.sort(key=lambda c: c.x)
+        for k, c in enumerate(row):
+            for side, other in ((1.0, row[k + 1] if k + 1 < len(row) else None), (-1.0, row[k - 1] if k else None)):
+                edge = c.x + 0.5 * side * c.dx
+                if other is not None and abs(other.x - 0.5 * side * other.dx - edge) < 1e-3 * (c.dx + other.dx):
+                    continue  # há solo do outro lado
+                base = ellipsoid_base_elevation(edge, c.y, surface)
+                wall = terrain_elevation(edge, c.y, slope) - floor
+                if base is None or wall <= tol or abs(max(base, bedrock_elevation(edge, bedrock)) - floor) > tol:
+                    continue
+                c.at_crack = True
+                head = crack.water * wall
+                thrust = 0.5 * crack.gamma_water * head * head * c.dy
+                # Mesma base das outras parcelas: momento dividido pela distância do eixo à base
+                arm = c.arm if c.on_bedrock else math.hypot(edge - surface.x0, surface.z0 - floor)
+                c.crack_driving += side * thrust * (surface.z0 - floor - head / 3.0) / arm
+
+
 def _extra_loads(
     x: float,
     y: float,
@@ -663,15 +771,15 @@ def _cell_is_partially_cut(
 
 
 def _base_state(
-    x: float, y: float, slope: SlopeParams, ellipsoid: EllipsoidSurface, bedrock: BedrockParams,
-    band: Optional[Tuple[float, float]], ordered_layers: List[SoilLayer],
+    x: float, y: float, slope: SlopeParams, ellipsoid: EllipsoidSurface, bedrock: Optional[BedrockParams],
+    band: Optional[Tuple[float, float]], ordered_layers: List[SoilLayer], floor: float = math.inf,
 ) -> int:
-    """0: fora da cunha; -1: base no limite inferior; 1, 2...: base na superfície, nessa camada."""
+    """0: fora da cunha ou além da trinca; -1: base no limite inferior; 1, 2...: base na superfície, nessa camada."""
     base = ellipsoid_base_elevation(x, y, ellipsoid)
     if base is None or not _in_band(x, y, slope, band):
         return 0
     rock = bedrock_elevation(x, bedrock)
-    if terrain_elevation(x, y, slope) <= max(base, rock):
+    if terrain_elevation(x, y, slope) <= max(base, rock) or max(base, rock) >= floor:
         return 0
     if rock > base:
         return -1
@@ -719,6 +827,7 @@ def discretize_ellipsoid(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma cunha de ruptura elipsoidal em colunas prismáticas verticais.
 
@@ -727,7 +836,8 @@ def discretize_ellipsoid(
     comprimento finito centrada fora de y0 quebra a simetria.
 
     Com limite inferior, as colunas são divididas nas linhas de corte, de saída da cunha e de
-    mudança de camada na base, o que dispensa o refino de borda.
+    mudança de camada na base, o que dispensa o refino de borda. O mesmo vale com trinca de tração, com
+    a divisão também na parede dela.
     """
     if half and grid.ny % 2:
         raise ValueError("half=True exige ny par.")
@@ -736,6 +846,8 @@ def discretize_ellipsoid(
     validate_plan(slope, ellipsoid.y0)
     validate_bedrock(slope, bedrock)
     validate_loads(slope, kh, surcharge, kv)
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
+    floor = crack_floor(slope, soil, layers, crack)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = ellipsoid.x0 - ellipsoid.rx
     x_max = ellipsoid.x0 + ellipsoid.rx
@@ -759,21 +871,22 @@ def discretize_ellipsoid(
         if all(base is None or bedrock_elevation(x, bedrock) <= base for x, base in sections):
             bedrock = None
 
+    split = bedrock is not None or crack is not None
     ys = [y_min + (j + 0.5) * dy for j in range(grid.ny // 2 if half else grid.ny)]
     states = [0] * len(ys)  # estado da base na borda esquerda da célula, em cada linha
 
-    for i in range(grid.nx if bedrock is not None else 0):
+    for i in range(grid.nx if split else 0):
         x1, x2 = x_min + i * dx, x_min + (i + 1) * dx
         strata_at = {}
         for j, y in enumerate(ys):
 
             def state(x: float) -> int:
-                return _base_state(x, y, slope, ellipsoid, bedrock, band, ordered_layers)
+                return _base_state(x, y, slope, ellipsoid, bedrock, band, ordered_layers, floor)
 
             state1, states[j] = states[j], state(x2)
             parts = _split_at_transitions(x1, x2, state1, states[j], state)
             for x, width in parts:
-                if state1 == states[j] == 0 and state(x) == 0:
+                if (crack is not None or state1 == states[j] == 0) and state(x) == 0:
                     continue
                 if x not in strata_at:
                     strata_at[x] = _strata_at(x, ordered_layers)
@@ -786,7 +899,10 @@ def discretize_ellipsoid(
                     total_volume += col.volume
                     total_weight += col.weight
 
-    for i in range(grid.nx if bedrock is None else 0):
+    if crack is not None:
+        _add_crack_walls(columns, slope, ellipsoid, bedrock, crack, floor)
+
+    for i in range(0 if split else grid.nx):
         x = x_min + (i + 0.5) * dx
         column_strata = _strata_at(x, ordered_layers)  # não varia em y
         for j in range(grid.ny // 2 if half else grid.ny):
@@ -861,6 +977,7 @@ def discretize_sphere(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza a cunha de ruptura esférica em colunas prismáticas verticais."""
     return discretize_ellipsoid(
@@ -875,6 +992,7 @@ def discretize_sphere(
         surcharge=surcharge,
         kv=kv,
         bedrock=bedrock,
+        crack=crack,
     )
 
 
@@ -892,6 +1010,7 @@ def discretize_cylinder(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> Tuple[List[ColumnData], float, float]:
     """Discretiza uma superfície cilíndrica (caso 2D equivalente) para benchmark."""
     if slope.plan is not None:
@@ -899,19 +1018,36 @@ def discretize_cylinder(
     validate_loads(slope, kh, surcharge, kv)
     if surcharge is not None and surcharge.length is not None:
         raise ValueError("No caso 2D, a sobrecarga tem comprimento ilimitado em y.")
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
+    floor = crack_floor(slope, soil, layers, crack)
     ordered_layers = _sorted_layers(soil, layers)
     x_min = x0 - radius
     x_max = x0 + radius
     dx = (x_max - x_min) / nx
-    area_plan = dx * width_y
-    band = sliding_band(slope, EllipsoidSurface(x0, 0.0, z0, radius, radius, radius), bedrock)
+    surface = EllipsoidSurface(x0, 0.0, z0, radius, radius, radius)
+    band = sliding_band(slope, surface, bedrock)
 
     columns: List[ColumnData] = []
     total_volume = 0.0
     total_weight = 0.0
 
-    for i in range(nx):
-        x = x_min + (i + 0.5) * dx
+    cells = [(i, x_min + (i + 0.5) * dx, dx) for i in range(nx)]
+    if crack is not None:
+
+        def state(x: float) -> int:
+            return _base_state(x, 0.0, slope, surface, bedrock, band, ordered_layers, floor)
+
+        cells = [
+            (i, x, width)
+            for i, center, _ in cells
+            for x, width in _split_at_transitions(
+                center - 0.5 * dx, center + 0.5 * dx, state(center - 0.5 * dx), state(center + 0.5 * dx), state
+            )
+            if state(x) != 0
+        ]
+
+    for i, x, dx in cells:
+        area_plan = dx * width_y
         z_top = slope_elevation(x, slope)
         rx = x - x0
         rem = radius * radius - rx * rx
@@ -986,6 +1122,8 @@ def discretize_cylinder(
         total_volume += volume
         total_weight += weight
 
+    if crack is not None:
+        _add_crack_walls(columns, slope, surface, bedrock, crack, floor)
     return columns, total_volume, total_weight
 
 

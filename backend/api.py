@@ -23,16 +23,17 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    TensionCrackParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.13.0",
+    version="0.14.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
-        "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
+        "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, trinca de tração, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
         "payload didático e suporte CORS para frontend web)."
     ),
 )
@@ -113,6 +114,20 @@ BEDROCK_FIELD = Field(
 )
 
 
+class TensionCrackRequest(BaseModel):
+    depth: Optional[float] = Field(
+        None, gt=0, description="Profundidade a partir da crista [m]; omitida = 2c'/(gamma*raiz(Ka)) com o solo da crista"
+    )
+    water: float = Field(0.0, ge=0, le=1, description="Altura de água, em fração da profundidade (0 = seca, 1 = cheia)")
+    gamma_water: float = Field(9.81, gt=0, description="Peso específico da água [kN/m³]")
+
+
+CRACK_FIELD = Field(
+    None,
+    description="Trinca de tração vertical na crista: a superfície termina no fundo dela, e a água exerce empuxo na parede",
+)
+
+
 class PorePressureRequest(BaseModel):
     mode: Literal["none", "ru", "piezometric", "drawdown", "drawdown_staged"] = Field("none", description="Modelo de poropressão")
     ru: float = Field(0.0, ge=0.0, lt=1.0, description="Coeficiente ru constante")
@@ -176,6 +191,7 @@ class AnalyzeRequest(BaseModel):
     kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
+    tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
     critical_kh: bool = Field(False, description="Calcula também o kh que leva esta superfície a FS = 1")
     kv_ratio: float = KV_RATIO_FIELD
     include_didactic: bool = Field(False, description="Retorna payload didático completo por coluna")
@@ -219,6 +235,7 @@ class AnalyzeResponse(BaseModel):
     history: List[IterationOut]
     didactic: Optional[dict] = None
     stages: Optional[dict] = Field(None, description="FS de cada estágio (só em 'drawdown_staged')")
+    tension_crack: Optional[dict] = Field(None, description="Profundidade usada e cota do fundo da trinca")
     critical_seismic: Optional[CriticalSeismicOut] = Field(None, description="Só com critical_kh")
 
 
@@ -239,6 +256,7 @@ class SearchRequest(BaseModel):
     kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
+    tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
     max_iter: int = Field(100, ge=1)
@@ -270,6 +288,7 @@ class AutoSearchRequest(BaseModel):
     kv: float = KV_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
+    tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
     fs_init: float = Field(1.0, gt=0)
     tol: float = Field(1e-4, gt=0)
     max_iter: int = Field(100, ge=1)
@@ -368,6 +387,15 @@ def _to_domain_bedrock(b: Optional[BedrockRequest]) -> Optional[BedrockParams]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _to_domain_crack(c: Optional[TensionCrackRequest]) -> Optional[TensionCrackParams]:
+    if c is None:
+        return None
+    try:
+        return TensionCrackParams(**c.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _to_domain_layers(layers: Optional[List[SoilLayerRequest]]) -> Optional[List[SoilLayer]]:
     if not layers:
         return None
@@ -396,7 +424,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.13.0"}
+    return {"status": "ok", "version": "0.14.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -408,6 +436,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
     layers = _to_domain_layers(req.layers)
     surcharge = _to_domain_surcharge(req.surcharge)
     bedrock = _to_domain_bedrock(req.bedrock)
+    crack = _to_domain_crack(req.tension_crack)
     pp = _to_domain_pore_pressure(req.pore_pressure, slope)
 
     try:
@@ -436,6 +465,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 surcharge=surcharge,
                 kv=req.kv,
                 bedrock=bedrock,
+                crack=crack,
             )
         else:
             ellipsoid = EllipsoidSurface(
@@ -464,6 +494,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 surcharge=surcharge,
                 kv=req.kv,
                 bedrock=bedrock,
+                crack=crack,
             )
         critical = None
         if req.critical_kh:
@@ -471,6 +502,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 slope, soil, sphere if req.surface.type == "sphere" else ellipsoid, grid,
                 layers=layers, pore_pressure=pp, surcharge=surcharge, kv_ratio=req.kv_ratio,
                 bedrock=bedrock,
+                crack=crack,
             )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -489,6 +521,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
         history=[IterationOut(**vars(rec)) for rec in result.history],
         didactic=result.didactic,
         stages=result.stages,
+        tension_crack=result.tension_crack,
         critical_seismic=CriticalSeismicOut(**vars(critical)) if critical else None,
     )
 
@@ -502,6 +535,7 @@ def search(req: SearchRequest) -> SearchResponse:
     layers = _to_domain_layers(req.layers)
     surcharge = _to_domain_surcharge(req.surcharge)
     bedrock = _to_domain_bedrock(req.bedrock)
+    crack = _to_domain_crack(req.tension_crack)
     pp = _to_domain_pore_pressure(req.pore_pressure, slope)
     config = GridSearchConfig(
         x0_values=tuple(req.x0_values),
@@ -527,6 +561,7 @@ def search(req: SearchRequest) -> SearchResponse:
             surcharge=surcharge,
             kv=req.kv,
             bedrock=bedrock,
+            crack=crack,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -552,6 +587,7 @@ def search_auto(req: AutoSearchRequest) -> SearchResponse:
             surcharge=_to_domain_surcharge(req.surcharge),
             kv=req.kv,
             bedrock=_to_domain_bedrock(req.bedrock),
+            crack=_to_domain_crack(req.tension_crack),
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

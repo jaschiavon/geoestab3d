@@ -25,6 +25,7 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    TensionCrackParams,
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
@@ -82,6 +83,7 @@ def _common(req: dict) -> dict:
         "kv": 0.0 if req.get("kv") is None else req["kv"],
         "surcharge": _build(SurchargeParams, req["surcharge"]) if req.get("surcharge") else None,
         "bedrock": _build(BedrockParams, _points(req["bedrock"], "top_profile")) if req.get("bedrock") else None,
+        "crack": None if req.get("tension_crack") is None else _build(TensionCrackParams, req["tension_crack"]),
     }
 
 
@@ -118,7 +120,7 @@ def analyze(req: dict) -> dict:
 
     critical = None
     if req.get("critical_kh"):
-        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock")
+        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock", "crack")
         ratio = 0.0 if req.get("kv_ratio") is None else req["kv_ratio"]
         critical = vars(solve_critical_kh(surface=shape, kv_ratio=ratio, **{k: kwargs[k] for k in names}))
 
@@ -136,6 +138,7 @@ def analyze(req: dict) -> dict:
         "history": [vars(rec) for rec in res.history],
         "didactic": res.didactic,
         "stages": res.stages,
+        "tension_crack": res.tension_crack,
         "critical_seismic": critical,
     }
 

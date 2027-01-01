@@ -8,10 +8,13 @@ from typing import List, Optional, Sequence
 from backend.drawdown import solve_staged, stage_levels, validate_staged
 from backend.geometry import (
     SEPARATE_MASS_WARNING,
+    crack_depth,
+    crack_warnings,
     discretize_ellipsoid,
     discretize_sphere,
     layer_warnings,
     sliding_band,
+    validate_crack,
 )
 from backend.models import (
     BedrockParams,
@@ -27,6 +30,7 @@ from backend.models import (
     SoilParams,
     SphereSurface,
     SurchargeParams,
+    TensionCrackParams,
     check_kv_ratio,
 )
 
@@ -36,9 +40,9 @@ class Bishop3DError(ValueError):
 
 
 def _driving_term(col: ColumnData) -> float:
-    """Parcela solicitante da coluna (a multiplicar pelo braço), incluindo água acima do terreno, sobrecarga e sismo."""
+    """Parcela solicitante da coluna (a multiplicar pelo braço), com água externa, sobrecarga, sismo e água na trinca."""
     vertical = col.weight + col.water_load + col.surcharge_load + col.seismic_vertical
-    return vertical * col.sin_alpha_x - col.water_resisting + col.seismic_driving
+    return vertical * col.sin_alpha_x - col.water_resisting + col.seismic_driving + col.crack_driving
 
 
 def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[SurchargeParams]) -> List[str]:
@@ -78,12 +82,13 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
             "fs_formula": "FS = sum(R_i * b_i) / sum(D_i * b_i)",
             "moment_arm": "b_i = raio da seção da superfície na posição y da coluna (braço em relação ao eixo de rotação); no limite inferior, b_i = (z0 - z_base_i) / cos(alpha_x_i)",
             "resisting_term": "R_i = [c'_i * (A_i * cos(theta_i)) + (W_i + Pw_i + Q_i + V_i - u_i * A_i * cos(theta_i)) * tan(phi'_i)] / m_alpha_i",
-            "driving_term": "D_i = (W_i + Pw_i + Q_i + V_i) * sin(alpha_x_i) - Hw_i + S_i",
+            "driving_term": "D_i = (W_i + Pw_i + Q_i + V_i) * sin(alpha_x_i) - Hw_i + S_i + T_i",
             "m_alpha": "m_alpha_i = cos(theta_i) + [sin(alpha_x_i) * tan(phi'_i)] / FS",
             "external_water": "Pw_i = peso da água acima do terreno; Hw_i = empuxo horizontal dessa água (ambos zero sem água externa)",
             "surcharge": "Q_i = sobrecarga da crista sobre a coluna (zero fora da área carregada)",
             "seismic": "S_i = kh * [W_i * (z0 - z_cg_i) + Q_i * (z0 - z_top_i)] / r_i, com r_i = distância do eixo à base da coluna (zero sem sismo)",
             "seismic_vertical": "V_i = kv * (W_i + Q_i), positivo para baixo (zero sem sismo vertical)",
+            "tension_crack": "T_i = E_i * (z0 - z_E) / r_i, com E_i = empuxo da água da trinca, a 1/3 da altura de água, e r_i = distância do eixo ao fundo da trinca (zero longe dela ou com trinca seca)",
         },
         "summary": {
             "fs": result.fs,
@@ -123,6 +128,8 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 "surcharge_load": c.surcharge_load,
                 "seismic_driving": c.seismic_driving,
                 "seismic_vertical": c.seismic_vertical,
+                "crack_driving": c.crack_driving,
+                "at_crack": c.at_crack,
                 "z_cg": c.z_cg,
                 "base_area": c.base_area,
                 "alpha_x_deg": c.alpha_x_deg,
@@ -329,6 +336,19 @@ def solve_surface_columns(
     return result
 
 
+def crack_summary(
+    slope: SlopeParams,
+    soil: SoilParams,
+    layers: Optional[Sequence[SoilLayer]],
+    crack: Optional[TensionCrackParams],
+) -> Optional[dict]:
+    """Profundidade usada e cota do fundo da trinca."""
+    if crack is None:
+        return None
+    depth = crack_depth(slope, soil, layers, crack)
+    return {"depth": depth, "z_bottom": slope.z_base + slope.height - depth, "automatic": crack.depth is None}
+
+
 def solve_bishop_3d(
     slope: SlopeParams,
     soil: SoilParams,
@@ -348,12 +368,14 @@ def solve_bishop_3d(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície esférica via Bishop 3D."""
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
         lambda pore: discretize_sphere(
             slope, soil, sphere, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv,
-            bedrock=bedrock,
+            bedrock=bedrock, crack=crack,
         ),
         slope=slope,
         soil=soil,
@@ -376,6 +398,8 @@ def solve_bishop_3d(
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     result.warnings += bedrock_warnings(columns, bedrock)
+    result.warnings += crack_warnings(columns, slope, soil, layers, crack)
+    result.tension_crack = crack_summary(slope, soil, layers, crack)
     if sliding_band(slope, EllipsoidSurface.from_sphere(sphere), bedrock) is not None:
         result.warnings.append(SEPARATE_MASS_WARNING)
     return result
@@ -400,12 +424,14 @@ def solve_bishop_3d_ellipsoid(
     surcharge: Optional[SurchargeParams] = None,
     kv: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
+    validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
         lambda pore: discretize_ellipsoid(
             slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore, kh=kh, surcharge=surcharge, kv=kv,
-            bedrock=bedrock,
+            bedrock=bedrock, crack=crack,
         ),
         slope=slope,
         soil=soil,
@@ -428,6 +454,8 @@ def solve_bishop_3d_ellipsoid(
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
     result.warnings += bedrock_warnings(columns, bedrock)
+    result.warnings += crack_warnings(columns, slope, soil, layers, crack)
+    result.tension_crack = crack_summary(slope, soil, layers, crack)
     if sliding_band(slope, ellipsoid, bedrock) is not None:
         result.warnings.append(SEPARATE_MASS_WARNING)
     return result
@@ -457,7 +485,7 @@ def critical_kh_value(
         area_plan = col.base_area * col.cos_theta
         vertical = col.weight + col.water_load + col.surcharge_load
         resisting += col.arm * (cohesion * area_plan + (vertical - col.pore_pressure * area_plan) * tan_phi) / m_alpha
-        driving += col.arm * (vertical * col.sin_alpha_x - col.water_resisting)
+        driving += col.arm * (vertical * col.sin_alpha_x - col.water_resisting + col.crack_driving)
         inertia = kv_ratio * (col.weight + col.surcharge_load)
         rate += col.arm * (col.seismic_driving / KH_REF + inertia * (col.sin_alpha_x - tan_phi / m_alpha))
     if driving <= 0.0 or rate <= 0.0:
@@ -479,6 +507,7 @@ def solve_critical_kh(
     surcharge: Optional[SurchargeParams] = None,
     kv_ratio: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
+    crack: Optional[TensionCrackParams] = None,
 ) -> CriticalSeismic:
     """Coeficiente sísmico horizontal crítico de uma superfície (Bishop 3D, FS = 1)."""
     check_kv_ratio(kv_ratio)
@@ -486,7 +515,7 @@ def solve_critical_kh(
     ellipsoid = EllipsoidSurface.from_sphere(surface) if isinstance(surface, SphereSurface) else surface
     columns, _, _ = discretize_ellipsoid(
         slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=KH_REF, surcharge=surcharge,
-        bedrock=bedrock,
+        bedrock=bedrock, crack=crack,
     )
     if not columns:
         raise Bishop3DError("Nenhuma coluna ativa encontrada na interseção da superfície com o talude.")

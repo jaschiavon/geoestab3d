@@ -66,17 +66,23 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **13.3** `kh` crítico (FS = 1), de uma superfície e na busca (implementada).
   * **13.4** Site (painel e resultados), arquivo JSON (formato 7) e relatório (implementada).
   * **13.5** Roteiro 18 (Loukidis et al., 2003) e documentos (implementada).
-* **Etapa 14 (`etapa-14`) — Implementada, aguardando a incorporação à `main`:** Camada fraca ou topo rochoso cortando a superfície.
+* **Etapa 14 (`etapa-14`) — Concluída:** Camada fraca ou topo rochoso cortando a superfície.
   * **14.1** Correção do braço de momento no FS 3D (implementada).
   * **14.2** Corte da superfície por um limite inferior, horizontal ou por pontos, no núcleo (implementada).
   * **14.3** Buscas, API e cálculo no navegador (implementada).
   * **14.4** Site (painel e cena 3D), arquivo JSON (formato 8) e relatório (implementada).
   * **14.5** Roteiro 19 (Fredlund e Krahn, 1977; Lam e Fredlund, 1993) e documentos (implementada).
+* **Etapa 15 (`etapa-15`) — Em andamento:** Trinca de tração na crista.
+  * **15.1** Trinca vertical, seca ou com água, no núcleo (implementada).
+  * **15.2** Buscas, API e cálculo no navegador (implementada).
+  * **15.3** Site (painel e cena 3D), arquivo JSON (formato 9) e relatório.
+  * **15.4** Roteiro 20 (ACADS 1(b)) e documentos.
 
 ## Etapas futuras
-Opções levantadas nas Etapas 12 a 14, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 a 15, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
 | Proporção `ry/rx` contínua na busca | Só cinco proporções testadas | Baixo: em sete casos testados na Etapa 14, 1% em um, 0,3% em outro e nulo nos demais | Baixa; a busca pode ficar mais lenta | Cheng et al. (2015), já usado na Etapa 10. Serve para o FS; não informa centro nem raios |
-| Direção de deslizamento e giro em planta | Carga descentrada e ruptura assimétrica, inclusive em um dos lados de um canto | Alto em casos assimétricos | Alta; exige outra formulação | Cheng e Yip (2007), consultado na Etapa 14: traz a formulação e seis exemplos. Falta conferir, nas figuras, se a geometria dos exemplos 2 (corte vertical, esfera) e 5 (sismo transversal) está completa. O manual do GeoStudio (item 3.8) tem um caso com Bishop, mas sem o centro e os raios da superfície |
+| Direção de deslizamento e giro em planta | Carga descentrada e ruptura assimétrica, inclusive em um dos lados de um canto | Alto em casos assimétricos | Alta; exige outra formulação | **Nenhuma adequada até agora.** Cheng e Yip (2007) traz a formulação e seis exemplos; falta conferir, nas figuras, a geometria dos exemplos 2 (corte vertical, esfera) e 5 (sismo transversal). Manual do GeoStudio: os itens 3.6 (canto de aterro, com esfera dada) e 3.8 não têm as dimensões do talude. Tese com sismo transversal (scispace.com, *Three dimensional slope stability analysis and failure mechanism*, item 4.4): geometria, solo, FS e direção, mas não a superfície; quase sem carga transversal, o FS é 0,81, contra 0,895 na busca do GeoLEM3D. Wan et al. (2018, *Math. Probl. Eng.*, 2381370), Spencer 3D com direção: não foi possível abrir; conferir primeiro |
+| Método de Spencer em 3D | FS subestimado com limite inferior acima de 15° e aproximado em elipsoide com `rx ≠ rz` | Médio: 6% a 14% com rocha íngreme; pequeno nos demais casos | Alta | Manual do GeoStudio, item 3.9 (esfera de 80 ft em Fredlund e Krahn): Spencer de 1,660 a 1,713 e Bishop de 1,62 a 1,67, próximos demais para testar o ganho; a cota da camada só está em figura. Não foi encontrado caso publicado com rocha íngreme que o programa aceite |
