@@ -861,7 +861,7 @@ def _search_surface(
         if bedrock is not None or crack is not None:
             point = _minimize_simplex(evaluate, point, scan, limits)
         found = cached(_rounded(slope, config, y0, point, bedrock), final_cells)
-        if found is not None:
+        if found is not None and all(found is not other for other, _ in finals):  # dois refinos podem chegar à mesma superfície
             finals.append((found, point))
     if not finals:
         raise Bishop3DError(

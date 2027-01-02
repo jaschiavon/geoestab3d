@@ -97,7 +97,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **19.1** Refino entre as superfícies que vão do pé à crista (implementada).
   * **19.2** Malha mais fina na busca do `kh` crítico (implementada).
   * **19.3** Comparação com Michalowski e Martel (2011) e com uma otimização à parte em 100 casos (implementada).
-  * **19.4** Site, roteiro com talude de 60° e documentos.
+  * **19.4** Site, Roteiro 24 (talude de 60°) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 19, a fazer por decisão do usuário. A ordem não está definida.

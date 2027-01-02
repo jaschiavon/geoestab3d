@@ -340,6 +340,20 @@
         "grid": {"nx": 62, "ny": 50, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 1.028841, "iterations": 5, "n_active_columns": 1346, "total_volume": 12168.527}
+    },
+    {
+      "id": 24,
+      "titulo": "Talude íngreme com sismo: kh crítico e busca",
+      "objetivo": "Encontrar o menor kh crítico de um talude de 60° e comparar o FS com um ábaco 3D publicado.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 60, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 20, "phi_deg": 20, "unit_weight": 18},
+        "kh": 0.15,
+        "critical": {"kv_ratio": 0},
+        "surface": {"type": "sphere", "x0": -4.47, "y0": 0, "z0": 16.64, "radius": 17.23},
+        "grid": {"nx": 80, "ny": 58, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 1.055548, "iterations": 6, "n_active_columns": 802, "total_volume": 665.483}
     }
   ],
   "busca": {

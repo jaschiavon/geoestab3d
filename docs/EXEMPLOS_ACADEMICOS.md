@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte e três roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e quatro roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -959,3 +959,58 @@ A validação do método, com o caso publicado de Loukidis et al. (2003), está 
 
 ### Referências
 * Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel inter-slice forces. *Géotechnique*, 17(1), 11–26. O artigo não foi consultado no original; confira-o antes de citá-lo.
+
+---
+
+## Exemplo 24 — Talude íngreme com sismo: kh crítico e busca
+
+**Objetivo:** encontrar o menor kh crítico de um talude de 60° e comparar o FS com um ábaco 3D publicado.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 60°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 20 kPa; φ' = 20°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.15 |
+| kh crítico | Calcular, com kv/kh = 0 |
+| Superfície | Esfera: centro (-4.47; 0; 16.64) m; R = 17.23 m |
+| Malha | 80 × 58, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.0555** (6 iterações; 802 colunas ativas; volume 665.5 m³)
+
+Sem sismo, FS = 1.2680 na mesma superfície. O `kh` crítico dela é 0.1972.
+
+O site avisa que há massas separadas: a superfície aflora no pé e volta a passar sob o terreno, à frente dele. Só a massa do talude entra no cálculo.
+
+### Por que a busca importa
+| Superfície | Centro (x; z) e R, em m | FS sem sismo | kh crítico |
+| :--- | :--- | :---: | :---: |
+| Sai na face, logo acima do pé | (-1.3; 12.31); 12.31 | 1.2736 | 0.2191 |
+| Aflora no pé (exemplo) | (-4.47; 16.64); 17.23 | 1.2680 | 0.1972 |
+
+* As duas têm quase o mesmo FS sem sismo, mas o `kh` crítico da primeira é cerca de 11% maior. Adotá-la seria contra a segurança.
+* Até a versão 0.21.1, a busca do menor `kh` crítico no site parava perto da primeira.
+* Com o FS, a diferença é menor. Em talude íngreme, confira sempre a busca com outras superfícies pelo pé.
+
+### Comparação com a literatura
+Michalowski e Martel (2011) usam análise limite em 3D, com a largura da ruptura limitada a B.
+
+| Caso | B/H | Publicado | GeoLEM3D, busca sem limite de largura | Largura da cunha |
+| :--- | :---: | :---: | :---: | :---: |
+| Este talude, kh = 0,2 | 2 | 0.98 (ábaco, leitura aproximada) | 0.999 | 2,15·H |
+| 45°, H = 15 m, c' = 40 kPa, φ' = 20°, γ = 18 kN/m³, kh = 0,2 | 2 | 1.42 | 1.386 | 2,86·H |
+
+* O site não limita a largura. Com ela fixada em 2·H, o que só os testes do programa fazem, o caso de 45° dá 1.42.
+* Quanto mais estreita a ruptura, maior o FS, porque as laterais resistem mais.
+
+### Atividade
+1. Use **Buscar menor kh crítico**: kh = 0.195. Clique em **Aplicar**. A malha fica mais fina que a do exemplo; por que o `kh` muda um pouco?
+2. Informe a primeira superfície da tabela, com a malha do exemplo, e confira o `kh` crítico.
+3. Volte ao exemplo, informe `kh = 0.2` e use a busca do FS: FS = 0.9990. Com `kh = 0.15`, FS = 1.0551.
+4. Mude o método para **Spencer** e busque o menor `kh` crítico: kh = 0.194. Por que os dois métodos quase coincidem aqui, ao contrário do Exemplo 23?
+5. Monte o caso de 45° da tabela e use a busca do FS: FS = 1.3860. O projeto é uma escavação com 30 m de largura. O valor do site é a favor ou contra a segurança?
+
+### Referências
+* Michalowski, R. L.; Martel, T. (2011). Stability charts for 3D failures of steep slopes subjected to seismic excitation. *Journal of Geotechnical and Geoenvironmental Engineering*, 137(2), 183–189.
