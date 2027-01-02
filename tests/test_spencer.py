@@ -13,7 +13,6 @@ from backend.api import app
 from backend.browser import run_json
 from backend.geometry import discretize_cylinder
 from backend.models import (
-    AutoSearchConfig,
     BedrockParams,
     DirectionParams,
     EllipsoidSurface,
@@ -325,13 +324,11 @@ def test_combinacoes_recusadas(what):
         auto_search_critical_surface(*A, method="spencer", **REFUSED[what])
 
 
-def test_recusa_tres_estagios_kh_critico_e_metodo_desconhecido():
+def test_recusa_tres_estagios_e_metodo_desconhecido():
     staged = PorePressureParams("drawdown_staged", z_water=6.0, z_drawdown=1.0)
     soil = SoilParams(15.0, 25.0, 18.0, c_r=20.0, phi_r_deg=15.0)
     with pytest.raises(ValueError, match="três estágios"):
         solve_bishop_3d(A[0], soil, SphereSurface(1, 0, 16, 18.5), pore_pressure=staged, method="spencer")
-    with pytest.raises(ValueError, match="kh crítico"):
-        auto_search_critical_surface(*A, config=AutoSearchConfig(objective="kh"), method="spencer")
     with pytest.raises(ValueError, match="Método desconhecido"):
         solve_bishop_3d(*A, SphereSurface(1, 0, 16, 18.5), method="janbu")
 
@@ -400,14 +397,14 @@ def test_api_e_navegador_iguais():
 
 
 def test_erros_na_api_e_no_navegador():
-    request = {**ANALYZE, "critical_kh": True}
+    request = {**ANALYZE, "kh_angle_deg": 30}
     assert client.post("/analyze", json=request).status_code == 422
-    assert "kh crítico" in json.loads(run_json("analyze", json.dumps(request)))["error"]
+    assert "sismo oblíquo" in json.loads(run_json("analyze", json.dumps(request)))["error"]
     request = {**ANALYZE, "method": "janbu"}
     assert client.post("/analyze", json=request).status_code == 422
     assert "Método desconhecido" in json.loads(run_json("analyze", json.dumps(request)))["error"]
 
 
 def test_versao():
-    assert client.get("/health").json()["version"] == "0.16.0"
+    assert client.get("/health").json()["version"] == "0.17.0"
     assert '"spencer.py": spencerPy' in (Path(__file__).parents[1] / "frontend/src/engine/worker.ts").read_text(encoding="utf-8")
