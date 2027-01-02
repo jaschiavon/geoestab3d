@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 17** — método de Spencer em 3D. As 17.1 e 17.2 estão implementadas; faltam as 17.3 e 17.4.
+* **Etapa atual:** **Etapa 17** — método de Spencer em 3D. As 17.1 e 17.2 (PR #28) estão na `main`; as 17.3 e 17.4 estão implementadas, e falta incorporar o PR e conferir o site em produção.
 * **Última etapa concluída:** Etapa 16 (PRs #26 e #27, tag `etapa-16` no commit `9eca5cc`); site `0.19.0` conferido em produção pelo usuário.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.19.0`, núcleo/API `0.16.0`.
+* **Versão:** frontend `0.20.0`, núcleo/API `0.16.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -23,12 +23,12 @@
 * **Camada fraca ou topo rochoso (`D037`, `D038`):** limite inferior horizontal ou por pontos, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
 * **Trinca de tração (`D039` a `D041`):** vertical, seca ou com água, com profundidade informada ou calculada, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório.
 * **Direção de deslizamento (`D042` a `D044`):** sismo em qualquer direção em planta e direção única de deslizamento, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, com comparação com o sismo no sentido da descida.
-* **Método de Spencer (`D045`, `D046`):** equilíbrio de forças e de momentos, como opção ao de Bishop, no cálculo, nas buscas e na API. Ainda não está no painel do site.
-* **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`, `D044`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
+* **Método de Spencer (`D045` a `D047`):** equilíbrio de forças e de momentos, como opção ao de Bishop, no cálculo, nas buscas, na API, no painel, no arquivo e no relatório, com os dois FS lado a lado.
+* **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`, `D044`, `D047`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
 * **API FastAPI (`backend/api.py`):** opcional, para uso local ou em servidor próprio.
-* **Roteiros e exemplos (`D015`):** 21 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
+* **Roteiros e exemplos (`D015`):** 22 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2027-01-01)
@@ -42,7 +42,7 @@
 * Sem sismo oblíquo: 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
 * Sem trinca: 108 análises, com valores por coluna, e 17 buscas idênticas às da tag `etapa-14`.
 * Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
-* `pytest`: 637 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 641 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -65,6 +65,7 @@
 * Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4775`.
 * Tempo da busca no talude padrão: cerca de 4 s no Chrome. No Python local, 1,5 s (antes, 0,02 s, com 27 superfícies).
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.156` (Zhang, 1988: `2.122`).
+* Chrome (build local, versão `0.20.0`): os 20 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.19.0 abrem com o mesmo FS. Conferidos: os dois métodos, busca com Spencer (cerca de 7 s no Exemplo 1 e 28 s no 22), **Aplicar**, aba **Didático**, `kh` crítico, mensagens de combinação recusada e de falta de solução, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
 * Chromium (build local, versão `0.19.0`): os 19 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.18.0 abrem com o mesmo FS. Conferidos: sismo oblíquo para os dois lados, carga descentrada com a direção calculada, `kh` crítico, busca oblíqua (cerca de 13 s), **Aplicar**, aba **Didático**, mensagem de combinação recusada, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
 * Chrome (build local, versão `0.18.0`): os 18 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.17.0 abrem com o mesmo FS. Conferidos: trinca seca, com água, com profundidade calculada e informada, arco em planta, mensagem de erro, busca com trinca (cerca de 16 s), **Aplicar**, aba **Didático**, salvar e abrir, e relatório. Layout sem rolagem lateral de 380 a 1366 px.
 * Chrome (build local, versão `0.17.0`): os 17 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.16.0 abrem com o mesmo FS. Conferidos: limite horizontal e por pontos, arco em planta, busca com limite (cerca de 12 s), **Aplicar**, salvar e abrir, e relatório. Layout sem rolagem lateral de 380 a 1366 px.
@@ -76,7 +77,7 @@
 * Tempo da busca com as cinco proporções no caso de Cheng: 22 s no Chrome.
 * Chrome (build local, versão `0.11.0`): os 11 exemplos do seletor retornam o FS esperado. As 8 análises da versão 0.9.0 e 12 das 13 da 0.10.0 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Troca de ordem das camadas, busca, salvar e abrir, e relatório conferidos com camadas inclinadas.
 * Chrome (build local, versão `0.10.0`): os 9 exemplos do seletor retornam o FS esperado; 8 análises salvas pela versão 0.9.0 abrem com o mesmo FS; combinação de rebaixamento, camadas, sismo e sobrecarga conferida na tela e no relatório.
-* Arquivo JSON, relatório e faixas das camadas na cena: 50 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
+* Arquivo JSON, relatório e faixas das camadas na cena: 54 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
 * Relatório: PDF em A4 conferido com rebaixamento, camadas, nível d'água por pontos e busca; prévia conferida em 380 px e sem WebGL.
 * Layout conferido em 380, 620, 768, 1024 e 1366 px e sem WebGL.
 * Site em produção (versão `0.6.0`): caso seco `50×50` com `FS = 1.6441` e 972 colunas.
@@ -104,10 +105,10 @@
 * Elipsoide com `rx ≠ rz`: não há eixo de rotação, e o FS de Bishop é aproximado (`D035`). Em seis buscas, ficou a até 1,1% do de Spencer.
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 * Limite inferior (`D037`): sem variação em y, horizontal nos taludes em canto ou arco e, acima de 15° de inclinação, com FS de Bishop subestimado (8% a 20° e 32% a 30°, no caso da `D046`).
-* Método de Spencer (`D046`): não combina com sismo oblíquo, direção calculada, três estágios nem `kh` crítico. Pode não ter solução em talude íngreme com solo coesivo; nesse caso, é preciso incluir uma trinca de tração. Não foi encontrado caso 3D publicado com base íngreme.
+* Método de Spencer (`D046`): não combina com sismo oblíquo, direção calculada, três estágios nem `kh` crítico. Pode não ter solução em talude íngreme com solo coesivo; nesse caso, é preciso incluir uma trinca de tração. Não foi encontrado caso 3D publicado com base íngreme. Com camada fraca íngreme, o FS da busca variou até 0,2% entre o navegador e o Python local.
 * Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. A profundidade calculada pode não ser a mais desfavorável: no ACADS 1(b), em 3D e com trinca seca, o menor FS ocorre entre 2 e 3 m, e não a 3,8 m. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 17.1 e 17.2, após aprovação do usuário.
-* Implementar as 17.3 e 17.4: escolha do método no site, arquivo JSON (formato 11), relatório e Roteiro 22.
+* Incorporar à `main` o PR das subetapas 17.3 e 17.4, após aprovação do usuário, e conferir o site `0.20.0` em produção.
+* Criar a tag `etapa-17` e definir, em nova sessão, o escopo da Etapa 18.
 * As demais opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

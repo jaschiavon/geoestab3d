@@ -35,6 +35,7 @@ import type {
   CriticalSeismic,
   DrawdownComparison,
   GridParams,
+  Method,
   PorePressureParams,
   SceneVisibility,
   SearchOptions,
@@ -62,8 +63,9 @@ const searchKey = (req: SearchRequest) =>
 const savedResult = ({ result, drawdown, seismic, critical }: CaseRun): SavedResult => ({
   fs: result.fs,
   fs_antes: drawdown?.fs_initial,
-  fs_sem_sismo: seismic?.fs_static,
+  fs_sem_sismo: seismic?.fs_static ?? undefined,
   kh_critico: critical?.kh ?? undefined,
+  fs_bishop: result.fs_bishop ?? undefined,
 });
 
 export const App: React.FC = () => {
@@ -136,6 +138,8 @@ export const App: React.FC = () => {
   const [bedrock, setBedrock] = useState<BedrockParams | null>(null);
   const [crack, setCrack] = useState<TensionCrackParams | null>(null);
 
+  const [method, setMethod] = useState<Method>("bishop");
+
   const [surface, setSurface] = useState<SurfaceParams>({
     type: "sphere",
     x0: 2,
@@ -199,6 +203,7 @@ export const App: React.FC = () => {
     surcharge: surcharge ?? undefined,
     bedrock: bedrock ?? undefined,
     tension_crack: crack ?? undefined,
+    method,
   });
   const example = findExample(inputs);
   /** O resultado na tela corresponde às entradas atuais? */
@@ -260,6 +265,7 @@ export const App: React.FC = () => {
     kv: undefined,
     kh_angle_deg: undefined,
     sliding_direction: undefined,
+    method: undefined, // o kh crítico é pelo método de Bishop
     search: { ...searchPayload.search, objective: "kh", kv_ratio: criticalRatio ?? 0 },
   };
 
@@ -310,6 +316,7 @@ export const App: React.FC = () => {
     setSurcharge(entradas.surcharge ?? null);
     setBedrock(entradas.bedrock ?? null);
     setCrack(entradas.tension_crack ?? null);
+    setMethod(entradas.method ?? "bishop");
     setSurface(entradas.surface);
     setGrid(entradas.grid);
     setSearchLimits(limits);
@@ -424,7 +431,7 @@ export const App: React.FC = () => {
       <header className="topbar">
         <div className="brand">
           <strong>GeoLEM3D</strong>
-          <span>Estabilidade de taludes 3D • Bishop 3D Simplificado</span>
+          <span>Estabilidade de taludes 3D • Bishop e Spencer</span>
         </div>
         <div className={`status-pill ${status.cls}`}>{status.text}</div>
         <nav className="panel-toggles" aria-label="Painéis">
@@ -483,6 +490,8 @@ export const App: React.FC = () => {
           onBedrockChange={setBedrock}
           crack={crack}
           onCrackChange={setCrack}
+          method={method}
+          onMethodChange={setMethod}
           surface={surface}
           onSurfaceChange={setSurface}
           grid={grid}

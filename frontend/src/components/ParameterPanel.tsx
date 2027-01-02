@@ -6,6 +6,7 @@ import { EXAMPLES, type Example } from "../examples";
 import type {
   BedrockParams,
   GridParams,
+  Method,
   PlanShape,
   PorePressureParams,
   SearchLimits,
@@ -59,6 +60,8 @@ interface ParameterPanelProps {
   /** null = sem trinca de tração. */
   crack: TensionCrackParams | null;
   onCrackChange: (val: TensionCrackParams | null) => void;
+  method: Method;
+  onMethodChange: (val: Method) => void;
   surface: SurfaceParams;
   onSurfaceChange: (val: SurfaceParams) => void;
   grid: GridParams;
@@ -143,6 +146,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
   onBedrockChange,
   crack,
   onCrackChange,
+  method,
+  onMethodChange,
   surface,
   onSurfaceChange,
   grid,
@@ -754,7 +759,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               <input type="number" step="0.1" min="0" max="1" value={criticalRatio} onChange={(e) => onCriticalRatioChange(Math.abs(num(e)))} />
             </label>
             <p className="example-note">
-              Não depende do kh informado acima e supõe o sismo no sentido da descida. Com kv/kh maior que 0, vale o sentido mais desfavorável.
+              {method === "spencer" && "Sempre pelo método de Bishop. "}Não depende do kh informado acima e supõe o sismo no sentido da descida. Com kv/kh maior que 0, vale o sentido mais desfavorável.
             </p>
           </>
         )}
@@ -890,6 +895,22 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </label>
           </div>
         )}
+      </div>
+
+      <div className="panel-section">
+        <h3>Método de cálculo</h3>
+        <label className="field">
+          <span>Método</span>
+          <select value={method} onChange={(e) => onMethodChange(e.target.value as Method)}>
+            <option value="bishop">Bishop simplificado</option>
+            <option value="spencer">Spencer</option>
+          </select>
+        </label>
+        <p className="example-note">
+          {method === "bishop"
+            ? "Equilíbrio de momentos. Com camada fraca ou rocha com mais de 15° de inclinação, tende a subestimar o FS: compare com o de Spencer."
+            : "Equilíbrio de forças e de momentos, com o FS de Bishop ao lado. Não combina com sismo oblíquo, direção de deslizamento calculada nem três estágios. Em talude íngreme ou solo coesivo, pode não ter solução sem trinca de tração."}
+        </p>
       </div>
 
       <div className="panel-section">

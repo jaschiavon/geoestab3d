@@ -2,6 +2,7 @@ import data from "./roteiros.json";
 import type {
   BedrockParams,
   GridParams,
+  Method,
   PorePressureParams,
   SlopeParams,
   SoilLayer,
@@ -32,6 +33,8 @@ export interface CaseInputs {
   bedrock?: BedrockParams;
   /** Ausente = a superfície vai até o terreno. */
   tension_crack?: TensionCrackParams;
+  /** Ausente = Bishop simplificado. */
+  method?: Method;
   surface: SurfaceParams;
   grid: GridParams;
 }
@@ -48,7 +51,7 @@ export interface Example {
 export const EXAMPLES = data.exemplos as Example[];
 
 /** Só o que influencia o FS, para reconhecer se a tela ainda corresponde a um exemplo. */
-function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, kv, kh_angle_deg, sliding_direction, surcharge: q, bedrock, tension_crack: crack, surface, grid }: CaseInputs): string {
+function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, kv, kh_angle_deg, sliding_direction, surcharge: q, bedrock, tension_crack: crack, method, surface, grid }: CaseInputs): string {
   const { x0, y0, z0 } = surface;
   const staged = pore?.mode === "drawdown_staged";
   const envelope = (s: SoilParams | SoilLayer) => (staged && s.c_r != null ? [s.c_r, s.phi_r_deg] : null);
@@ -68,6 +71,7 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, kv, kh_angl
     q?.q ? [q.q, q.x_start, q.x_end, q.length != null ? [q.y_center ?? 0, q.length] : null] : null,
     bedrock ? (bedrock.top_profile ?? bedrock.z_top) : null,
     crack ? [crack.depth ?? null, crack.water] : null,
+    method ?? "bishop",
     surface.type === "sphere"
       ? [x0, y0, z0, surface.radius]
       : [x0, y0, z0, surface.rx, surface.ry, surface.rz],

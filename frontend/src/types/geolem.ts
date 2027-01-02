@@ -95,6 +95,9 @@ export interface GridParams {
   refine_subdiv: number;
 }
 
+/** Ausente = Bishop simplificado. */
+export type Method = "bishop" | "spencer";
+
 export type SurfaceType = "sphere" | "ellipsoid";
 
 export interface SurfaceParams {
@@ -123,6 +126,7 @@ export interface AnalyzeRequest {
   kh_angle_deg?: number;
   /** Calcula a direção de deslizamento também sem sismo oblíquo. */
   sliding_direction?: boolean;
+  method?: Method;
   /** Pede também o kh que leva a FS = 1, com kv = kv_ratio · kh. */
   critical_kh?: boolean;
   kv_ratio?: number;
@@ -218,6 +222,8 @@ export interface DidacticColumn {
   shear_resistance?: number;
   /** Só no rebaixamento em três estágios. */
   staged?: StagedColumn;
+  /** Só no método de Spencer: normal total, parcela horizontal da força entre colunas e força horizontal externa [kN]. */
+  spencer?: { normal: number; side_force: number; horizontal_load: number };
 }
 
 export interface DidacticPayload {
@@ -242,6 +248,11 @@ export interface AnalyzeResponse {
   didactic?: DidacticPayload | null;
   /** Direção de deslizamento em planta, de -x para +y [graus]; null se não foi calculada. */
   direction_deg?: number | null;
+  method?: Method;
+  /** FS de Bishop da mesma superfície; só com Spencer. */
+  fs_bishop?: number | null;
+  /** Inclinação das forças entre colunas [graus]; só com Spencer. */
+  side_force_deg?: number | null;
   /** Só no rebaixamento em três estágios. */
   stages?: DrawdownStages | null;
   /** Só com trinca de tração. */
@@ -272,7 +283,8 @@ export interface SeismicComparison {
   kh: number;
   /** No sentido que dá o menor FS: positivo para baixo, 0 sem sismo vertical. */
   kv: number;
-  fs_static: number;
+  /** null se o caso sem sismo não tiver solução (só com Spencer). */
+  fs_static: number | null;
   /** FS com kv para baixo e para cima. */
   fs_down?: number;
   fs_up?: number;
@@ -317,6 +329,7 @@ export interface SearchRequest {
   kh_angle_deg?: number;
   /** Calcula a direção de deslizamento também sem sismo oblíquo. */
   sliding_direction?: boolean;
+  method?: Method;
   surcharge?: SurchargeParams;
   bedrock?: BedrockParams;
   tension_crack?: TensionCrackParams;
@@ -344,6 +357,9 @@ export interface SurfaceCandidate {
   kv_critical?: number | null;
   /** Direção de deslizamento, de -x para +y [graus], se calculada. */
   direction_deg?: number | null;
+  /** FS de Bishop e inclinação das forças entre colunas; só com Spencer. */
+  fs_bishop?: number | null;
+  side_force_deg?: number | null;
 }
 
 export interface SearchResponse {

@@ -82,11 +82,11 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **16.2** Buscas, API e cálculo no navegador (implementada).
   * **16.3** Site (painel e cena 3D), arquivo JSON (formato 10) e relatório (implementada).
   * **16.4** Roteiro 21 (Wan et al., 2018) e documentos (implementada).
-* **Etapa 17 (`etapa-17`) — Em andamento:** Método de Spencer em 3D.
+* **Etapa 17 (`etapa-17`) — Implementada, aguardando a incorporação à `main`:** Método de Spencer em 3D.
   * **17.1** Equilíbrio global de forças e de momentos, no núcleo, com Bishop como padrão (implementada).
   * **17.2** Buscas, API e cálculo no navegador (implementada).
-  * **17.3** Site, arquivo JSON (formato 11) e relatório.
-  * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos.
+  * **17.3** Site (painel, resultados e aba Didático), arquivo JSON (formato 11) e relatório (implementada).
+  * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 17, a fazer por decisão do usuário. A ordem não está definida.

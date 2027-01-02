@@ -4,6 +4,7 @@ import type {
   AnalyzeResponse,
   CriticalSeismic,
   DrawdownComparison,
+  Method,
   SearchRequest,
   SearchResponse,
   SeismicComparison,
@@ -32,6 +33,17 @@ export function governingCritical(options: CriticalSeismic[]): CriticalSeismic |
 /** Calcula o caso e as comparações (antes do rebaixamento, sem sismo, kh crítico), na mesma superfície. */
 export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise<CaseRun> {
   const { critical: request, ...base } = inputs;
+  const notes: string[] = [];
+  /** Com Spencer, uma comparação pode não ter solução; o resultado principal continua valendo. */
+  const compare = async <T,>(what: string, calc: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await calc();
+    } catch (err) {
+      if (base.method !== "spencer") throw err;
+      notes.push(`Sem a comparação ${what}: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+  };
   const worst = async (req: CaseInputs, include_didactic: boolean) => {
     const all: Array<{ kv: number; res: AnalyzeResponse }> = [];
     for (const kv of directions(req.kv)) {
@@ -46,8 +58,10 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
   const levels = { z_initial: pore?.z_water ?? 0, z_final: pore?.z_drawdown ?? 0 };
   let drawdown: DrawdownComparison | null = null;
   if (pore?.mode === "drawdown") {
-    const before = await worst({ ...base, pore_pressure: { ...pore, mode: "piezometric", water_profile: null } }, false);
-    drawdown = { ...levels, fs_initial: before.min.res.fs };
+    const before = await compare("com a condição antes do rebaixamento", () =>
+      worst({ ...base, pore_pressure: { ...pore, mode: "piezometric", water_profile: null } }, false)
+    );
+    if (before) drawdown = { ...levels, fs_initial: before.min.res.fs };
   } else if (pore?.mode === "drawdown_staged" && result.stages) {
     drawdown = { ...levels, fs_initial: result.stages.fs_before };
   }
@@ -55,7 +69,7 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
   const still: CaseInputs = { ...base, kh: undefined, kv: undefined, kh_angle_deg: undefined };
   let seismic: SeismicComparison | null = null;
   if (base.kh || base.kv) {
-    const fs_static = (await analyze({ ...still, include_didactic: false })).fs;
+    const fs_static = (await compare("com o caso sem sismo", () => analyze({ ...still, include_didactic: false })))?.fs ?? null;
     seismic = { kh: base.kh ?? 0, kv: main.min.kv, fs_static };
     if (base.kv) {
       seismic.fs_down = main.all[0].res.fs;
@@ -71,13 +85,13 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
   if (request) {
     const options: CriticalSeismic[] = [];
     for (const kv_ratio of directions(request.kv_ratio)) {
-      // o kh crítico é com o sismo no sentido da descida
-      const res = await analyze({ ...still, sliding_direction: undefined, critical_kh: true, kv_ratio, include_didactic: false });
+      // o kh crítico é com o sismo no sentido da descida e pelo método de Bishop
+      const res = await analyze({ ...still, method: undefined, sliding_direction: undefined, critical_kh: true, kv_ratio, include_didactic: false });
       if (res.critical_seismic) options.push(res.critical_seismic);
     }
     critical = governingCritical(options);
   }
-  return { result, drawdown, seismic, critical };
+  return { result: notes.length ? { ...result, warnings: [...result.warnings, ...notes] } : result, drawdown, seismic, critical };
 }
 
 /** Valor minimizado: o kh crítico, se for esse o objetivo, ou o FS. */
@@ -113,6 +127,8 @@ export async function searchCase(req: SearchRequest, search: Search): Promise<Se
   }
   return { ...best, straight, warnings };
 }
+
+export const methodName = (method: Method | undefined) => (method === "spencer" ? "Spencer 3D" : "Bishop 3D");
 
 /** Ex.: "15.5° para +y", a partir do sentido de descida do talude. */
 export function directionText(deg: number): string {

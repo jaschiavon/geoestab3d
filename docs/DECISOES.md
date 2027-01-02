@@ -484,3 +484,15 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 
 * **Elipsoide com `rx ≠ rz`:** em seis buscas, o FS de Bishop ficou de 0,7% abaixo a 1,1% acima do de Spencer. A aproximação da `D035` tem, portanto, efeito pequeno. A estimativa de 2% a 3%, feita na escolha do escopo, usava outra formulação de Bishop, com momentos em torno do centro, e não vale para o programa.
 * **Sem `method`:** 57 análises, com valores por coluna, e 10 buscas idênticas às da tag `etapa-16`.
+
+### D047 — Método de Spencer no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D045 e D046.
+* **Painel:** seção **Método de cálculo**, com Bishop simplificado (padrão) ou Spencer. Com Bishop e limite inferior acima de 15°, o aviso passa a indicar a comparação com Spencer.
+* **Resultados:** FS de Spencer e de Bishop lado a lado, na mesma superfície, e a inclinação `δ`. A tabela da busca traz os dois valores.
+* **Aba Didático:** equações de Spencer, com a normal, a força horizontal externa e a força entre colunas de cada coluna, e o FS pelos momentos e pelas forças.
+* **`kh` crítico:** continua pelo método de Bishop, mesmo com Spencer escolhido; o painel e o relatório informam isso.
+* **Comparação sem solução:** se o caso sem sismo ou o anterior ao rebaixamento não tiver solução de Spencer, o resultado principal é mantido, com um aviso.
+* **Arquivo:** formato `11`, com `method` opcional nas entradas e `fs_bishop` no resultado. Os formatos `1` a `10` continuam abrindo. A versão 0.19.0 recusa o formato `11`.
+* **Roteiro 22:** caso didático, e não publicado, com camada fraca sobre rocha a 20°. Nas buscas com Spencer, o FS variou até 0,2% entre o Python local e o do navegador, porque muitas superfícies têm FS quase igual. Por isso, o roteiro dá esses valores com duas casas.
+* **Testes:** `tests/fixtures/analises-0.19.0.json` guarda 14 análises geradas pelo código da tag `etapa-16`.

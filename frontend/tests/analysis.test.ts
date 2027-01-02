@@ -64,7 +64,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 11)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 12)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -264,7 +264,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 10);
+  assert.equal(file.versao_formato, 11);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -355,7 +355,7 @@ test("sismo e sobrecarga: salva, compara e entra no relatório", () => {
   const rows = Object.fromEntries(inputRows(inputs));
   assert.match(rows["Sismo"], /0\.15/);
   assert.match(rows["Sobrecarga"], /30 kPa.*10 m.*15 m/);
-  assert.equal(inputRows(base).length, 5);
+  assert.equal(inputRows(base).length, 6);
   assert.ok(assumptions(inputs, false).some((a) => a.includes("kh·Q")));
   assert.ok(!assumptions(base, false).some((a) => /sismo|Sobrecarga/i.test(a)));
 });
@@ -600,4 +600,52 @@ test("busca com kv: fica com o sentido mais desfavorável", async () => {
   assert.equal(kh.kv, -0.15);
   assert.match(kh.warnings[0], /sem kh crítico/);
   await assert.rejects(searchCase(byKh, async () => Promise.reject(new Error("instável"))), /instável/);
+});
+
+test("abre os arquivos salvos na versão 0.19.0", () => {
+  const files = fixture("0.19.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 10);
+    assert.equal(file.entradas.method, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+  }
+});
+
+const ingreme = exemplos.find((e: any) => e.id === 22).entradas;
+
+test("método de Spencer: salva, compara e entra no relatório", () => {
+  const file = parseAnalysisFile(save(ingreme, {}, { fs: 0.97, fs_bishop: 0.92 }));
+  assert.equal(file.entradas.method, "spencer");
+  assert.equal(compareResult(file, { fs: 0.97, fs_bishop: 0.92 }), null);
+  assert.match(compareResult(file, { fs: 0.97, fs_bishop: 0.93 })!, /FS de Bishop recalculado/);
+  const bishop = { ...ingreme, method: "bishop" };
+  assert.ok(!sameCase(ingreme, bishop));
+  assert.ok(sameCase(bishop, { ...ingreme, method: undefined })); // Bishop é o padrão e não vai para o arquivo
+  assert.equal(JSON.parse(save(bishop)).entradas.method, undefined);
+  assert.throws(() => parseAnalysisFile(edited((f) => (f.entradas.method = "janbu"))), /"entradas\.method"/);
+
+  assert.equal(Object.fromEntries(inputRows(ingreme))["Método"], "Spencer 3D");
+  assert.equal(Object.fromEntries(inputRows(bishop))["Método"], "Bishop 3D Simplificado");
+  const all = (i: any) => assumptions(i, false).join(" ");
+  assert.match(all(ingreme), /Método de Spencer.*transversal não é verificado/);
+  assert.doesNotMatch(all(ingreme), /tende a ser subestimado/);
+  assert.match(all(bishop), /tende a ser subestimado/);
+});
+
+test("análise com Spencer: kh crítico por Bishop e comparação sem solução", async () => {
+  const calls: any[] = [];
+  const analyze = async (req: any) => {
+    calls.push(req);
+    if (!req.kh && req.method === "spencer") throw new Error("sem solução de Spencer");
+    return { fs: 1.1, fs_bishop: 1, warnings: ["aviso"], critical_seismic: req.critical_kh ? { kh: 0.2, kv: 0, kv_ratio: 0 } : null } as any;
+  };
+  const run = await analyzeCase({ ...ingreme, kh: 0.1, critical: { kv_ratio: 0 } }, analyze);
+  assert.equal(run.result.fs, 1.1);
+  assert.equal(run.seismic!.fs_static, null);
+  assert.match(run.result.warnings.join(" "), /aviso Sem a comparação com o caso sem sismo: sem solução de Spencer/);
+  assert.equal(run.critical!.kh, 0.2);
+  assert.equal(calls.find((c) => c.critical_kh).method, undefined);
+  await assert.rejects(analyzeCase(ingreme, analyze), /sem solução/); // no cálculo principal, o erro aparece
 });

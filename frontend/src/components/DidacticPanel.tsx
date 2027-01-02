@@ -17,12 +17,13 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
       : columns[0] ?? null;
 
   const summary = didactic?.summary;
+  const spencer = summary?.method === "spencer";
   const resisting = selected?.shear_resistance ?? selected?.resisting_term;
 
   return (
     <div className="didactic-content">
       <div className="card-block">
-        <h4>Equações — {didactic?.method ?? "Bishop 3D Simplificado"}</h4>
+        <h4>Equações — {spencer ? "Spencer 3D" : "Bishop 3D Simplificado"}</h4>
         <div className="eq-box">
           <code>
             {didactic?.equations?.fs_formula ??
@@ -34,6 +35,12 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic.equations.moment_arm}</code>
           </div>
         )}
+        {spencer &&
+          (["normal", "side_force", "horizontal"] as const).map((key) => (
+            <div key={key} className="eq-box">
+              <code>{didactic?.equations?.[key]}</code>
+            </div>
+          ))}
         {didactic?.equations?.resisting_term && (
           <div className="eq-box">
             <code>{didactic.equations.resisting_term}</code>
@@ -49,7 +56,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.surcharge}</code>
           </div>
         )}
-        {columns.some((c) => c.z_cg != null) && (
+        {!spencer && columns.some((c) => c.z_cg != null) && (
           <div className="eq-box">
             <code>{didactic?.equations?.seismic}</code>
           </div>
@@ -64,7 +71,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <code>{didactic?.equations?.seismic_vertical}</code>
           </div>
         )}
-        {columns.some((c) => c.crack_driving) && (
+        {!spencer && columns.some((c) => c.crack_driving) && (
           <div className="eq-box">
             <code>{didactic?.equations?.tension_crack}</code>
           </div>
@@ -102,7 +109,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             {(selected.water_load ?? 0) > 0 && (
               <>
                 <div><span>Água externa: peso Pw</span><strong>{selected.water_load!.toFixed(2)} kN</strong></div>
-                <div><span>Água externa: empuxo Hw</span><strong>{(selected.water_resisting ?? 0).toFixed(2)} kN</strong></div>
+                {!spencer && (
+                  <div><span>Água externa: empuxo Hw</span><strong>{(selected.water_resisting ?? 0).toFixed(2)} kN</strong></div>
+                )}
               </>
             )}
             {(selected.surcharge_load ?? 0) > 0 && (
@@ -112,7 +121,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
               <>
                 <div><span>Cota do centro de gravidade z_cg</span><strong>{selected.z_cg.toFixed(2)} m</strong></div>
                 <div><span>Cotas do topo e da base</span><strong>{(selected.z_top ?? 0).toFixed(2)} e {(selected.z_base ?? 0).toFixed(2)} m</strong></div>
-                {selected.alpha_slide_deg == null && (
+                {selected.alpha_slide_deg == null && !spencer && (
                   <div><span>Parcela do sismo S</span><strong>{(selected.seismic_driving ?? 0).toFixed(2)} kN</strong></div>
                 )}
               </>
@@ -120,7 +129,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             {!!selected.seismic_vertical && (
               <div><span>Sismo vertical V (positivo para baixo)</span><strong>{selected.seismic_vertical.toFixed(2)} kN</strong></div>
             )}
-            {!!selected.crack_driving && (
+            {!spencer && !!selected.crack_driving && (
               <div><span>Empuxo da água da trinca T</span><strong>{selected.crack_driving.toFixed(2)} kN</strong></div>
             )}
             {selected.staged && (
@@ -143,6 +152,13 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
               <div><span>Inclinação α na direção de deslizamento</span><strong>{selected.alpha_slide_deg.toFixed(2)}°</strong></div>
             )}
             <div><span>cos θ</span><strong>{selected.cos_theta != null ? selected.cos_theta.toFixed(4) : "—"}</strong></div>
+            {selected.spencer && (
+              <>
+                <div><span>Normal total N</span><strong>{selected.spencer.normal.toFixed(2)} kN</strong></div>
+                <div><span>Força horizontal externa H</span><strong>{selected.spencer.horizontal_load.toFixed(2)} kN</strong></div>
+                <div><span>Força entre colunas X</span><strong>{selected.spencer.side_force.toFixed(2)} kN</strong></div>
+              </>
+            )}
             <div><span>m_α</span><strong>{selected.m_alpha != null ? selected.m_alpha.toFixed(4) : "—"}</strong></div>
             <div><span>Parcela resistente R</span><strong>{resisting != null ? `${resisting.toFixed(2)} kN` : "—"}</strong></div>
             <div><span>Parcela solicitante D</span><strong>{selected.driving_term != null ? `${selected.driving_term.toFixed(2)} kN` : "—"}</strong></div>
@@ -161,6 +177,14 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
             <div><span>Momento resistente Σ (R·b)</span><strong>{Number(summary.resisting_sum).toFixed(0)} kN·m</strong></div>
             <div><span>Momento motor Σ (D·b)</span><strong>{Number(summary.driving_sum).toFixed(0)} kN·m</strong></div>
             <div><span>FS = Σ (R·b) / Σ (D·b)</span><strong>{Number(summary.rebuilt_fs).toFixed(4)}</strong></div>
+            {spencer && (
+              <>
+                <div><span>Forças horizontais resistentes</span><strong>{Number(summary.resisting_force).toFixed(0)} kN</strong></div>
+                <div><span>Forças horizontais motoras</span><strong>{Number(summary.driving_force).toFixed(0)} kN</strong></div>
+                <div><span>FS pelas forças</span><strong>{(Number(summary.resisting_force) / Number(summary.driving_force)).toFixed(4)}</strong></div>
+                <div><span>Inclinação δ das forças entre colunas</span><strong>{Number(summary.side_force_deg).toFixed(2)}°</strong></div>
+              </>
+            )}
           </div>
         </div>
       )}

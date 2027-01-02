@@ -51,7 +51,8 @@ def tabela_entradas(ex) -> str:
     else:
         linhas.append(("Solo", solo(e["soil"])))
     if b := e.get("bedrock"):
-        linhas.append(("Limite inferior", f"Horizontal, z = {b['z_top']} m"))
+        pontos = ", ".join(f"({x}; {z})" for x, z in b.get("top_profile", []))
+        linhas.append(("Limite inferior", f"Por pontos (x; z), em m: {pontos}" if pontos else f"Horizontal, z = {b['z_top']} m"))
     if k := e.get("tension_crack"):
         linhas.append(("Trinca de tração", f"Profundidade de {k['depth']} m; água em {100 * k['water']:g}% da profundidade"))
     p = e.get("pore_pressure")
@@ -74,6 +75,8 @@ def tabela_entradas(ex) -> str:
     if q := e.get("surcharge"):
         em_y = f"; comprimento de {q['length']} m, com centro em y = {q['y_center']} m" if "length" in q else ""
         linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m{em_y}"))
+    if e.get("method") == "spencer":
+        linhas.append(("Método", "Spencer"))
     centro = f"centro ({s['x0']}; {s['y0']}; {s['z0']}) m"
     if s["type"] == "sphere":
         linhas.append(("Superfície", f"Esfera: {centro}; R = {s['radius']} m"))
@@ -355,12 +358,12 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14), ("0.19.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
-    if versao in ("0.16.0", "0.17.0", "0.18.0"):  # já com o braço: nada muda
+    if versao in ("0.16.0", "0.17.0", "0.18.0", "0.19.0"):  # já com o braço: nada muda
         for a in arquivos:
             e, kv = a["entradas"], a["entradas"].get("kv", 0)
             fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
@@ -473,6 +476,39 @@ def test_exemplo_21_sismo_obliquo():
     sem, com = run("analyze", carga), run("analyze", {**carga, "sliding_direction": True})
     assert f"O FS é {sem['fs']:.4f}" in texto
     assert f"FS = {com['fs']:.4f}, com desvio de {-com['direction_deg']:.1f}° para −y" in texto
+
+
+def test_exemplo_22_spencer():
+    e, texto = EXEMPLOS[22]["entradas"], secao(22)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+
+    def busca(metodo, caso=base):
+        return run("search_auto", {**caso, "method": metodo})["critical"]["fs"]
+
+    def rocha(z0, z1):
+        topo = [[-20, round(z0 + 0.3, 2)], [60, round(z1 + 0.3, 2)]]
+        return {**base, "bedrock": {"top_profile": [[-20, z0], [60, z1]]}, "layers": [e["layers"][0], {**e["layers"][1], "top_profile": topo}]}
+
+    r = run("analyze", e)
+    assert f"FS de Bishop na mesma superfície: {r['fs_bishop']:.4f}" in texto and f"{r['side_force_deg']:.1f}°" in texto
+    bishop = run("analyze", {**e, "method": "bishop"})
+    assert bishop["fs"] == pytest.approx(r["fs_bishop"], abs=1e-9) and "Spencer" in bishop["warnings"][0]
+    um = run("analyze", {**EXEMPLOS[1]["entradas"], "method": "spencer"})
+    assert f"{um['fs']:.4f} por Spencer e {um['fs_bishop']:.4f} por Bishop" in texto
+    for graus, z in ((10, (-5, 9.1)), (20, (-8.8, 20.3)), (30, (-13, 33.2))):
+        b, s = busca("bishop", rocha(*z)), busca("spencer", rocha(*z))
+        diferenca = f"{100 * (s / b - 1):+.0f}%" if graus > 10 else "menor que 1%"
+        assert f"| {graus}° | (-20; {z[0]}), (60; {z[1]}) | {b:.2f} | {s:.2f} | {diferenca} |" in texto
+    assert f"FS de cerca de {busca('spencer'):.2f} por Spencer e de {busca('bishop'):.2f} por Bishop" in texto
+    sem = {k: v for k, v in base.items() if k != "layers"}
+    assert f"FS = {busca('spencer', sem):.4f} por Spencer e FS = {busca('bishop', sem):.4f} por Bishop" in texto
+    sismo = run("analyze", {**e, "kh": 0.1})
+    assert f"FS deve ser {sismo['fs']:.4f}, contra {sismo['fs_bishop']:.4f} por Bishop" in texto
+    um = EXEMPLOS[1]["entradas"]
+    ingreme = {"slope": {**um["slope"], "slope_angle_deg": 60}, "soil": {**um["soil"], "cohesion": 20, "phi_deg": 20}}
+    assert f"A busca com Bishop dá FS = {busca('bishop', ingreme):.4f}" in texto
+    assert "não têm solução de Spencer" in json.loads(run_json("search_auto", json.dumps({**ingreme, "method": "spencer"})))["error"]
+    assert f"Spencer: FS = {busca('spencer', {**ingreme, 'tension_crack': {'water': 0}}):.4f}" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

@@ -302,6 +302,24 @@
         "grid": {"nx": 80, "ny": 80, "refine_border": false, "refine_subdiv": 2}
       },
       "gabarito": {"fs": 1.591333, "iterations": 5, "n_active_columns": 2508, "total_volume": 6835.846}
+    },
+    {
+      "id": 22,
+      "titulo": "Método de Spencer: camada fraca sobre rocha inclinada",
+      "objetivo": "Comparar os métodos de Bishop e de Spencer quando a base da ruptura é íngreme.",
+      "entradas": {
+        "slope": {"height": 12.2, "slope_angle_deg": 26.565, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 28.7, "phi_deg": 20, "unit_weight": 18.85},
+        "layers": [
+          {"name": "Argila", "z_top": 12.2, "cohesion": 28.7, "phi_deg": 20, "unit_weight": 18.85},
+          {"name": "Camada fraca", "top_profile": [[-20, -8.5], [60, 20.6]], "cohesion": 0, "phi_deg": 10, "unit_weight": 18.85}
+        ],
+        "bedrock": {"top_profile": [[-20, -8.8], [60, 20.3]]},
+        "method": "spencer",
+        "surface": {"type": "sphere", "x0": 17.94, "y0": 0, "z0": 38.7, "radius": 43.32},
+        "grid": {"nx": 66, "ny": 52, "refine_border": false, "refine_subdiv": 2}
+      },
+      "gabarito": {"fs": 0.97063, "iterations": 5, "n_active_columns": 1102, "total_volume": 6004.691}
     }
   ],
   "busca": {

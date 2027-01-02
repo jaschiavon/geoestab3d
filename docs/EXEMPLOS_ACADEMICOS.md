@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte e um roteiros de aula para o **GeoLEM3D** (método de Bishop 3D Simplificado, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e dois roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -844,3 +844,61 @@ O artigo usa o método de Spencer simplificado em 3D. Ele publica, em gráficos,
 
 ### Referências
 * Wan, Y.; Gao, Y.; Zhang, F. (2018). Stability Analysis of Three-Dimensional Slopes Considering the Earthquake Force Direction. *Mathematical Problems in Engineering*, 2018, 2381370. https://doi.org/10.1155/2018/2381370
+
+---
+
+## Exemplo 22 — Método de Spencer: camada fraca sobre rocha inclinada
+
+**Objetivo:** comparar os métodos de Bishop e de Spencer quando a base da ruptura é íngreme.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 12.2 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Camada: Argila | z_top = 12.2 m; c' = 28.7 kPa; φ' = 20°; γ = 18.85 kN/m³ |
+| Camada: Camada fraca | topo por pontos (x; z), em m: (-20; -8.5), (60; 20.6); c' = 0 kPa; φ' = 10°; γ = 18.85 kN/m³ |
+| Limite inferior | Por pontos (x; z), em m: (-20; -8.8), (60; 20.3) |
+| Poropressão | Seco |
+| Método | Spencer |
+| Superfície | Esfera: centro (17.94; 0; 38.7) m; R = 43.32 m |
+| Malha | 66 × 52, sem refino de borda |
+
+### Resultado esperado
+**FS = 0.9706** (5 iterações; 1102 colunas ativas; volume 6004.7 m³)
+
+FS de Bishop na mesma superfície: 0.9209. Inclinação das forças entre colunas: 9.8°.
+
+O talude e a argila são os do Exemplo 19. A camada fraca, de 30 cm, acompanha uma rocha inclinada a 20°. O caso é didático e não vem da literatura.
+
+### Os dois métodos
+* **Bishop** equilibra os momentos e as forças verticais, e supõe que as forças entre colunas não têm componente vertical. As forças horizontais ficam sem equilíbrio.
+* **Spencer** equilibra também as forças horizontais. Todas as forças entre colunas têm a mesma inclinação `δ`, que é calculada junto com o FS.
+* Em solo homogêneo, com esfera, os dois valores costumam ser quase iguais: no Exemplo 1, 1.6221 por Spencer e 1.6249 por Bishop. Quando boa parte da base é plana e íngreme, eles se afastam.
+* Escolha o método na seção **Método de cálculo**. As equações, com a normal e a força entre colunas de cada coluna, estão na aba **Didático**.
+* Em talude íngreme com solo coesivo, Spencer pode não ter solução, por causa da tração junto à crista. O site avisa, e uma trinca de tração costuma resolver.
+
+### Efeito da inclinação da rocha
+Menor FS de cada método, com **Buscar superfície crítica** e a camada fraca sempre 30 cm acima da rocha:
+
+| Inclinação | Pontos da rocha (x; z), em m | Bishop | Spencer | Diferença |
+| :---: | :--- | :---: | :---: | :---: |
+| 10° | (-20; -5), (60; 9.1) | 1.46 | 1.45 | menor que 1% |
+| 20° | (-20; -8.8), (60; 20.3) | 0.90 | 0.97 | +7% |
+| 30° | (-20; -13), (60; 33.2) | 0.91 | 1.22 | +34% |
+
+Nestas buscas, o FS de Spencer pode variar na terceira casa decimal de um computador para outro, porque muitas superfícies têm FS quase igual.
+
+O método foi validado com casos publicados em que os dois FS são conhecidos, entre eles a barragem de Talbingo (ver a decisão D046, em `DECISOES.md`).
+
+### Atividade
+1. Mude o método para **Bishop simplificado**. O FS deve ser 0.9209, com um aviso. Qual dos dois valores é mais conservador?
+2. Volte ao exemplo e use **Buscar superfície crítica** com cada método: FS de cerca de 0.97 por Spencer e de 0.90 por Bishop. As superfícies críticas são a mesma?
+3. Volte ao exemplo e desligue **Multicamadas**, mantendo a rocha. Na busca, FS = 2.6431 por Spencer e FS = 2.6586 por Bishop. Por que a diferença quase desaparece sem a camada fraca?
+4. Volte ao exemplo e inclua um sismo com `kh = 0.1`. O FS deve ser 0.7954, contra 0.7142 por Bishop. A diferença entre os métodos aumenta ou diminui?
+5. Carregue o Exemplo 1 e mude o ângulo para 60°, `c'` para 20 kPa e `φ'` para 20°. A busca com Bishop dá FS = 1.2481; com Spencer, não há solução. Inclua a **Trinca de tração**, seca e com a profundidade calculada, e repita a busca com Spencer: FS = 1.1454. O que o primeiro valor deixava de considerar?
+
+### Referências
+* Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel inter-slice forces. *Géotechnique*, 17(1), 11–26.
+* Zhang, X. (1988). Three-dimensional stability analysis of concave slopes in plan view. *Journal of Geotechnical Engineering*, 114(6), 658–671.
+* Rocscience. *Slide2 Slope Stability Verification Manual*, problemas 6, 21 e 22. https://www.rocscience.com/assets/verification-and-theory/Slide2/Slide_SlopeStabilityVerification.pdf
+* Os artigos de Spencer e de Zhang não foram consultados no original; confira-os antes de citá-los.
