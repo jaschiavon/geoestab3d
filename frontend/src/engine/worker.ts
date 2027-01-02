@@ -8,6 +8,7 @@ import browserPy from "../../../backend/browser.py?raw";
 import modelsPy from "../../../backend/models.py?raw";
 import searchPy from "../../../backend/search.py?raw";
 import solverPy from "../../../backend/solver.py?raw";
+import spencerPy from "../../../backend/spencer.py?raw";
 import type { PyodideInterface } from "pyodide";
 
 const NUMPY_WHEEL = "numpy-2.6.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl";
@@ -20,6 +21,7 @@ const SOURCES: Record<string, string> = {
   "models.py": modelsPy,
   "search.py": searchPy,
   "solver.py": solverPy,
+  "spencer.py": spencerPy,
 };
 
 type RunJson = (kind: string, payload: string) => string;

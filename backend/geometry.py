@@ -261,8 +261,8 @@ def _external_water(
     z0: float,
     pore_pressure: Optional[PorePressureParams],
     arm: Optional[float] = None,
-) -> Tuple[float, float]:
-    """Ação da água acima do terreno: (peso sobre a coluna, parcela do empuxo horizontal) [kN].
+) -> Tuple[float, float, float]:
+    """Ação da água acima do terreno: (peso sobre a coluna, parcela do empuxo horizontal, empuxo) [kN].
 
     A pressão p = gamma_w * (z_w - z_top) age normal ao terreno. A componente vertical soma-se
     ao peso. A horizontal, na face inclinada, empurra contra o talude (+x) e tem braço
@@ -271,14 +271,14 @@ def _external_water(
     """
     zw = water_elevation(section_abscissa(x, y, slope), pore_pressure)
     if zw is None or zw <= z_top:
-        return 0.0, 0.0
+        return 0.0, 0.0, 0.0
     load = pore_pressure.gamma_water * (zw - z_top) * area_plan
     # Inclinação média do terreno na célula: trata as que cruzam o pé ou a crista
     rise = terrain_elevation(x + 0.5 * dx, y, slope) - terrain_elevation(x - 0.5 * dx, y, slope)
     if rise == 0.0:  # negativo só em arcos, no lado em que o terreno desce no sentido +x
-        return load, 0.0
+        return load, 0.0, 0.0
     r = math.hypot(x - x0, z0 - z_base) if arm is None else arm
-    return load, load * (rise / dx) * (z0 - z_top) / r
+    return load, load * (rise / dx) * (z0 - z_top) / r, load * (rise / dx)
 
 
 Strata = List[Tuple[float, SoilLayer]]  # (cota do topo na coluna, camada), de cima para baixo
@@ -461,7 +461,7 @@ def with_water_level(
     changed = []
     for c in columns:
         area_plan = c.dx * c.dy
-        load, resisting = _external_water(
+        load, resisting, _ = _external_water(
             c.x, c.y, c.z_base, c.z_top, c.dx, area_plan, slope, x0, z0, pore_pressure, c.arm if c.on_bedrock else None
         )
         u = _column_pore_pressure(section_abscissa(c.x, c.y, slope), c.z_base, c.weight, area_plan, pore_pressure)
@@ -571,6 +571,8 @@ def _add_crack_walls(
                 c.at_crack = True
                 head = crack.water * wall
                 thrust = 0.5 * crack.gamma_water * head * head * c.dy
+                c.horizontal_load += side * thrust
+                c.horizontal_moment += side * thrust * (surface.z0 - floor - head / 3.0)
                 # Mesma base das outras parcelas: momento dividido pela distância do eixo à base
                 arm = c.arm if c.on_bedrock else math.hypot(edge - surface.x0, surface.z0 - floor)
                 c.crack_driving += side * thrust * (surface.z0 - floor - head / 3.0) / arm
@@ -591,6 +593,7 @@ def _extra_loads(
     strata: Strata,
     kv: float = 0.0,
     arm: Optional[float] = None,
+    water_thrust: float = 0.0,
 ) -> dict:
     """Sobrecarga e sismo pseudoestático da coluna, como campos de ColumnData.
 
@@ -607,13 +610,19 @@ def _extra_loads(
             y1 = surcharge.y_center - 0.5 * surcharge.length
             covered_y = max(0.0, min(y + 0.5 * dy, y1 + surcharge.length) - max(y - 0.5 * dy, y1))
         load = surcharge.q * max(0.0, covered) * covered_y
-    vertical = {"surcharge_load": load, "seismic_vertical": kv * (weight + load)}
+    vertical = {
+        "surcharge_load": load,
+        "seismic_vertical": kv * (weight + load),
+        "horizontal_load": kh * (weight + load) - water_thrust,
+        "horizontal_moment": -water_thrust * (z0 - z_top),
+    }
     if kh == 0.0:
         return vertical
     z_cg = _column_centroid(z_base, z_top, strata)
     moment = kh * (weight * (z0 - z_cg) + load * (z0 - z_top))
     return {
         **vertical,
+        "horizontal_moment": vertical["horizontal_moment"] + moment,
         "seismic_driving": moment / (math.hypot(x - x0, z0 - z_base) if arm is None else arm),
         "z_cg": z_cg,
     }
@@ -695,7 +704,7 @@ def _eval_ellipsoid_column(
         base_layer = _soil_above_cut(z_base, strata)
     cut_arm = None if cut is None else cut[2]
     u = _column_pore_pressure(s, z_base, weight, area_plan, pore_pressure)
-    water_load, water_resisting = _external_water(
+    water_load, water_resisting, water_thrust = _external_water(
         x, y, z_base, z_top, dx, area_plan, slope, ellipsoid.x0, ellipsoid.z0, pore_pressure, cut_arm
     )
 
@@ -743,7 +752,8 @@ def _eval_ellipsoid_column(
         water_load=water_load,
         water_resisting=water_resisting,
         **_extra_loads(
-            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata, kv, cut_arm
+            x, y, z_base, z_top, dx, dy, weight, ellipsoid.x0, ellipsoid.z0, kh, surcharge, strata, kv, cut_arm,
+            water_thrust,
         ),
     )
 
@@ -1075,7 +1085,7 @@ def discretize_cylinder(
             base_layer = _soil_above_cut(z_base, strata)
         cut_arm = None if cut is None else cut[2]
         u = _column_pore_pressure(x, z_base, weight, area_plan, pore_pressure)
-        water_load, water_resisting = _external_water(
+        water_load, water_resisting, water_thrust = _external_water(
             x, 0.0, z_base, z_top, dx, area_plan, slope, x0, z0, pore_pressure, cut_arm
         )
 
@@ -1115,7 +1125,8 @@ def discretize_cylinder(
             water_load=water_load,
             water_resisting=water_resisting,
             **_extra_loads(
-                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata, kv, cut_arm
+                x, 0.0, z_base, z_top, dx, width_y, weight, x0, z0, kh, surcharge, strata, kv, cut_arm,
+                water_thrust,
             ),
         )
         columns.append(col)

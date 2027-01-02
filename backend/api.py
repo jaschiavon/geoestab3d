@@ -28,13 +28,14 @@ from backend.models import (
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
+from backend.spencer import validate_method
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.15.0",
+    version="0.16.0",
     description=(
-        "API REST para análise de estabilidade de taludes 3D pelo método de Bishop 3D "
-        "Simplificado (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, trinca de tração, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
+        "API REST para análise de estabilidade de taludes 3D pelos métodos de Bishop 3D "
+        "Simplificado e de Spencer 3D (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, trinca de tração, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
         "payload didático e suporte CORS para frontend web)."
     ),
 )
@@ -156,6 +157,7 @@ KH_ANGLE_FIELD = Field(
 DIRECTION_FIELD = Field(
     False, description="Calcula a direção de deslizamento também sem sismo oblíquo (ex.: carga descentrada)"
 )
+METHOD_FIELD = Field("bishop", description="Bishop simplificado ou Spencer (equilíbrio de forças e de momentos)")
 KV_RATIO_FIELD = Field(0.0, ge=-1, le=1, description="Relação kv/kh usada no kh crítico")
 
 
@@ -198,6 +200,7 @@ class AnalyzeRequest(BaseModel):
     kv: float = KV_FIELD
     kh_angle_deg: float = KH_ANGLE_FIELD
     sliding_direction: bool = DIRECTION_FIELD
+    method: Literal["bishop", "spencer"] = METHOD_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
     tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
@@ -246,6 +249,11 @@ class AnalyzeResponse(BaseModel):
     direction_deg: Optional[float] = Field(
         None, description="Direção de deslizamento em planta, de -x para +y, se calculada [graus]"
     )
+    method: str = "bishop"
+    fs_bishop: Optional[float] = Field(None, description="FS de Bishop da mesma superfície (só com Spencer)")
+    side_force_deg: Optional[float] = Field(
+        None, description="Inclinação das forças entre colunas, no método de Spencer [graus]"
+    )
     stages: Optional[dict] = Field(None, description="FS de cada estágio (só em 'drawdown_staged')")
     tension_crack: Optional[dict] = Field(None, description="Profundidade usada e cota do fundo da trinca")
     critical_seismic: Optional[CriticalSeismicOut] = Field(None, description="Só com critical_kh")
@@ -268,6 +276,7 @@ class SearchRequest(BaseModel):
     kv: float = KV_FIELD
     kh_angle_deg: float = KH_ANGLE_FIELD
     sliding_direction: bool = DIRECTION_FIELD
+    method: Literal["bishop", "spencer"] = METHOD_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
     tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
@@ -302,6 +311,7 @@ class AutoSearchRequest(BaseModel):
     kv: float = KV_FIELD
     kh_angle_deg: float = KH_ANGLE_FIELD
     sliding_direction: bool = DIRECTION_FIELD
+    method: Literal["bishop", "spencer"] = METHOD_FIELD
     surcharge: Optional[SurchargeRequest] = None
     bedrock: Optional[BedrockRequest] = BEDROCK_FIELD
     tension_crack: Optional[TensionCrackRequest] = CRACK_FIELD
@@ -329,6 +339,10 @@ class SurfaceCandidateOut(BaseModel):
     kh_critical: Optional[float] = None
     kv_critical: Optional[float] = None
     direction_deg: Optional[float] = Field(None, description="Direção de deslizamento em planta [graus]")
+    fs_bishop: Optional[float] = Field(None, description="FS de Bishop da mesma superfície (só com Spencer)")
+    side_force_deg: Optional[float] = Field(
+        None, description="Inclinação das forças entre colunas, no método de Spencer [graus]"
+    )
 
 
 class SearchResponse(BaseModel):
@@ -441,7 +455,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.15.0"}
+    return {"status": "ok", "version": "0.16.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -485,6 +499,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 bedrock=bedrock,
                 crack=crack,
                 direction=direction,
+                method=req.method,
             )
         else:
             ellipsoid = EllipsoidSurface(
@@ -515,9 +530,11 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 bedrock=bedrock,
                 crack=crack,
                 direction=direction,
+                method=req.method,
             )
         critical = None
         if req.critical_kh:
+            validate_method(req.method, critical_kh=True)
             if direction != DirectionParams():
                 raise ValueError(OBLIQUE_CRITICAL_KH)
             critical = solve_critical_kh(
@@ -544,6 +561,9 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
         didactic=result.didactic,
         stages=result.stages,
         direction_deg=result.direction_deg,
+        method=result.method,
+        fs_bishop=result.fs_bishop,
+        side_force_deg=result.side_force_deg,
         tension_crack=result.tension_crack,
         critical_seismic=CriticalSeismicOut(**vars(critical)) if critical else None,
     )
@@ -587,6 +607,7 @@ def search(req: SearchRequest) -> SearchResponse:
             bedrock=bedrock,
             crack=crack,
             direction=direction,
+            method=req.method,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -614,6 +635,7 @@ def search_auto(req: AutoSearchRequest) -> SearchResponse:
             bedrock=_to_domain_bedrock(req.bedrock),
             crack=_to_domain_crack(req.tension_crack),
             direction=DirectionParams(req.kh_angle_deg, req.sliding_direction),
+            method=req.method,
         )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

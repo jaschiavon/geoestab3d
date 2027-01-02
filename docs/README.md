@@ -5,7 +5,7 @@ Software didático e modular de código aberto para análise de estabilidade de 
 ## Status do projeto
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
-* **Versão do backend:** `0.15.0` (núcleo em Python + NumPy; API FastAPI opcional).
+* **Versão do backend:** `0.16.0` (núcleo em Python + NumPy; API FastAPI opcional).
 * **Versão do frontend:** `0.19.0` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
@@ -16,13 +16,13 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * **Guia completo de publicação:** consulte `docs/DEPLOY_WEB.md`.
 
 ## Estrutura do repositório
-* `backend/` — núcleo numérico e API (`__init__.py`, `models.py`, `geometry.py`, `solver.py`, `direction.py`, `drawdown.py`, `search.py`, `browser.py`, `api.py`)
+* `backend/` — núcleo numérico e API (`__init__.py`, `models.py`, `geometry.py`, `solver.py`, `direction.py`, `spencer.py`, `drawdown.py`, `search.py`, `browser.py`, `api.py`)
 * `frontend/` — aplicação web interativa (React + TypeScript + Vite + Three.js)
 * `tests/` — suíte de testes automatizados (`pytest`)
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D044)
+  * `DECISOES.md` — registro de decisões técnicas (D001–D046)
   * `DEPLOY_WEB.md` — guia passo a passo de publicação no GitHub Pages
   * `EXEMPLOS_ACADEMICOS.md` — 21 roteiros de aula com entradas completas e gabarito
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração opcional da API em servidor
@@ -50,7 +50,7 @@ pip install -r requirements.txt pytest httpx
 python -m pytest
 uvicorn backend.api:app --reload --port 8000
 ```
-Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.15.0"}`.
+Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.16.0"}`.
 
 ## Benchmarks oficiais (malha 50×50)
 * **Seco (esfera):** `FS = 1.624906` | 6 iterações | 972 colunas | `1380.91 m³`

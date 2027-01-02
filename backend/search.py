@@ -58,10 +58,23 @@ from backend.solver import (
     solve_bishop_3d_ellipsoid,
     surcharge_warnings,
 )
+from backend.spencer import NoSpencerSolutionError, validate_method
 
 
 class UnstableWithoutSeismicError(Bishop3DError):
     """FS < 1 já sem sismo: o talude não tem kh crítico."""
+
+
+def _no_spencer_warning(missing: Sequence[float], fs: float = math.inf) -> List[str]:
+    """Aviso sobre superfícies sem solução de Spencer e com FS de Bishop menor que o mínimo encontrado."""
+    lower = [value for value in missing if value < fs]
+    if not lower:
+        return []
+    found = "" if fs == math.inf else f" e FS de Bishop menor que o mínimo encontrado ({min(lower):.4f}, o menor deles)"
+    return [
+        f"{len(lower)} superfícies não têm solução de Spencer{found} e ficaram fora da busca. Confira com o método "
+        "de Bishop. Em talude íngreme ou solo coesivo, inclua uma trinca de tração."
+    ]
 
 
 def _unstable_warning(count: int) -> List[str]:
@@ -91,9 +104,11 @@ def grid_search_critical_surface(
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
     direction: Optional[DirectionParams] = None,
+    method: str = "bishop",
 ) -> GridSearchResult:
     """Executa Grid Search sobre centros (x0, y0, z0) e raios/semieixos para encontrar menor FS."""
     validate_loads(slope, kh, surcharge, kv)
+    validate_method(method, direction, kh, pore_pressure)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     validate_bedrock(slope, bedrock)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
@@ -103,6 +118,7 @@ def grid_search_critical_surface(
         validate_plan(slope, y0)
     candidates: List[SurfaceCandidateResult] = []
     n_unstable = 0
+    no_spencer: List[float] = []
     best_result: Optional[Bishop3DResult] = None
     best_candidate: Optional[SurfaceCandidateResult] = None
 
@@ -134,6 +150,7 @@ def grid_search_critical_surface(
                                 bedrock=bedrock,
                                 crack=crack,
                                 direction=direction,
+                                method=method,
                             )
                             rx, ry, rz = r, r, r
                         else:
@@ -158,9 +175,12 @@ def grid_search_critical_surface(
                                 bedrock=bedrock,
                                 crack=crack,
                                 direction=direction,
+                                method=method,
                             )
                     except (Bishop3DError, ValueError) as exc:
                         n_unstable += isinstance(exc, UnstableBeforeDrawdownError)
+                        if isinstance(exc, NoSpencerSolutionError):
+                            no_spencer.append(exc.fs_bishop)
                         n_discarded += 1
                         continue
 
@@ -179,6 +199,8 @@ def grid_search_critical_surface(
                         n_active_columns=res.n_active_columns,
                         total_volume=res.total_volume,
                         direction_deg=res.direction_deg,
+                        fs_bishop=res.fs_bishop,
+                        side_force_deg=res.side_force_deg,
                     )
                     candidates.append(cand)
 
@@ -188,7 +210,7 @@ def grid_search_critical_surface(
 
     if best_candidate is None or best_result is None:
         raise Bishop3DError(
-            " ".join(["Nenhuma superfície válida encontrada na grade informada.", *_unstable_warning(n_unstable)])
+            " ".join(["Nenhuma superfície válida encontrada na grade informada.", *_unstable_warning(n_unstable), *_no_spencer_warning(no_spencer)])
         )
 
     candidates.sort(key=lambda c: c.fs)
@@ -204,7 +226,7 @@ def grid_search_critical_surface(
         n_valid=len(candidates),
         n_discarded=n_discarded,
         critical_result=best_result,
-        warnings=_unstable_warning(n_unstable),
+        warnings=_unstable_warning(n_unstable) + _no_spencer_warning(no_spencer, best_candidate.fs),
     )
 
 
@@ -603,17 +625,22 @@ def _search_surface(
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
     direction: Optional[DirectionParams] = None,
+    method: str = "bishop",
 ) -> GridSearchResult:
     """Busca com uma só geometria do talude.
 
     Com `config.objective = "kh"`, minimiza o kh crítico (FS = 1) no lugar do FS. Nas fases de
     varredura e refino, `solve` devolve só esse número; na final, resolve a superfície com ele.
+
+    Com `method = "spencer"`, a varredura usa Bishop, mais rápido, só para escolher as regiões; o refino e
+    a comparação final usam Spencer.
     """
     validate_loads(slope, kh, surcharge, kv)
     validate_bedrock(slope, bedrock)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     critical_kh = config.objective == "kh"
+    spencer = validate_method(method, direction, kh, pore_pressure, critical_kh)
     equal_axes = config.surface_type == "sphere" or config.rz_ratio == 1.0
     oblique = validate_direction(slope, direction, kh, equal_axes, bedrock, crack, pore_pressure)
     if critical_kh and direction is not None and (direction.find or direction.kh_angle_deg != 0.0):
@@ -626,7 +653,7 @@ def _search_surface(
         return _search_ry_ratios(
             config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
             fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv, bedrock=bedrock,
-            crack=crack, direction=direction,
+            crack=crack, direction=direction, method=method,
         )
     y0 = config.y0
     if y0 is None:
@@ -639,6 +666,7 @@ def _search_surface(
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Union[Evaluation, float, None]] = {}
     unstable = set()
+    no_spencer: Dict[Point, float] = {}  # FS de Bishop das superfícies sem solução de Spencer
 
     def solve(point: Point, cells: int) -> Union[Evaluation, float, None]:
         x0, z0, z_low = point
@@ -688,10 +716,14 @@ def _search_surface(
                 ),
                 slope=slope, soil=soil, x0=x0, z0=z0, layers=layers, pore_pressure=pore_pressure,
                 kh=load_kh, kv=load_kv, accept=accept, direction=direction,
+                method="bishop" if cells == SCAN_CELLS else method,
                 fs_init=fs_init, tol=tol, max_iter=max_iter,
             )
         except UnstableBeforeDrawdownError:
             unstable.add(point)
+            return None
+        except NoSpencerSolutionError as exc:
+            no_spencer[point] = exc.fs_bishop
             return None
         except Bishop3DError:
             return None
@@ -712,6 +744,8 @@ def _search_surface(
             kh_critical=kh_critical,
             kv_critical=None if kh_critical is None else load_kv,
             direction_deg=res.direction_deg,
+            fs_bishop=res.fs_bishop,
+            side_force_deg=res.side_force_deg,
         )
         return cand, res
 
@@ -737,7 +771,7 @@ def _search_surface(
             finals.append((found, point))
     if not finals:
         raise Bishop3DError(
-            " ".join(_unstable_warning(len(unstable)))
+            " ".join(_unstable_warning(len(unstable)) + _no_spencer_warning(list(no_spencer.values())))
             or "Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites."
         )
     finals.sort(key=lambda f: _objective_value(f[0][0]))
@@ -765,9 +799,10 @@ def _search_surface(
 
     warnings += layer_warnings(found[1].columns, soil, layers)
     warnings += surcharge_warnings(found[1].columns, surcharge)
-    warnings += bedrock_warnings(found[1].columns, bedrock)
+    warnings += bedrock_warnings(found[1].columns, bedrock, method)
     warnings += crack_warnings(found[1].columns, slope, soil, layers, crack)
     warnings += _unstable_warning(len(unstable))
+    warnings += _no_spencer_warning(list(no_spencer.values()), found[0].fs)
 
     n_valid = sum(v is not None for v in cache.values())
     return GridSearchResult(
