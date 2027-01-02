@@ -273,7 +273,11 @@ def test_busca_do_kh_critico(ratio):
     assert critical.fs == pytest.approx(1.0, abs=2e-4)
     assert critical.kv_critical == pytest.approx(ratio * critical.kh_critical)
     usual = auto_search_critical_surface(SLOPE, SOIL, kh=critical.kh_critical, kv=critical.kv_critical)
-    assert usual.critical.fs == pytest.approx(1.0, abs=5e-3)
+    found = usual.critical  # a busca do FS usa malha mais grossa (D053): a superfície é conferida com malha fina
+    surface = SphereSurface(found.x0, found.y0, found.z0, found.rz)
+    fine = solve_bishop_3d(SLOPE, SOIL, surface, GridParams(160, 120), kh=critical.kh_critical, kv=critical.kv_critical)
+    assert fine.fs == pytest.approx(1.0, abs=5e-3)
+    assert found.fs == pytest.approx(1.0, abs=0.01)
 
 
 def test_busca_do_kh_critico_em_talude_instavel():

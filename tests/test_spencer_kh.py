@@ -152,7 +152,12 @@ def test_busca(ratio):
     )
     assert again.kh == pytest.approx(best.kh_critical, rel=1e-9)
     usual = auto_search_critical_surface(*A, kh=best.kh_critical, kv=best.kv_critical, method="spencer").critical
-    assert usual.fs == pytest.approx(1.0, abs=5e-3)
+    fine = solve_bishop_3d_ellipsoid(  # a busca do FS usa malha mais grossa (D053)
+        *A, EllipsoidSurface(usual.x0, usual.y0, usual.z0, usual.rx, usual.ry, usual.rz), GridParams(160, 120),
+        kh=best.kh_critical, kv=best.kv_critical, method="spencer",
+    )
+    assert fine.fs == pytest.approx(1.0, abs=5e-3)
+    assert usual.fs == pytest.approx(1.0, abs=0.01)
 
 
 def test_busca_com_camada_fraca_sobre_rocha_inclinada():
@@ -168,8 +173,8 @@ def test_busca_com_camada_fraca_sobre_rocha_inclinada():
     )
     spencer = auto_search_critical_surface(**problem, method="spencer").critical
     bishop = auto_search_critical_surface(**problem).critical
-    assert spencer.kh_critical == pytest.approx(0.0606, abs=0.001)
-    assert bishop.kh_critical == pytest.approx(0.0479, abs=0.001)
+    assert spencer.kh_critical == pytest.approx(0.0619, abs=0.001)
+    assert bishop.kh_critical == pytest.approx(0.0495, abs=0.001)
     assert bishop.kh_bishop is None
 
 

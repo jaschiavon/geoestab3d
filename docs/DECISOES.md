@@ -545,3 +545,32 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Colunas:** com mais de 450, a cena desenhava só parte delas, e a cunha parecia feita de lamelas soltas. Agora desenha todas até 20.000, em uma só malha gráfica; acima disso, a legenda informa a proporção.
 * **Visibilidade:** as setas de força e a coluna selecionada aparecem mesmo atrás das outras colunas.
 * **Testes:** `npm test` confere que o terreno contém a cunha nos 21 exemplos.
+
+### D052 — Escopo da Etapa 19 e referência da busca com sismo
+* **Data:** 2027-01-02
+* **Escopo (escolha do usuário):** corrigir a busca do `kh` crítico em talude íngreme (`D049`) e a do FS com sismo, que tem o mesmo problema. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** o valor da busca podia ficar acima do mínimo, contra a segurança.
+* **Referência:** Michalowski e Martel (2011, *J. Geotech. Geoenviron. Eng.*, 137(2), 183–189), análise limite em 3D com sismo e largura da ruptura limitada, com superfície pelo pé. O exemplo resolvido é de 45°; o ábaco de 60° cobre o talude da `D049`.
+
+### D053 — Busca entre o pé e a crista e malha do `kh` crítico
+* **Data:** 2027-01-02
+* **Complementa:** D017, D032 e D033. **Corrige:** o achado da D049.
+* **Causas:** a busca parava em superfícies que saem na face, logo acima do pé, e o refino pelo pé (`D032`) só era usado se já houvesse massa separada. Em taludes mais íngremes, ele era usado, mas parava cedo: o mínimo fica em um vale estreito e inclinado no plano (x0, z0).
+* **Como:** se algum mínimo local aflorar a até `0,1·H` do pé, a busca testa também as superfícies que vão do pé a um ponto do patamar da crista. As variáveis são o recuo desse ponto e a cota do centro. Vale para Bishop e Spencer, com todas as combinações.
+* **Superfícies muito maiores que a cunha:** ficam fora desse refino. A malha cobre toda a projeção da superfície, e sobrariam poucas colunas. Sem essa regra, em um talude de 75° com nível d'água, o FS caía para 0,965, contra 1,08 com malha fina.
+* **Malha (escolha do usuário):** só a busca do `kh` crítico passa a usar malha mais fina, com o dobro de colunas na conferência e até 160 divisões. No FS, a malha não muda.
+* **Comparação com uma otimização à parte**, na mesma formulação, em 100 casos (10 m, 30° a 80°, cinco solos), com as superfícies recalculadas em malha fina. Diferença do valor informado pela busca em relação ao menor valor conhecido:
+
+| Busca | Casos | Antes: acima da meta; maior diferença | Depois |
+|---|---|---|---|
+| `kh` crítico (meta: 0,005) | 20 | 1; 0,028 | 0; 0,003 |
+| FS com sismo (meta: 1%) | 50 | 5; 6,5% | 1; 1,4% |
+| FS sem sismo (meta: 1%) | 25 | 1; 1,5% | 0; 0,6% |
+
+* **Casos sem `kh` crítico:** os outros cinco têm FS menor que 1 sem sismo.
+* **Talude da D049:** o `kh` crítico passa de 0,221 para 0,195; o menor valor conhecido é 0,193.
+* **Michalowski e Martel (2011):** com a largura fixada em 2H, só no teste, 1,42 no exemplo de 45°, contra 1,42; a 60°, `F/tan φ` de 2,76, contra cerca de 2,7, lido no ábaco.
+* **Consequência:** nos exemplos do site, o FS da busca diminui até 1,5% (Exemplo 15, com a berma a 8 m). No talude padrão, passa de 1,4775 para 1,4693. O `kh` crítico muda até 0,002, para mais ou para menos, por causa da malha. Os valores de buscas citados nas decisões anteriores não foram atualizados; os atuais estão em `EXEMPLOS_ACADEMICOS.md`.
+* **Duas malhas:** ao informar o `kh` crítico na busca do FS, o resultado pode ficar até 1% diferente de 1 (no talude padrão, 0,991). Com malha fina, a mesma superfície dá 0,997.
+* **Sem mudança:** o cálculo de uma só superfície. Só `backend/search.py` foi alterado no núcleo.
+* **Tempo:** com os dois programas no mesmo computador, as buscas ficaram até cerca de duas vezes mais lentas.

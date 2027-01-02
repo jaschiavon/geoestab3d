@@ -87,25 +87,31 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **17.2** Buscas, API e cálculo no navegador (implementada).
   * **17.3** Site (painel, resultados e aba Didático), arquivo JSON (formato 11) e relatório (implementada).
   * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos (implementada).
-* **Etapa 18 (`etapa-18`) — Implementada, aguardando a incorporação à `main`:** `kh` crítico pelo método de Spencer.
+* **Etapa 18 (`etapa-18`) — Concluída:** `kh` crítico pelo método de Spencer.
   * **18.1** Solução direta com FS = 1, com `kv = λ·kh`, no núcleo (implementada).
   * **18.2** Busca, API e cálculo no navegador (implementada).
   * **18.3** Site (painel e resultados), arquivo JSON (formato 12) e relatório (implementada).
   * **18.4** Comparação com Loukidis et al. (2003) no Roteiro 18, Roteiro 23 (camada fraca sobre rocha a 15°) e documentos (implementada).
   * **18.5** Correção da cena 3D: terreno que contém toda a cunha e todas as colunas desenhadas (implementada).
+* **Etapa 19 (`etapa-19`) — Em andamento:** busca do `kh` crítico e do FS com sismo em talude íngreme.
+  * **19.1** Refino entre as superfícies que vão do pé à crista (implementada).
+  * **19.2** Malha mais fina na busca do `kh` crítico (implementada).
+  * **19.3** Comparação com Michalowski e Martel (2011) e com uma otimização à parte em 100 casos (implementada).
+  * **19.4** Site, roteiro com talude de 60° e documentos.
 
 ## Etapas futuras
-Opções levantadas nas Etapas 12 a 18, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 a 19, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
 | Proporção `ry/rx` contínua na busca | Só cinco proporções testadas | Baixo: em sete casos testados na Etapa 14, 1% em um, 0,3% em outro e nulo nos demais | Baixa; a busca pode ficar mais lenta | Cheng et al. (2015), já usado na Etapa 10. Serve para o FS; não informa centro nem raios |
-| Profundidade mais desfavorável da trinca | Profundidade fixa na busca (`D039`) | Baixo: até 0,5% no ACADS 1(b), em 3D; cerca de 0,3% no caso 2D abaixo | Média; mais uma variável na busca | Fraca: artigo de 2022 (*Applied Sciences*, 12, 12687), caso 2, só em 2D e com dois valores de coesão. Com 42 kPa e trinca de 3,32 m, um cálculo à parte deu 1,036, contra 1,057 |
+| Profundidade mais desfavorável da trinca | Profundidade fixa na busca (`D039`) | Baixo: com trinca seca, em 3D, até 0,7% no FS e de 0,021 para 0,018 no `kh` crítico a 75° | Média; mais uma variável na busca | Zhang et al. (2021, *J. Mountain Science*, 18(12), 3336–3347), tabela 2, 2D, com a trinca mais desfavorável a 45°, 60° e 75°: serve. Um cálculo à parte, com trinca seca, coincidiu em 8 dos 9 valores, até 0,002. No outro (75°, `kh = 0,2`), deu 0,52, contra 0,679; a causa não foi investigada |
 | Ruptura em um dos lados de um canto em planta | Só superfícies no eixo de simetria (`D030`) | Quase nulo em solo homogêneo: em cinco solos, com cantos convexos de 90° e 135° e esfera, o FS fora do eixo ficou de 0% a 0,6% abaixo do FS do talude reto, que a busca já informa. Cantos côncavos e cargas junto ao canto não foram testados | Média, com a direção da Etapa 16 | Nian et al. (2012), no manual do Slide3 (#8 e #9): não serve. Na figura do #8, a superfície crítica é cortada pelo limite lateral do modelo, recurso que o programa não tem |
 | Elipsoide girado em planta | Eixos do elipsoide sempre em x e y | Até 3% no Exemplo 4 de Wan et al., com sismo transversal | Média; mais uma variável na busca | Wan et al. (2018), exemplo 4, só para F/F0 e direção |
 | Sismo oblíquo com limite inferior, trinca, canto ou arco, `rx ≠ rz` e `kh` crítico | Combinações recusadas (`D042`) | Depende do caso | Média | Não pesquisada |
-| Várias sobrecargas, também em bermas e no pé, com variação em x | Uma só carga, uniforme e na crista | Alto: com 60 kPa na berma do Exemplo 15, o FS da busca cai de 1,90 para 1,44. Hoje essa carga não pode ser informada | Média; muda painel, cena e arquivo | ACADS 4, no manual do Slide2 (#9): não serve. A superfície crítica não é circular, e os FS publicados vão de 0,68 a 0,81. Um cálculo à parte deu 0,90 com a forma do programa e 0,80 com superfície poligonal. A validação seria por integração independente e pelo `xslope` |
+| Várias sobrecargas, também em bermas e no pé, com variação em x | Uma só carga, uniforme e na crista | Alto: com 60 kPa em toda a berma do Exemplo 15, sem limite em y, o FS da busca cai de 1,90 para 1,37 (a estimativa anterior, de 1,44, não registrou as hipóteses). Hoje essa carga não pode ser informada | Média; muda painel, cena e arquivo | ACADS 4, no manual do Slide2 (#9): não serve. A superfície crítica não é circular, e os FS publicados vão de 0,68 a 0,81. Um cálculo à parte deu 0,90 com a forma do programa e 0,80 com superfície poligonal. O #60, com duas cargas, também não serve: o talude tem grampos. A validação seria por integração independente e pelo `xslope` |
 | Descida após a crista (barragens e aterros com seção completa) | Face por pontos sem descidas | Baixo: 0,6% em Talbingo, nulo em aterro homogêneo e até 2% em aterro de 10 m sobre argila mole, com crista de 3 m. O FS atual é menor, a favor da segurança | Média | ACADS 2(b), barragem de Talbingo: serve, com círculo e geometria completos. Um cálculo à parte com a descida deu 2,209 (Bishop) e 2,293 (Spencer), contra 2,208 e 2,292 |
 | Spencer em três estágios | Combinação recusada (`D046`) | Baixo: até 0,2% em USACE e Pilarcitos | Média a alta: com camada fraca sobre rocha a 15°, um cálculo à parte convergiu para forças entre colunas a −30°, sem sentido físico, e o FS caiu de 1,39 para 1,15 | USACE (apêndice G) e Pilarcitos: só validam casos em que os dois métodos quase coincidem |
 | Spencer com sismo oblíquo | Combinação recusada (`D046`) | Até 1,8% em `F/F0` no Exemplo 4 de Wan et al. (`D043`) | Média | Wan et al. (2018), exemplo 4, só para `F/F0` e direção |
-| Busca do `kh` crítico em talude íngreme sem trinca | A busca por Bishop pode parar acima do mínimo, contra a segurança (`D049`) | Em um talude de 60°, 0,221 na busca e 0,193 em uma varredura densa | Baixa a média; muda resultados anteriores | Varredura densa de superfícies |
+| Limitar a largura da ruptura (escavação confinada) | A largura da cunha não pode ser limitada | O FS atual é a favor da segurança: no exemplo de Michalowski e Martel, 1,39 sem limite, 1,43 com largura de 2H e cerca de 1,65 com 1H | Média | Michalowski e Martel (2011), 3D, com sismo: serve (`D053`) |
+| Malha mais fina na busca do FS em talude íngreme | Limite de 80 divisões (`D053`) | FS mais exato: a 75°, com nível d'água, o valor da busca ficou até 5% abaixo do de malha fina, a favor da segurança | Baixa; a busca fica mais lenta, e o FS de quase todas as buscas muda | Integração com malha fina |

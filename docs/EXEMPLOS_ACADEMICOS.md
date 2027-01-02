@@ -128,18 +128,18 @@ A opção **Multicamadas** precisa estar marcada; o seletor de exemplos já faz 
 As mesmas do Exemplo 1. O botão **Buscar superfície crítica** faz a busca em três fases:
 
 1. **Varredura:** testa centros (x0; z0) e cotas do ponto mais baixo da esfera, em uma faixa proporcional ao talude.
-2. **Refino:** a partir das melhores regiões, desloca a superfície em passos cada vez menores. O refino pode sair da faixa inicial.
+2. **Refino:** a partir das melhores regiões, desloca a superfície em passos cada vez menores. O refino pode sair da faixa inicial. Se uma dessas superfícies aflorar perto do pé, testa também as que vão do pé à crista, com vários recuos e curvaturas.
 3. **Conferência:** recalcula cada mínimo encontrado com malha mais fina.
 
 O raio é a distância vertical entre o centro e o ponto mais baixo: `R = z0 − cota mais baixa`.
 
 ### Resultado esperado
-**FS = 1.4775** para x0 = -0.669 m, z0 = 14.243 m e R = 14.243 m. O ponto mais baixo da esfera fica na cota do pé.
+**FS = 1.4693** para x0 = -1.219 m, z0 = 15.909 m e R = 15.956 m. A superfície aflora no pé, e o ponto mais baixo da esfera fica 5 cm abaixo da cota dele.
 
 ### Atividade
 1. Carregue o Exemplo 1, clique em **Buscar superfície crítica** e depois em **Aplicar**. O site usa a malha da busca, e o FS da análise é igual ao da tabela.
 2. Compare com o FS do Exemplo 1 (1.6249). O que mudou na posição da superfície?
-3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0757. Depois mude `c'` para 30 kPa: o FS volta a 1.4775. Que grandeza adimensional explica isso?
+3. Mude a altura para 20 m e busque de novo. O resultado deve ser FS = 1.0746. Depois mude `c'` para 30 kPa: o FS volta a praticamente o mesmo valor (1.4694). Que grandeza adimensional explica isso?
 4. Volte ao Exemplo 1 e, em **Limites da busca**, preencha `x0 mín.` com 2 m. O resultado deve ser FS = 1.5488, com um aviso. O que o aviso indica?
 
 ### Comparação com a literatura
@@ -338,7 +338,7 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 ### Atividade
 1. Calcule o FS para `kh` = 0, 0.05, 0.1, 0.15 e 0.2. Os valores esperados são 1.6249, 1.4992, 1.3892, 1.2922 e 1.2061. A relação é linear?
 2. Por tentativas, encontre o `kh` que resulta em FS = 1 nesta superfície (coeficiente sísmico crítico). O valor esperado é cerca de 0.348. Depois, marque **Calcular o kh crítico** e confira.
-3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2763. Compare com a busca do Exemplo 5 (1.4775): o raio aumentou ou diminuiu?
+3. Use **Buscar superfície crítica** com `kh = 0.1`. O resultado deve ser FS = 1.2751. Compare com a busca do Exemplo 5 (1.4693): o raio aumentou ou diminuiu?
 4. Acrescente o nível d'água horizontal do Exemplo 3 (z = 6 m). O FS deve ser 1.3844, quase igual ao do talude seco, embora sem sismo os valores sejam 1.7033 e 1.6249. Por que o sismo reduz mais o FS do talude com água?
 5. Na aba **Didático**, escolha uma coluna e confira `S` com a equação acima.
 
@@ -373,8 +373,8 @@ Exemplo 1 de Loukidis, Bandini e Salgado (2003): H = 25 m, talude 3H:1V, `c' = 2
 ### Atividade
 1. Calcule o FS para `q` = 0, 10, 20 e 50 kPa. Os valores esperados são 1.6249, 1.5570, 1.4972 e 1.3532.
 2. Com `q = 20 kPa`, use uma faixa de 3 m que começa em x = 10, 12, 14 e 17 m. Os valores esperados são 1.5555, 1.5537, 1.5819 e 1.6249. Por que a última posição não altera o FS? Veja o aviso.
-3. Volte à faixa de 10 m a 20 m e use **Buscar superfície crítica**. O resultado deve ser FS = 1.3559. Para que lado a superfície se deslocou em relação à do Exemplo 5?
-4. Acrescente `kh = 0.1`. O FS desta superfície deve ser 1.2934, e o da busca, 1.1761. Compare com o Exemplo 10.
+3. Volte à faixa de 10 m a 20 m e use **Buscar superfície crítica**. O resultado deve ser FS = 1.3535. Para que lado a superfície se deslocou em relação à do Exemplo 5?
+4. Acrescente `kh = 0.1`. O FS desta superfície deve ser 1.2934, e o da busca, 1.1686. Compare com o Exemplo 10.
 
 ### Conferência
 Em argila com `φ = 0` e sem peso próprio, uma faixa carregada rompe por um círculo com centro sobre a sua borda quando `q = 5,52 · c` (Fellenius, 1927). O núcleo, com superfície cilíndrica, reproduz esse valor.
@@ -487,7 +487,7 @@ As fontes são as do Exemplo 12.
 ### Resultado esperado
 **FS = 1.5685** (7 iterações; 506 colunas ativas; volume 89.0 m³)
 
-Sem a sobrecarga, FS = 2.2751 na mesma superfície. A superfície é a crítica da busca, com centro e semieixos arredondados.
+Sem a sobrecarga, FS = 2.2751 na mesma superfície. A superfície é próxima da crítica da busca, cujo FS é menor (ver a atividade).
 
 ### Carga de comprimento finito
 * **Área carregada:** retângulo de 2 m × 4 m, a 1 m da crista. Colunas cortadas pela borda recebem só a parte coberta.
@@ -501,9 +501,9 @@ Busca com a opção de proporções, para B = 2 m e comprimento L:
 | L/B | L (m) | GeoLEM3D | Cheng et al. | FLAC3D |
 | :---: | :---: | :---: | :---: | :---: |
 | 10 | 20 | 1.294 | 1.278 | 1.26 |
-| 4 | 8 | 1.400 | 1.466 | 1.41 |
-| 2 | 4 | 1.562 | 1.706 | 1.60 |
-| 1 | 2 | 1.756 | 2.080 | 1.71 |
+| 4 | 8 | 1.399 | 1.466 | 1.41 |
+| 2 | 4 | 1.557 | 1.706 | 1.60 |
+| 1 | 2 | 1.751 | 2.080 | 1.71 |
 
 * A coluna **Cheng et al.** é o método proposto no artigo; a **FLAC3D** é a redução de resistência feita pelos mesmos autores.
 * A diferença para o FLAC3D é de até 2,7%. Com L/B = 1, os dois valores do artigo diferem entre si em cerca de 20%.
@@ -511,7 +511,7 @@ Busca com a opção de proporções, para B = 2 m e comprimento L:
 ### Atividade
 1. Com a mesma superfície, calcule o FS para comprimentos de 2, 4 e 8 m e, depois, com **Comprimento limitado em y** desligado. Os valores esperados são 1.7989, 1.5685, 1.4965 e 1.4965. Por que os dois últimos são iguais?
 2. Volte a 4 m e mova o centro da carga para y = 0, 1, 2 e 3 m. Os valores esperados são 1.5685, 1.6289, 1.7833 e 1.9807.
-3. Volte a y = 0. Ligue **Testar proporções do elipsoide** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5618, com malha mais fina que a do exemplo. Por que aparece um aviso?
+3. Volte a y = 0. Ligue **Testar proporções do elipsoide** e use **Buscar superfície crítica**. O resultado deve ser FS = 1.5572, com malha mais fina que a do exemplo. Por que aparece um aviso?
 4. Mude o tipo para **Esfera** e busque de novo. O resultado deve ser FS = 1.5868. Quanto se perde ao supor uma superfície esférica?
 
 ### Referência
@@ -542,9 +542,9 @@ O solo e a altura são os do Exemplo 1. Os dois trechos da face continuam a 45°
 * A face só pode subir ou ficar horizontal no sentido +x, sem trechos verticais. Além dos extremos, a cota é constante.
 
 ### Atividade
-1. Use **Buscar superfície crítica** para bermas de 0, 2, 4 e 6 m, mudando o x dos dois últimos pontos. Os valores esperados são 1.4775, 1.6921, 1.9033 e 2.1138. O ganho por metro de berma é constante?
-2. Compare com um talude sem berma e com a mesma inclinação média: **Altura e ângulo**, com H = 10 m e β = 35.5°. A busca deve resultar em FS = 1.7492. Por que ele é menor que o do talude com berma?
-3. Mude a cota da berma de 4 m para 2 m e, depois, para 8 m, mantendo os trechos a 45°. A busca deve resultar em FS = 1.6565 e FS = 1.6697. Qual é a melhor cota para a berma neste caso?
+1. Use **Buscar superfície crítica** para bermas de 0, 2, 4 e 6 m, mudando o x dos dois últimos pontos. Os valores esperados são 1.4693, 1.6908, 1.9033 e 2.1138. O ganho por metro de berma é constante?
+2. Compare com um talude sem berma e com a mesma inclinação média: **Altura e ângulo**, com H = 10 m e β = 35.5°. A busca deve resultar em FS = 1.7456. Por que ele é menor que o do talude com berma?
+3. Mude a cota da berma de 4 m para 2 m e, depois, para 8 m, mantendo os trechos a 45°. A busca deve resultar em FS = 1.6565 e FS = 1.6452. Qual é a melhor cota para a berma neste caso?
 
 ---
 
@@ -680,16 +680,16 @@ O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculo
 
 | Condição | Método | Loukidis et al., 2D | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
 | :--- | :--- | :---: | :---: | :---: |
-| Seco | Bishop | — | 0.426 | 0.464 |
-| Seco | Spencer | 0.432 | 0.431 | 0.469 |
+| Seco | Bishop | — | 0.426 | 0.463 |
+| Seco | Spencer | 0.432 | 0.431 | 0.468 |
 | ru = 0,5 | Bishop | — | 0.127 | 0.159 |
-| ru = 0,5 | Spencer | 0.132 | 0.132 | 0.163 |
+| ru = 0,5 | Spencer | 0.132 | 0.132 | 0.164 |
 
 * O valor publicado usa o método de Spencer, e é com ele que o GeoLEM3D coincide. O de Bishop é um pouco menor, como no Slide, que dá FS = 0.991 com `kh = 0.432`.
 * Em 3D, o `kh` crítico é maior, porque as laterais da cunha também resistem.
 
 ### Atividade
-1. Use **Buscar menor kh crítico** com `kv/kh = 0`. O resultado deve ser kh = 0.4640. Repita com `ru = 0.5`: kh = 0.1586.
+1. Use **Buscar menor kh crítico** com `kv/kh = 0`. O resultado deve ser kh = 0.4633. Repita com `ru = 0.5`: kh = 0.1593.
 2. Volte ao solo seco e mude `kv/kh` para 0.25, 0.5 e 1, sem mudar a superfície. Os valores esperados são 0.4325, 0.4051 e 0.3594. Qual é o sentido mais desfavorável?
 3. Com `kh = 0.432`, informe `kv = 0.1`. Os valores esperados são FS = 1.0913 para baixo e FS = 1.0047 para cima.
 4. Carregue o Exemplo 1 e informe `kh = 0.1` e `kv = 0.05`. Os valores esperados são FS = 1.3735 para baixo e FS = 1.4064 para cima. Por que o sentido mais desfavorável mudou? Compare `c'/(γH)` nos dois casos.
@@ -792,7 +792,7 @@ Os valores publicados são 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com bu
 2. Desmarque **Incluir**. O FS da mesma superfície sobe para 1.9190. Por que esse valor é contra a segurança?
 3. Volte ao exemplo e use **Buscar superfície crítica**. O resultado deve ser FS = 1.7894.
 4. Com a trinca seca, faça a busca para profundidades de 1, 2, 3, 3.64 e 5 m. Os valores esperados são 1.8714, 1.8539, 1.8540, 1.8638 e 1.9161. Por que uma trinca mais funda pode dar FS maior? O que isso diz sobre adotar só a profundidade calculada?
-5. Carregue o Exemplo 1, inclua a trinca com profundidade calculada e água em 100%, e use a busca. O FS crítico passa de 1.4775, sem trinca, para 1.3332.
+5. Carregue o Exemplo 1, inclua a trinca com profundidade calculada e água em 100%, e use a busca. O FS crítico passa de 1.4693, sem trinca, para 1.3324.
 
 ### Referências
 * Craig, R. F. (1997). *Soil Mechanics*, 6ª ed. Citado no manual do GeoStudio para a profundidade da trinca.
@@ -888,7 +888,7 @@ Menor FS de cada método, com **Buscar superfície crítica** e a camada fraca s
 | :---: | :--- | :---: | :---: | :---: |
 | 10° | (-20; -5), (60; 9.1) | 1.46 | 1.45 | menor que 1% |
 | 20° | (-20; -8.8), (60; 20.3) | 0.90 | 0.97 | +7% |
-| 30° | (-20; -13), (60; 33.2) | 0.91 | 1.22 | +34% |
+| 30° | (-20; -13), (60; 33.2) | 0.90 | 1.22 | +35% |
 
 Nestas buscas, o FS de Spencer pode variar na terceira casa decimal de um computador para outro, porque muitas superfícies têm FS quase igual.
 
@@ -899,7 +899,7 @@ O método foi validado com casos publicados em que os dois FS são conhecidos, e
 2. Volte ao exemplo e use **Buscar superfície crítica** com cada método: FS de cerca de 0.97 por Spencer e de 0.90 por Bishop. As superfícies críticas são a mesma?
 3. Volte ao exemplo e desligue **Multicamadas**, mantendo a rocha. Na busca, FS = 2.6431 por Spencer e FS = 2.6586 por Bishop. Por que a diferença quase desaparece sem a camada fraca?
 4. Volte ao exemplo e inclua um sismo com `kh = 0.1`. O FS deve ser 0.7954, contra 0.7142 por Bishop. A diferença entre os métodos aumenta ou diminui?
-5. Carregue o Exemplo 1 e mude o ângulo para 60°, `c'` para 20 kPa e `φ'` para 20°. A busca com Bishop dá FS = 1.2481; com Spencer, não há solução. Inclua a **Trinca de tração**, seca e com a profundidade calculada, e repita a busca com Spencer: FS = 1.1454. O que o primeiro valor deixava de considerar?
+5. Carregue o Exemplo 1 e mude o ângulo para 60°, `c'` para 20 kPa e `φ'` para 20°. A busca com Bishop dá FS = 1.2409; com Spencer, não há solução. Inclua a **Trinca de tração**, seca e com a profundidade calculada, e repita a busca com Spencer: FS = 1.1439. O que o primeiro valor deixava de considerar?
 
 ### Referências
 * Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel inter-slice forces. *Géotechnique*, 17(1), 11–26.
@@ -945,17 +945,17 @@ Menor `kh` crítico de cada método, com **Buscar menor kh crítico** e a camada
 
 | Inclinação | Pontos da rocha (x; z), em m | Bishop | Spencer | Diferença |
 | :---: | :--- | :---: | :---: | :---: |
-| 5° | (-20; -2.5), (60; 4.5) | 0.156 | 0.157 | +1% |
-| 10° | (-20; -5), (60; 9.1) | 0.123 | 0.134 | +10% |
-| 15° | (-20; -6.9), (60; 14.5) | 0.048 | 0.061 | +27% |
+| 5° | (-20; -2.5), (60; 4.5) | 0.157 | 0.158 | +0% |
+| 10° | (-20; -5), (60; 9.1) | 0.123 | 0.135 | +10% |
+| 15° | (-20; -6.9), (60; 14.5) | 0.050 | 0.062 | +25% |
 
 A validação do método, com o caso publicado de Loukidis et al. (2003), está no Exemplo 18.
 
 ### Atividade
 1. Informe `kh = 0.0607`. O FS deve ser 0.9999. Por que ele não é exatamente 1?
-2. Mude o método para **Bishop simplificado** e use **Buscar menor kh crítico**: kh = 0.048, contra 0.061 por Spencer. Qual é o mais conservador? Isso o torna o mais correto?
+2. Mude o método para **Bishop simplificado** e use **Buscar menor kh crítico**: kh = 0.050, contra 0.062 por Spencer. Qual é o mais conservador? Isso o torna o mais correto?
 3. Volte ao exemplo e mude a relação `kv/kh` para 0.5. O `kh` crítico da superfície deve ser 0.0593, com `kv` para baixo. Compare com o Exemplo 18, em que o sentido mais desfavorável é para cima.
-4. Volte ao exemplo e desligue **Multicamadas**, mantendo a rocha. Na busca, kh = 0.505 por Spencer e kh = 0.509 por Bishop. Por que os dois métodos se aproximam?
+4. Volte ao exemplo e desligue **Multicamadas**, mantendo a rocha. Na busca, kh = 0.506 por Spencer e kh = 0.510 por Bishop. Por que os dois métodos se aproximam?
 
 ### Referências
 * Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel inter-slice forces. *Géotechnique*, 17(1), 11–26. O artigo não foi consultado no original; confira-o antes de citá-lo.
