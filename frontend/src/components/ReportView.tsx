@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { assumptions, inputRows, limitsText, type ReportData } from "../analysis/report";
-import { bishopValue, directionText, methodName, searchValue, seismicText } from "../analysis/run";
+import { bishopValue, directionText, methodName, searchValue, seismicText, widthNotes } from "../analysis/run";
 import type { SearchOptions, SearchResponse } from "../types/geolem";
 
 interface ReportViewProps {
@@ -26,7 +26,8 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
         Menor {name} encontrado: <strong>{searchValue(search.critical).toFixed(4)}</strong>
         {!!search.kv && `, com kv para ${search.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável`}, em {search.n_total} cálculos.{" "}
         {userLimits ? `Limites informados: ${userLimits}.` : "Limites calculados pela geometria do talude."}
-        {limits.try_ry_ratios && ellipsoid && " Foram testadas várias proporções ry/rx do elipsoide."}
+        {search.max_width != null && ` Largura máxima da ruptura: ${search.max_width} m.`}
+        {limits.try_ry_ratios && ellipsoid && search.max_width == null && " Foram testadas várias proporções ry/rx do elipsoide."}
         {drawdown && " A busca considera a condição após o rebaixamento."}
         {search.straight && (
           <>
@@ -37,7 +38,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
       <table className="report-candidates">
         <thead>
           <tr>
-            {[name, ...(spencer ? [`${name} de Bishop`] : []), "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
+            {[name, ...(spencer ? [`${name} de Bishop`] : []), "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", "Largura (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
               <th key={h} scope="col">{h}</th>
             ))}
           </tr>
@@ -50,12 +51,14 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
               {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
                 <td key={k}>{v.toFixed(2)}</td>
               ))}
+              <td>{c.width?.toFixed(2) ?? "—"}</td>
               {direction && <td>{c.direction_deg != null ? directionText(c.direction_deg) : "—"}</td>}
               <td>{c.nx && c.ny ? `${c.nx} × ${c.ny}` : "—"}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {widthNotes(search).map((note) => <p key={note}>{note}</p>)}
     </section>
   );
 };
@@ -281,7 +284,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
         <section>
           <h2>Hipóteses e limitações</h2>
           <ul>
-            {assumptions(inputs, search != null || khSearch != null).map((a) => (
+            {assumptions(inputs, search != null || khSearch != null, (search ?? khSearch)?.max_width).map((a) => (
               <li key={a}>{a}</li>
             ))}
           </ul>

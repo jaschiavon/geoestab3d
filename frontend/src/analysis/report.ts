@@ -150,7 +150,7 @@ export function limitsText(limits: SearchLimits): string {
 }
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
-export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
+export function assumptions(inputs: CaseInputs, searched: boolean, maxWidth?: number): string[] {
   const { layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge, bedrock, tension_crack: crack, method, soil, surface } = inputs;
   const { plan } = inputs.slope;
   const oblique = !!kh && !!angle;
@@ -252,6 +252,11 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
     out.push(
       `Busca com o centro na cota da crista ou acima e cunha com espessura mínima de 0,1·H${bedrock ? " (ou menor, se o solo sobre a rocha for mais fino)" : ""}. Os valores são mínimos locais encontrados na faixa pesquisada.`
     );
+    if (maxWidth != null && !plan) {
+      out.push(
+        `Ruptura com largura de até ${maxWidth} m na direção y: a busca usa elipsoides com rx = rz e ajusta ry a essa largura. O apoio do solo ou da estrutura além dela não é verificado.`
+      );
+    }
   }
   return out;
 }

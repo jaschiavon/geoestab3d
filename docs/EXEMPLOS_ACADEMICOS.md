@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte e quatro roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e cinco roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -1002,7 +1002,7 @@ Michalowski e Martel (2011) usam análise limite em 3D, com a largura da ruptura
 | Este talude, kh = 0,2 | 2 | 0.98 (ábaco, leitura aproximada) | 0.999 | 2,15·H |
 | 45°, H = 15 m, c' = 40 kPa, φ' = 20°, γ = 18 kN/m³, kh = 0,2 | 2 | 1.42 | 1.386 | 2,86·H |
 
-* O site não limita a largura. Com ela fixada em 2·H, o que só os testes do programa fazem, o caso de 45° dá 1.42.
+* Com a largura limitada a 2·H, na seção de busca do site, o caso de 45° dá 1.425. O Exemplo 25 trata disso.
 * Quanto mais estreita a ruptura, maior o FS, porque as laterais resistem mais.
 
 ### Atividade
@@ -1011,6 +1011,55 @@ Michalowski e Martel (2011) usam análise limite em 3D, com a largura da ruptura
 3. Volte ao exemplo, informe `kh = 0.2` e use a busca do FS: FS = 0.9990. Com `kh = 0.15`, FS = 1.0551.
 4. Mude o método para **Spencer** e busque o menor `kh` crítico: kh = 0.194. Por que os dois métodos quase coincidem aqui, ao contrário do Exemplo 23?
 5. Monte o caso de 45° da tabela e use a busca do FS: FS = 1.3860. O projeto é uma escavação com 30 m de largura. O valor do site é a favor ou contra a segurança?
+
+### Referências
+* Michalowski, R. L.; Martel, T. (2011). Stability charts for 3D failures of steep slopes subjected to seismic excitation. *Journal of Geotechnical and Geoenvironmental Engineering*, 137(2), 183–189.
+
+---
+
+## Exemplo 25 — Caso publicado: escavação de 30 m de largura, com sismo
+
+**Objetivo:** ver como a largura disponível para a ruptura muda o FS e comparar com um caso 3D publicado.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 15 m; β = 45°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 40 kPa; φ' = 20°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.2 |
+| Superfície | Elipsoide: centro (0.69; 0; 22.82) m; rx = 22.83 m; ry = 20.6 m; rz = 22.83 m |
+| Malha | 80 × 56, sem refino de borda |
+| Busca | Largura máxima da ruptura de 30 m |
+
+### Resultado esperado
+**FS = 1.4250** (6 iterações; 1222 colunas ativas; volume 2435.4 m³)
+
+O talude fica entre duas formações rochosas a 30 m uma da outra, e a ruptura não pode ser mais larga que isso. O valor publicado é **1.42**, de um ábaco. A superfície é a crítica da busca com essa largura, com centro e semieixos arredondados.
+
+### Largura máxima da ruptura
+* Fica em **Busca da Superfície Crítica**. A busca usa elipsoides com `rx = rz` e ajusta `ry` para a cunha ter a largura informada.
+* Ela não altera o cálculo de uma só superfície: use a busca e, depois, **Aplicar**.
+
+| Largura máxima (m) | B/H | FS da busca | Largura da cunha (m) |
+| :---: | :---: | :---: | :---: |
+| 15 | 1 | 1.662 | 15.0 |
+| 22.5 | 1,5 | 1.493 | 22.5 |
+| 30 | 2 | 1.425 | 30.0 |
+| 45 | 3 | 1.364 | 45.0 |
+| 75 | 5 | 1.325 | 75.0 |
+| Sem limite, com esfera | — | 1.386 | 42.9 |
+
+* **Estreita:** as laterais resistem mais, e o FS sobe. Usar o valor sem limite seria a favor da segurança.
+* **Larga:** o FS fica menor que o da esfera. Em um talude longo, o valor da esfera seria contra a segurança.
+* **Muito larga:** o artigo estima 1.18 em deformação plana (2D). O elipsoide alongado não chega a esse valor, porque as seções perto das pontas são sempre menores que a central. Nos ábacos, com 5·H, o FS do programa ficou de 4% a 7% acima do publicado.
+
+### Atividade
+1. Use **Buscar superfície crítica** com as larguras da tabela. Entre quais larguras o FS muda mais?
+2. Apague a largura, escolha a superfície **Esfera** e busque de novo: FS = 1.3860. Por que o valor fica entre os de 30 e de 45 m?
+3. Volte ao exemplo, desligue o sismo e busque com 30 m: FS = 1.8526. O artigo cita 1.82, de outro ábaco.
+4. Mude o método para **Spencer**, com `kh = 0.2` e 30 m: FS = 1.4269. O método importa neste caso?
+5. Depois de **Aplicar** as superfícies de 15 e de 75 m, compare a cena 3D vista de frente. O que muda na forma da cunha?
 
 ### Referências
 * Michalowski, R. L.; Martel, T. (2011). Stability charts for 3D failures of steep slopes subjected to seismic excitation. *Journal of Geotechnical and Geoenvironmental Engineering*, 137(2), 183–189.
