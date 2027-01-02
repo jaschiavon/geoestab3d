@@ -506,6 +506,18 @@ button:disabled {
   border-bottom: 1px solid #1e293b;
 }
 
+/* Tabela da busca: valores empilhados, para caber no painel com Spencer, elipsoide e direção */
+.search-table td {
+  vertical-align: top;
+}
+.search-table td > * {
+  display: block;
+  white-space: nowrap;
+}
+.search-table .btn-link {
+  padding-left: 0;
+}
+
 .eq-box {
   background: #0b1220;
   border: 1px solid #334155;

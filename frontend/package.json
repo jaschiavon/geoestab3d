@@ -1,7 +1,7 @@
 {
   "name": "geolem3d-frontend",
   "private": true,
-  "version": "0.23.0",
+  "version": "0.23.1",
   "type": "module",
   "scripts": {
     "prepare-engine": "node scripts/prepare-engine.mjs",

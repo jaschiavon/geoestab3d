@@ -365,6 +365,9 @@ class EllipsoidSurface:
     """Superfície de ruptura elipsoidal com centro (x0, y0, z0) e semieixos (rx, ry, rz).
 
     Quando rx == ry == rz == R, reproduz exatamente SphereSurface(x0, y0, z0, R).
+
+    Com center_length, a superfície é aberta ao meio em y0, e um trecho central com esse comprimento,
+    de seção constante em y, separa as duas metades do elipsoide (D059).
     """
 
     x0: float
@@ -373,10 +376,24 @@ class EllipsoidSurface:
     rx: float
     ry: float
     rz: float
+    center_length: float = 0.0  # comprimento do trecho central, em y [m]
 
     def __post_init__(self) -> None:
         if self.rx <= 0 or self.ry <= 0 or self.rz <= 0:
             raise ValueError("Os semieixos do elipsoide (rx, ry, rz) devem ser positivos.")
+        if not math.isfinite(self.center_length) or self.center_length < 0:
+            raise ValueError("O comprimento do trecho central não pode ser negativo.")
+
+    @property
+    def half_length(self) -> float:
+        """Meia extensão da superfície em y, com a metade do trecho central."""
+        return 0.5 * self.center_length + self.ry
+
+    def end_offset(self, y: float) -> float:
+        """Posição de y na ponta, em fração de ry, com sinal: 0 em todo o trecho central."""
+        if self.center_length == 0.0:
+            return (y - self.y0) / self.ry
+        return math.copysign(max(0.0, abs(y - self.y0) - 0.5 * self.center_length) / self.ry, y - self.y0)
 
     @classmethod
     def from_sphere(cls, sphere: SphereSurface) -> "EllipsoidSurface":
@@ -554,6 +571,7 @@ class SurfaceCandidateResult:
     direction_deg: Optional[float] = None  # direção de deslizamento, se calculada
     fs_bishop: Optional[float] = None  # só no método de Spencer
     side_force_deg: Optional[float] = None
+    center_length: float = 0.0  # trecho central de seção constante, em y [m]
     width: Optional[float] = None  # largura da cunha em y [m] (preenchida pela busca automática)
 
 
@@ -595,6 +613,8 @@ class AutoSearchConfig:
     kv_ratio: float = 0.0  # kv / kh, só com objective="kh"
     # Largura máxima da ruptura [m]: ry é ajustado em cada superfície, com rx = rz, no lugar de ry_ratio
     max_width: Optional[float] = None
+    # Com largura máxima, ry vai só até rx, e um trecho central de seção constante completa a largura
+    flat_center: bool = True
 
     def __post_init__(self) -> None:
         if self.objective not in ("fs", "kh"):

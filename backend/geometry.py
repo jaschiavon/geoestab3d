@@ -191,7 +191,8 @@ def half_width_fraction(
     """Meia largura da massa analisada, em fração de ry; 0 se não houver cunha. Só para talude reto.
 
     Em cada x, a cunha vai até onde a superfície encontra o terreno ou o fundo da trinca (`floor`).
-    Como nada varia em y, a fração não depende de ry: uma largura B pede ry = B / (2 * fração).
+    Como nada varia em y, a fração não depende de ry: uma largura B, sem trecho central, pede
+    ry = B / (2 * fração).
     """
     lo, hi = sliding_band(slope, surface, bedrock) or (-math.inf, math.inf)
     corners = [p[0] for p in slope.profile or ((slope.x_toe, 0.0), (slope.x_crest, 0.0))]
@@ -219,7 +220,7 @@ def sphere_base_elevation(x: float, y: float, sphere: SphereSurface) -> float | 
 def ellipsoid_base_elevation(x: float, y: float, ellipsoid: EllipsoidSurface) -> float | None:
     """Retorna a cota inferior z_s(x, y) do elipsoide ou None se fora da projeção."""
     ux = (x - ellipsoid.x0) / ellipsoid.rx
-    uy = (y - ellipsoid.y0) / ellipsoid.ry
+    uy = ellipsoid.end_offset(y)
     rem = 1.0 - ux * ux - uy * uy
     if rem <= 0.0:
         return None
@@ -700,7 +701,7 @@ def _eval_ellipsoid_column(
 ) -> ColumnData | None:
     """Avalia uma única coluna prismática vertical para superfície elipsoidal."""
     ux = (x - ellipsoid.x0) / ellipsoid.rx
-    uy = (y - ellipsoid.y0) / ellipsoid.ry
+    uy = ellipsoid.end_offset(y)
     rem = 1.0 - ux * ux - uy * uy
     if rem <= 0.0:
         return None
@@ -848,6 +849,31 @@ def _in_band(x: float, y: float, slope: SlopeParams, band: Optional[Tuple[float,
     return band is None or band[0] < section_abscissa(x, y, slope) < band[1]
 
 
+def end_divisions(ny: int) -> int:
+    """Divisões de cada ponta, de um total de ny: 3/4 delas ficam nas duas pontas."""
+    return max(1, 3 * ny // 8)
+
+
+def _rows(ellipsoid: EllipsoidSurface, ny: int, half_y: float) -> List[Tuple[float, float]]:
+    """Linhas da malha em y, como (centro, largura).
+
+    No trecho central, a seção é constante: a largura das colunas não muda o FS, e a maior parte das
+    divisões vai para as pontas. Sem ele, a malha é uniforme.
+    """
+    center = 0.5 * ellipsoid.center_length
+    if center == 0.0 or half_y <= center or ny < 4:
+        y_min = ellipsoid.y0 - half_y
+        dy = (ellipsoid.y0 + half_y - y_min) / ny
+        return [(y_min + (j + 0.5) * dy, dy) for j in range(ny)]
+    n_end = end_divisions(ny)
+    n_center = ny - 2 * n_end
+    d_end, d_center = (half_y - center) / n_end, 2.0 * center / n_center
+    left = [(ellipsoid.y0 - half_y + (j + 0.5) * d_end, d_end) for j in range(n_end)]
+    middle = [(ellipsoid.y0 - center + (j + 0.5) * d_center, d_center) for j in range(n_center)]
+    right = [(2.0 * ellipsoid.y0 - y, d) for y, d in reversed(left)]
+    return left + middle + right
+
+
 def discretize_ellipsoid(
     slope: SlopeParams,
     soil: SoilParams,
@@ -870,14 +896,16 @@ def discretize_ellipsoid(
     comprimento finito centrada fora de y0 quebra a simetria.
 
     Com limite inferior, as colunas são divididas nas linhas de corte, de saída da cunha e de
-    mudança de camada na base, o que dispensa o refino de borda. O mesmo vale com trinca de tração, com
-    a divisão também na parede dela.
+    mudança de camada na base, o que dispensa o refino de borda. O mesmo vale com trecho central e com
+    trinca de tração, nesta com a divisão também na parede dela.
     """
     if half and grid.ny % 2:
         raise ValueError("half=True exige ny par.")
     if half and not loads_are_symmetric(surcharge, ellipsoid.y0):
         raise ValueError("half=True exige sobrecarga centrada em y0.")
     validate_plan(slope, ellipsoid.y0)
+    if slope.plan is not None and ellipsoid.center_length > 0.0:
+        raise ValueError("O trecho central da superfície não se aplica a talude em canto ou arco em planta.")
     validate_bedrock(slope, bedrock)
     validate_loads(slope, kh, surcharge, kv)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
@@ -886,12 +914,12 @@ def discretize_ellipsoid(
     x_min = ellipsoid.x0 - ellipsoid.rx
     x_max = ellipsoid.x0 + ellipsoid.rx
 
-    half_y = ellipsoid.ry if y_half_width is None else min(ellipsoid.ry, abs(y_half_width))
-    y_min = ellipsoid.y0 - half_y
-    y_max = ellipsoid.y0 + half_y
+    half_y = ellipsoid.half_length if y_half_width is None else min(ellipsoid.half_length, abs(y_half_width))
+    rows = _rows(ellipsoid, grid.ny, half_y)
+    if half:
+        rows = rows[: grid.ny // 2]
 
     dx = (x_max - x_min) / grid.nx
-    dy = (y_max - y_min) / grid.ny
     band = sliding_band(slope, ellipsoid, bedrock)
 
     columns: List[ColumnData] = []
@@ -905,20 +933,23 @@ def discretize_ellipsoid(
         if all(base is None or bedrock_elevation(x, bedrock) <= base for x, base in sections):
             bedrock = None
 
-    split = bedrock is not None or crack is not None
-    ys = [y_min + (j + 0.5) * dy for j in range(grid.ny // 2 if half else grid.ny)]
-    states = [0] * len(ys)  # estado da base na borda esquerda da célula, em cada linha
+    # No trecho central, as linhas são iguais: o erro das colunas cortadas na borda não se compensaria
+    split = bedrock is not None or crack is not None or ellipsoid.center_length > 0.0
+    states = [0] * len(rows)  # estado da base na borda esquerda da célula, em cada linha
 
     for i in range(grid.nx if split else 0):
         x1, x2 = x_min + i * dx, x_min + (i + 1) * dx
         strata_at = {}
-        for j, y in enumerate(ys):
+        for j, (y, dy) in enumerate(rows):
 
             def state(x: float) -> int:
                 return _base_state(x, y, slope, ellipsoid, bedrock, band, ordered_layers, floor)
 
-            state1, states[j] = states[j], state(x2)
-            parts = _split_at_transitions(x1, x2, state1, states[j], state)
+            if j > 0 and ellipsoid.center_length > 0.0 and ellipsoid.end_offset(y) == ellipsoid.end_offset(rows[j - 1][0]) == 0.0:
+                states[j] = states[j - 1]  # linhas do trecho central são iguais
+            else:
+                state1, states[j] = states[j], state(x2)
+                parts = _split_at_transitions(x1, x2, state1, states[j], state)
             for x, width in parts:
                 if (crack is not None or state1 == states[j] == 0) and state(x) == 0:
                     continue
@@ -939,9 +970,7 @@ def discretize_ellipsoid(
     for i in range(0 if split else grid.nx):
         x = x_min + (i + 0.5) * dx
         column_strata = _strata_at(x, ordered_layers)  # não varia em y
-        for j in range(grid.ny // 2 if half else grid.ny):
-            y = y_min + (j + 0.5) * dy
-
+        for j, (y, dy) in enumerate(rows):
             if grid.refine_border and _cell_is_partially_cut(x, y, dx, dy, slope, ellipsoid):
                 n_sub = grid.refine_subdiv
                 sub_dx = dx / n_sub
