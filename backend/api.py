@@ -28,11 +28,10 @@ from backend.models import (
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
-from backend.spencer import validate_method
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.16.0",
+    version="0.17.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelos métodos de Bishop 3D "
         "Simplificado e de Spencer 3D (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, trinca de tração, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -231,6 +230,12 @@ class CriticalSeismicOut(BaseModel):
     kv: Optional[float] = None
     kv_ratio: float
     message: Optional[str] = Field(None, description="Motivo, quando kh é nulo")
+    method: str = "bishop"
+    kh_bishop: Optional[float] = Field(None, description="kh crítico de Bishop da mesma superfície (só com Spencer)")
+    side_force_deg: Optional[float] = Field(
+        None, description="Inclinação das forças entre colunas, no método de Spencer [graus]"
+    )
+    warnings: List[str] = Field(default_factory=list)
 
 
 class AnalyzeResponse(BaseModel):
@@ -338,6 +343,7 @@ class SurfaceCandidateOut(BaseModel):
     ny: Optional[int] = None
     kh_critical: Optional[float] = None
     kv_critical: Optional[float] = None
+    kh_bishop: Optional[float] = Field(None, description="kh crítico de Bishop da mesma superfície (só com Spencer)")
     direction_deg: Optional[float] = Field(None, description="Direção de deslizamento em planta [graus]")
     fs_bishop: Optional[float] = Field(None, description="FS de Bishop da mesma superfície (só com Spencer)")
     side_force_deg: Optional[float] = Field(
@@ -455,7 +461,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.16.0"}
+    return {"status": "ok", "version": "0.17.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])
@@ -534,7 +540,6 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
             )
         critical = None
         if req.critical_kh:
-            validate_method(req.method, critical_kh=True)
             if direction != DirectionParams():
                 raise ValueError(OBLIQUE_CRITICAL_KH)
             critical = solve_critical_kh(
@@ -542,6 +547,7 @@ def analyze(req: AnalyzeRequest) -> AnalyzeResponse:
                 layers=layers, pore_pressure=pp, surcharge=surcharge, kv_ratio=req.kv_ratio,
                 bedrock=bedrock,
                 crack=crack,
+                method=req.method,
             )
     except (Bishop3DError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

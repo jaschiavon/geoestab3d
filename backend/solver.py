@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import List, Optional, Sequence
 
 from backend.direction import solve_direction, validate_direction
@@ -35,7 +36,14 @@ from backend.models import (
     TensionCrackParams,
     check_kv_ratio,
 )
-from backend.spencer import Bishop3DError, solve_spencer, validate_method
+from backend.spencer import (
+    Bishop3DError,
+    NoSpencerKhError,
+    inclination_warnings,
+    solve_spencer,
+    spencer_critical_kh,
+    validate_method,
+)
 
 
 def _driving_term(col: ColumnData) -> float:
@@ -563,9 +571,14 @@ def solve_critical_kh(
     kv_ratio: float = 0.0,
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
+    method: str = "bishop",
 ) -> CriticalSeismic:
-    """Coeficiente sísmico horizontal crítico de uma superfície (Bishop 3D, FS = 1)."""
+    """Coeficiente sísmico horizontal crítico de uma superfície (FS = 1), por Bishop 3D ou Spencer 3D.
+
+    No método de Spencer, traz também o valor de Bishop. Se não houver solução, `message` diz o motivo.
+    """
     check_kv_ratio(kv_ratio)
+    spencer = validate_method(method, pore_pressure=pore_pressure)
     validate_staged(soil, layers, pore_pressure, KH_REF)
     ellipsoid = EllipsoidSurface.from_sphere(surface) if isinstance(surface, SphereSurface) else surface
     columns, _, _ = discretize_ellipsoid(
@@ -574,9 +587,49 @@ def solve_critical_kh(
     )
     if not columns:
         raise Bishop3DError("Nenhuma coluna ativa encontrada na interseção da superfície com o talude.")
-    kh = critical_kh_value(columns, soil, kv_ratio)
-    if kh is None or kh >= 1.0:
-        return CriticalSeismic(None, None, kv_ratio, NO_CRITICAL_KH)
-    if kh < 0.0:
-        return CriticalSeismic(None, None, kv_ratio, NO_STATIC_STABILITY)
-    return CriticalSeismic(kh, kv_ratio * kh, kv_ratio)
+
+    def outcome(kh: Optional[float], **extra) -> CriticalSeismic:
+        if kh is None or kh >= 1.0:
+            return CriticalSeismic(None, None, kv_ratio, NO_CRITICAL_KH, **extra)
+        if kh < 0.0:
+            return CriticalSeismic(None, None, kv_ratio, NO_STATIC_STABILITY, **extra)
+        return CriticalSeismic(kh, kv_ratio * kh, kv_ratio, **extra)
+
+    if not spencer:
+        return outcome(critical_kh_value(columns, soil, kv_ratio))
+    try:
+        bishop = outcome(critical_kh_value(columns, soil, kv_ratio)).kh
+    except Bishop3DError:
+        bishop = None
+    extra = {"method": "spencer", "kh_bishop": bishop}
+    try:
+        kh, lam = spencer_critical_kh(columns, soil, ellipsoid.x0, ellipsoid.z0, KH_REF, kv_ratio, bishop)
+    except NoSpencerKhError as exc:
+        return CriticalSeismic(None, None, kv_ratio, str(exc), **extra)
+    found = outcome(kh, **extra)
+    if found.kh is None:
+        return found
+    # O equilíbrio com FS = 1 pode ter mais de uma raiz: vale só a que o cálculo do FS também encontra
+    if not _has_unit_fs(
+        discretize_ellipsoid(
+            slope, soil, ellipsoid, grid, layers=layers, pore_pressure=pore_pressure, kh=found.kh, kv=found.kv,
+            surcharge=surcharge, bedrock=bedrock, crack=crack,
+        ), soil, ellipsoid,
+    ):
+        return CriticalSeismic(None, None, kv_ratio, str(NoSpencerKhError(bishop)), **extra)
+    delta = math.degrees(math.atan(lam))
+    return replace(found, side_force_deg=delta, warnings=inclination_warnings(delta, kh, bishop))
+
+
+UNIT_FS_TOL = 1e-3
+
+
+def _has_unit_fs(discretized, soil: SoilParams, surface: EllipsoidSurface) -> bool:
+    """O FS de Spencer destas colunas, já com o sismo crítico, é 1?"""
+    columns, volume, weight = discretized
+    try:
+        bishop = solve_bishop_3d_columns(columns, soil, volume, weight)
+        fs = solve_spencer(columns, soil, volume, weight, surface.x0, surface.z0, bishop.fs).fs
+    except Bishop3DError:
+        return False
+    return abs(fs - 1.0) < UNIT_FS_TOL

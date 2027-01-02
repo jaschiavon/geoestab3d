@@ -502,6 +502,10 @@ class CriticalSeismic:
     kv: Optional[float]
     kv_ratio: float
     message: Optional[str] = None  # motivo, quando kh é None
+    method: str = "bishop"
+    kh_bishop: Optional[float] = None  # kh crítico de Bishop da mesma superfície, no método de Spencer
+    side_force_deg: Optional[float] = None  # inclinação das forças entre colunas, no método de Spencer
+    warnings: List[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -546,6 +550,7 @@ class SurfaceCandidateResult:
     ny: Optional[int] = None
     kh_critical: Optional[float] = None  # só na busca do kh crítico; nesse caso, fs é o FS com esse kh
     kv_critical: Optional[float] = None
+    kh_bishop: Optional[float] = None  # kh crítico de Bishop da mesma superfície, no método de Spencer
     direction_deg: Optional[float] = None  # direção de deslizamento, se calculada
     fs_bishop: Optional[float] = None  # só no método de Spencer
     side_force_deg: Optional[float] = None

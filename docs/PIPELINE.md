@@ -82,14 +82,19 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **16.2** Buscas, API e cálculo no navegador (implementada).
   * **16.3** Site (painel e cena 3D), arquivo JSON (formato 10) e relatório (implementada).
   * **16.4** Roteiro 21 (Wan et al., 2018) e documentos (implementada).
-* **Etapa 17 (`etapa-17`) — Implementada, aguardando a incorporação à `main`:** Método de Spencer em 3D.
+* **Etapa 17 (`etapa-17`) — Concluída:** Método de Spencer em 3D.
   * **17.1** Equilíbrio global de forças e de momentos, no núcleo, com Bishop como padrão (implementada).
   * **17.2** Buscas, API e cálculo no navegador (implementada).
   * **17.3** Site (painel, resultados e aba Didático), arquivo JSON (formato 11) e relatório (implementada).
   * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos (implementada).
+* **Etapa 18 (`etapa-18`) — Em andamento:** `kh` crítico pelo método de Spencer.
+  * **18.1** Solução direta com FS = 1, com `kv = λ·kh`, no núcleo (implementada).
+  * **18.2** Busca, API e cálculo no navegador (implementada).
+  * **18.3** Site (painel e resultados), arquivo JSON (formato 12) e relatório.
+  * **18.4** Comparação com Loukidis et al. (2003) no Roteiro 18, Roteiro 23 e documentos.
 
 ## Etapas futuras
-Opções levantadas nas Etapas 12 a 17, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 a 18, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
@@ -98,4 +103,8 @@ Opções levantadas nas Etapas 12 a 17, a fazer por decisão do usuário. A orde
 | Ruptura em um dos lados de um canto em planta | Só superfícies no eixo de simetria (`D030`) | Quase nulo em solo homogêneo: em cinco solos, com cantos convexos de 90° e 135° e esfera, o FS fora do eixo ficou de 0% a 0,6% abaixo do FS do talude reto, que a busca já informa. Cantos côncavos e cargas junto ao canto não foram testados | Média, com a direção da Etapa 16 | Nian et al. (2012), no manual do Slide3 (#8 e #9): não serve. Na figura do #8, a superfície crítica é cortada pelo limite lateral do modelo, recurso que o programa não tem |
 | Elipsoide girado em planta | Eixos do elipsoide sempre em x e y | Até 3% no Exemplo 4 de Wan et al., com sismo transversal | Média; mais uma variável na busca | Wan et al. (2018), exemplo 4, só para F/F0 e direção |
 | Sismo oblíquo com limite inferior, trinca, canto ou arco, `rx ≠ rz` e `kh` crítico | Combinações recusadas (`D042`) | Depende do caso | Média | Não pesquisada |
-| Spencer com sismo oblíquo, três estágios e `kh` crítico | Combinações recusadas (`D046`) | Não estimado | Média | Não pesquisada |
+| Várias sobrecargas, também em bermas e no pé, com variação em x | Uma só carga, uniforme e na crista | Alto: com 60 kPa na berma do Exemplo 15, o FS da busca cai de 1,90 para 1,44. Hoje essa carga não pode ser informada | Média; muda painel, cena e arquivo | ACADS 4, no manual do Slide2 (#9): não serve. A superfície crítica não é circular, e os FS publicados vão de 0,68 a 0,81. Um cálculo à parte deu 0,90 com a forma do programa e 0,80 com superfície poligonal. A validação seria por integração independente e pelo `xslope` |
+| Descida após a crista (barragens e aterros com seção completa) | Face por pontos sem descidas | Baixo: 0,6% em Talbingo, nulo em aterro homogêneo e até 2% em aterro de 10 m sobre argila mole, com crista de 3 m. O FS atual é menor, a favor da segurança | Média | ACADS 2(b), barragem de Talbingo: serve, com círculo e geometria completos. Um cálculo à parte com a descida deu 2,209 (Bishop) e 2,293 (Spencer), contra 2,208 e 2,292 |
+| Spencer em três estágios | Combinação recusada (`D046`) | Baixo: até 0,2% em USACE e Pilarcitos | Média a alta: com camada fraca sobre rocha a 15°, um cálculo à parte convergiu para forças entre colunas a −30°, sem sentido físico, e o FS caiu de 1,39 para 1,15 | USACE (apêndice G) e Pilarcitos: só validam casos em que os dois métodos quase coincidem |
+| Spencer com sismo oblíquo | Combinação recusada (`D046`) | Até 1,8% em `F/F0` no Exemplo 4 de Wan et al. (`D043`) | Média | Wan et al. (2018), exemplo 4, só para `F/F0` e direção |
+| Busca do `kh` crítico em talude íngreme sem trinca | A busca por Bishop pode parar acima do mínimo, contra a segurança (`D049`) | Em um talude de 60°, 0,221 na busca e 0,193 em uma varredura densa | Baixa a média; muda resultados anteriores | Varredura densa de superfícies |

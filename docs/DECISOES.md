@@ -496,3 +496,33 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `11`, com `method` opcional nas entradas e `fs_bishop` no resultado. Os formatos `1` a `10` continuam abrindo. A versão 0.19.0 recusa o formato `11`.
 * **Roteiro 22:** caso didático, e não publicado, com camada fraca sobre rocha a 20°. Nas buscas com Spencer, o FS variou até 0,2% entre o Python local e o do navegador, porque muitas superfícies têm FS quase igual. Por isso, o roteiro dá esses valores com duas casas.
 * **Testes:** `tests/fixtures/analises-0.19.0.json` guarda 14 análises geradas pelo código da tag `etapa-16`.
+
+### D048 — Escopo da Etapa 18 e referência do `kh` crítico por Spencer
+* **Data:** 2027-01-01
+* **Escopo (escolha do usuário):** `kh` crítico pelo método de Spencer. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** com base fraca e inclinada, o `kh` crítico de Bishop fica abaixo do de Spencer, e a combinação era recusada (`D046`).
+* **Referência:** Loukidis et al. (2003), pelo manual do Slide2 (problema 62): com o `kh` publicado (0,432 e 0,132) e círculo pelo pé, o Spencer do Slide dá FS de 1,001 nos dois casos. O artigo original não foi consultado.
+* **Lacuna:** não foi encontrado `kh` crítico publicado com camada fraca sobre rocha inclinada.
+
+### D049 — `kh` crítico pelo método de Spencer no núcleo e na busca
+* **Data:** 2027-01-01
+* **Complementa:** D033 e D046.
+* **Solução:** com FS = 1 e `tan δ` fixo, as somas de forças e de momentos são lineares em `kh`. O equilíbrio de momentos dá `kh` direto, e resta procurar o `tan δ` que equilibra as forças, na mesma ordem da `D046`.
+* **Conferência embutida:** o sistema pode ter outras raízes. Por isso, o FS é recalculado com o `kh` encontrado, e a superfície é recusada se ele não der 1. Em 856 superfícies aleatórias, isso ocorreu em 12.
+* **Sem solução:** o programa informa o motivo e o valor de Bishop, e **não troca de método**.
+* **Inclinação contrária:** se `δ` for menor que −5° e o resultado diferir do de Bishop em mais de 1%, há um aviso, também no FS de Spencer. Na busca do `kh` crítico, essas superfícies não podem definir o mínimo. A busca do FS não mudou, só ganhou o aviso.
+* **Busca:** varredura com Bishop e refino com Spencer. Levou de 1 a 2,2 vezes o tempo da busca com Bishop.
+* **API:** `critical_kh` e `objective = "kh"` passam a aceitar `method = "spencer"`. A resposta traz `kh_bishop`, da mesma superfície, e, na análise, `method`, `side_force_deg` e `warnings`.
+* **Combinações ainda recusadas:** sismo oblíquo ou direção calculada e três estágios.
+* **Validação:** Loukidis et al. (2003), 2D, `0.431` e `0.132`, contra `0.432` e `0.132` (Bishop: `0.424` e `0.125`, com o mesmo refino contínuo); integração numérica independente, em 3D, em 8 casos com `kv`, água, sobrecarga, trinca e rocha inclinada, até 0,001 em `kh`.
+* **Diferença em relação a Bishop**, em buscas com esfera e `kv = 0`:
+
+| Caso | Bishop | Spencer | Diferença |
+|---|---|---|---|
+| Exemplo 18 (Loukidis et al., seco) | 0,464 | 0,469 | +1% |
+| Talude padrão (10 m, 45°) | 0,281 | 0,282 | +0,1% |
+| 60°, `c' = 20 kPa`, `φ' = 20°`, com trinca | 0,115 | 0,110 | −4% |
+| Camada fraca sobre rocha a 10° | 0,123 | 0,134 | +10% |
+| Camada fraca sobre rocha a 15° | 0,048 | 0,061 | +27% |
+
+* **Achado na busca por Bishop:** no talude de 60° acima, sem trinca, a busca do `kh` crítico parou em `0.221`, e uma varredura densa encontrou `0.193`, em superfície que passa logo abaixo do pé. Vem da Etapa 13 e não foi alterada aqui, para manter os resultados anteriores. Está em **Etapas futuras**.

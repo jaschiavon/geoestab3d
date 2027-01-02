@@ -30,7 +30,6 @@ from backend.models import (
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
-from backend.spencer import validate_method
 
 _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
 _SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
@@ -124,10 +123,9 @@ def analyze(req: dict) -> dict:
 
     critical = None
     if req.get("critical_kh"):
-        validate_method(kwargs["method"], critical_kh=True)
         if kwargs["direction"] != DirectionParams():
             raise ValueError(OBLIQUE_CRITICAL_KH)
-        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock", "crack")
+        names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock", "crack", "method")
         ratio = 0.0 if req.get("kv_ratio") is None else req["kv_ratio"]
         critical = vars(solve_critical_kh(surface=shape, kv_ratio=ratio, **{k: kwargs[k] for k in names}))
 

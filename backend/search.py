@@ -50,6 +50,7 @@ from backend.solver import (
     NO_CRITICAL_KH,
     NO_STATIC_STABILITY,
     OBLIQUE_CRITICAL_KH,
+    UNIT_FS_TOL,
     Bishop3DError,
     bedrock_warnings,
     critical_kh_value,
@@ -58,19 +59,25 @@ from backend.solver import (
     solve_bishop_3d_ellipsoid,
     surcharge_warnings,
 )
-from backend.spencer import NoSpencerSolutionError, validate_method
+from backend.spencer import (
+    NoSpencerKhError,
+    NoSpencerSolutionError,
+    inclination_warnings,
+    spencer_critical_kh,
+    validate_method,
+)
 
 
 class UnstableWithoutSeismicError(Bishop3DError):
     """FS < 1 já sem sismo: o talude não tem kh crítico."""
 
 
-def _no_spencer_warning(missing: Sequence[float], fs: float = math.inf) -> List[str]:
-    """Aviso sobre superfícies sem solução de Spencer e com FS de Bishop menor que o mínimo encontrado."""
+def _no_spencer_warning(missing: Sequence[float], fs: float = math.inf, what: str = "FS") -> List[str]:
+    """Aviso sobre superfícies sem solução de Spencer e com FS (ou kh crítico) de Bishop menor que o mínimo."""
     lower = [value for value in missing if value < fs]
     if not lower:
         return []
-    found = "" if fs == math.inf else f" e FS de Bishop menor que o mínimo encontrado ({min(lower):.4f}, o menor deles)"
+    found = "" if fs == math.inf else f" e {what} de Bishop menor que o mínimo encontrado ({min(lower):.4f}, o menor deles)"
     return [
         f"{len(lower)} superfícies não têm solução de Spencer{found} e ficaram fora da busca. Confira com o método "
         "de Bishop. Em talude íngreme ou solo coesivo, inclua uma trinca de tração."
@@ -640,7 +647,7 @@ def _search_surface(
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     validate_staged(soil, layers, pore_pressure, kh, kv)
     critical_kh = config.objective == "kh"
-    spencer = validate_method(method, direction, kh, pore_pressure, critical_kh)
+    spencer = validate_method(method, direction, kh, pore_pressure)
     equal_axes = config.surface_type == "sphere" or config.rz_ratio == 1.0
     oblique = validate_direction(slope, direction, kh, equal_axes, bedrock, crack, pore_pressure)
     if critical_kh and direction is not None and (direction.find or direction.kh_angle_deg != 0.0):
@@ -666,7 +673,7 @@ def _search_surface(
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Union[Evaluation, float, None]] = {}
     unstable = set()
-    no_spencer: Dict[Point, float] = {}  # FS de Bishop das superfícies sem solução de Spencer
+    no_spencer: Dict[Point, float] = {}  # FS (ou kh crítico) de Bishop das superfícies sem solução
 
     def solve(point: Point, cells: int) -> Union[Evaluation, float, None]:
         x0, z0, z_low = point
@@ -685,7 +692,7 @@ def _search_surface(
             )
 
         load_kh, load_kv = kh, kv
-        kh_critical = None
+        kh_critical = kh_bishop = None
         if critical_kh:
             columns, _, _ = discretize_ellipsoid(
                 slope, soil, surface, GridParams(nx=mesh[0], ny=mesh[1]),
@@ -700,6 +707,15 @@ def _search_surface(
                 return None
             if kh_critical is None:
                 return None
+            if spencer and cells != SCAN_CELLS:
+                kh_bishop = kh_critical
+                try:
+                    kh_critical, lam = spencer_critical_kh(columns, soil, x0, z0, KH_REF, config.kv_ratio, kh_bishop)
+                    if inclination_warnings(math.degrees(math.atan(lam)), kh_critical, kh_bishop):
+                        raise NoSpencerKhError(kh_bishop)  # sem sentido físico: não pode definir o mínimo
+                except NoSpencerKhError:
+                    no_spencer[point] = kh_bishop
+                    return None
             if cells != FINAL_CELLS:
                 return kh_critical
             if kh_critical < 0.0:
@@ -723,11 +739,14 @@ def _search_surface(
             unstable.add(point)
             return None
         except NoSpencerSolutionError as exc:
-            no_spencer[point] = exc.fs_bishop
+            no_spencer[point] = exc.fs_bishop if kh_bishop is None else kh_bishop
             return None
         except Bishop3DError:
             return None
         if res is None or not res.converged:
+            return None
+        if kh_bishop is not None and abs(res.fs - 1.0) > UNIT_FS_TOL:  # outra raiz do equilíbrio
+            no_spencer[point] = kh_bishop
             return None
         res.surface_type = config.surface_type
         cand = SurfaceCandidateResult(
@@ -743,6 +762,7 @@ def _search_surface(
             ny=mesh[1],
             kh_critical=kh_critical,
             kv_critical=None if kh_critical is None else load_kv,
+            kh_bishop=kh_bishop,
             direction_deg=res.direction_deg,
             fs_bishop=res.fs_bishop,
             side_force_deg=res.side_force_deg,
@@ -771,7 +791,7 @@ def _search_surface(
             finals.append((found, point))
     if not finals:
         raise Bishop3DError(
-            " ".join(_unstable_warning(len(unstable)) + _no_spencer_warning(list(no_spencer.values())))
+            " ".join(_unstable_warning(len(unstable)) + _no_spencer_warning(list(no_spencer.values()), what=_objective_name(config)))
             or "Nenhuma superfície válida encontrada na faixa de busca. Amplie os limites."
         )
     finals.sort(key=lambda f: _objective_value(f[0][0]))
@@ -802,7 +822,11 @@ def _search_surface(
     warnings += bedrock_warnings(found[1].columns, bedrock, method)
     warnings += crack_warnings(found[1].columns, slope, soil, layers, crack)
     warnings += _unstable_warning(len(unstable))
-    warnings += _no_spencer_warning(list(no_spencer.values()), found[0].fs)
+    warnings += _no_spencer_warning(
+        list(no_spencer.values()), _objective_value(found[0]), _objective_name(config)
+    )
+    if spencer and not critical_kh:
+        warnings += inclination_warnings(found[0].side_force_deg, found[0].fs, found[0].fs_bishop)
 
     n_valid = sum(v is not None for v in cache.values())
     return GridSearchResult(
