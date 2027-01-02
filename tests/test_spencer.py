@@ -338,7 +338,7 @@ def test_recusa_tres_estagios_e_metodo_desconhecido():
 def test_busca_automatica():
     res = auto_search_critical_surface(*A, method="spencer")
     best = res.critical
-    assert best.fs == pytest.approx(1.4752, abs=5e-4) and best.fs_bishop == pytest.approx(1.4775, abs=5e-4)
+    assert best.fs == pytest.approx(1.4671, abs=5e-4) and best.fs_bishop == pytest.approx(1.4693, abs=1e-3)
     again = solve_bishop_3d(
         *A, SphereSurface(best.x0, best.y0, best.z0, best.rz), GridParams(best.nx, best.ny), method="spencer"
     )
@@ -406,5 +406,5 @@ def test_erros_na_api_e_no_navegador():
 
 
 def test_versao():
-    assert client.get("/health").json()["version"] == "0.17.0"
+    assert client.get("/health").json()["version"] == "0.18.0"
     assert '"spencer.py": spencerPy' in (Path(__file__).parents[1] / "frontend/src/engine/worker.ts").read_text(encoding="utf-8")

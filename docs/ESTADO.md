@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 18** — `kh` crítico pelo método de Spencer. As 18.1 a 18.4 (PRs #30 e #31) estão na `main`, com o site `0.21.0` conferido em produção pelo usuário; a 18.5, correção da cena 3D, está implementada, e falta incorporar o PR e conferir o site.
-* **Última etapa concluída:** Etapa 17 (PRs #28 e #29, tag `etapa-17` no commit `f20ac81`); site `0.20.0` conferido em produção pelo usuário.
-* **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.21.1`, núcleo/API `0.17.0`.
+* **Etapa atual:** **Etapa 19** — busca do `kh` crítico e do FS com sismo em talude íngreme. As 19.1 a 19.3 estão implementadas, e falta incorporar o PR; depois, a 19.4 (site e roteiro).
+* **Última etapa concluída:** Etapa 18 (PRs #30, #31 e #32, tag `etapa-18` no commit `f7da8d5`); site `0.21.1` conferido em produção pelo usuário.
+* **Última atualização:** 2027-01-02
+* **Versão:** frontend `0.21.1`, núcleo/API `0.18.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -25,6 +25,7 @@
 * **Direção de deslizamento (`D042` a `D044`):** sismo em qualquer direção em planta e direção única de deslizamento, no cálculo, nas buscas, na API, no painel, na cena 3D, no arquivo e no relatório, com comparação com o sismo no sentido da descida.
 * **Método de Spencer (`D045` a `D047`):** equilíbrio de forças e de momentos, como opção ao de Bishop, no cálculo, nas buscas, na API, no painel, no arquivo e no relatório, com os dois FS lado a lado.
 * **`kh` crítico por Spencer (`D048` a `D050`):** segue o método escolhido, no cálculo, na busca, na API, no painel, no arquivo e no relatório, com o valor de Bishop da mesma superfície ao lado.
+* **Busca em talude íngreme (`D052`, `D053`):** refino entre as superfícies que vão do pé à crista, e malha mais fina na busca do `kh` crítico.
 * **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`, `D044`, `D047`, `D050`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
@@ -32,11 +33,12 @@
 * **Roteiros e exemplos (`D015`):** 23 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
-## Validação (2027-01-01)
+## Validação (2027-01-02)
 * **Os FS 3D desta lista já incluem o braço de momento (`D035`)**, exceto os das linhas que comparam versões ou registram conferências de versões anteriores.
 * Braço de momento: esfera em argila, `FS = 1.402` (solução exata: `1.402`); talude de 60° com elipsoide, `1.250` (analítica: `1.25`) e `1.260` (SLOPE3D: `1.262`). Sem o braço, as 77 análises salvas pelas versões 0.9.0 a 0.14.0 dão o FS do arquivo, salvo as afetadas pelas `D023` e `D032`.
 * Camada fraca: Fredlund e Krahn (1977), 2D, `1.377`, `1.118` e `1.237`, contra `1.377`, `1.124` e `1.248`; Lam e Fredlund (1993), 3D, `1.606` e `1.511`, contra `1.607` e `1.511`. Integração independente em 3D (10 casos), até 0,4%; Spencer, em 2D, com limite de até 15°, até 2%.
 * Trinca de tração: ACADS 1(b), 2D, com busca, `1.593` com a trinca cheia, contra `1.596` (Slide); `1.659` com ela seca (ver a ressalva da `D040`). `xslope` 1.2.2, em 2D (9 casos), até 0,01%. Integração independente em 3D (11 casos), até 0,04%.
+* Busca em talude íngreme (`D053`): em 100 casos de 30° a 80°, com e sem sismo, o valor da busca ficou até 0,003 acima do mínimo conhecido no `kh` crítico e até 0,6% no FS, salvo um caso (1,4%, a 80°, com FS de 0,55). Antes, até 0,028 e 6,5%. Michalowski e Martel (2011), 3D, com a largura fixada: FS de `1.42`, contra `1.42`.
 * Método de Spencer (`D046`): Fredlund e Krahn (1977), 2D, `2.072`, `1.757` e `1.827`, contra `2.073`, `1.761` e `1.830`; com camada fraca, `1.380`, `1.122` e `1.242`, contra `1.373`, `1.118` e `1.245`. Talbingo (ACADS 2(b)), 2D, `2.279`, contra `2.292`. Zhang (1988), 3D, `2.146`, contra `2.122`. `xslope` 1.2.2, em 2D (10 casos), até 0,15%. Integração independente em 3D (10 casos), até 0,4%.
 * `kh` crítico por Spencer (`D049`): Loukidis et al. (2003), 2D, `0.431` (seco) e `0.132` (`ru = 0,5`), contra `0.432` e `0.132`. Integração independente em 3D (8 casos), até 0,001 em `kh`. Em 856 superfícies aleatórias, as 844 aceitas dão FS = 1; as demais são recusadas, com o motivo.
 * Sem Spencer no `kh` crítico: 152 análises, com valores por coluna, e 16 buscas (FS e `kh`) idênticas às da tag `etapa-17`.
@@ -45,7 +47,7 @@
 * Sem sismo oblíquo: 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
 * Sem trinca: 108 análises, com valores por coluna, e 17 buscas idênticas às da tag `etapa-14`.
 * Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
-* `pytest`: 685 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 696 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -65,7 +67,7 @@
 * Sobrecarga: `Nc = 5,52` com `φ = 0`. Em 3D, integração numérica independente com diferença menor que 0,3%.
 * Água externa (`D016`): talude todo submerso `FS = 2.352` (malha 160×160), contra `2.355` do cálculo equivalente com peso submerso.
 * Rebaixamento total (2D, 3H:1V): `FS = 1.200`, contra `1.20` nos ábacos de Morgenstern (1963). Rebaixamento parcial: diferença de até 2%.
-* Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4775`.
+* Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4693`.
 * Tempo da busca no talude padrão: cerca de 4 s no Chrome. No Python local, 1,5 s (antes, 0,02 s, com 27 superfícies).
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.156` (Zhang, 1988: `2.122`).
 * Chrome (build local, versão `0.21.1`): cena dos Exemplos 1, 17, 18 e 23 conferida na vista inicial e de lado, com a cunha dentro do terreno; seleção de coluna, malha de 300 × 300 e imagem do relatório conferidas.
@@ -100,7 +102,7 @@
 * Canto e arco em planta: camadas sem variação em y e sobrecarga sempre com comprimento em y.
 * Água externa com malha grossa: em talude com berma, todo submerso, a diferença em relação ao cálculo equivalente foi de até 2,5% com malha 80×80 e de 0,04% com 320×320.
 * Massas separadas: a distinção é pela espessura de solo no pé (`0,001·H`). Uma superfície informada à mão que passe pouco abaixo disso inclui a massa à frente do pé, e o FS dela fica alto.
-* Busca em talude íngreme: nos casos testados, o FS ficou até 1,4% acima do de uma varredura de esferas que saem pelo pé.
+* Busca em talude íngreme (`D053`): a 80°, com `kh = 0,3` e FS de 0,55, a busca ainda ficou 1,4% acima do mínimo. O FS usa até 80 divisões, e em talude de 75° com nível d'água o valor ficou até 5% abaixo do de malha fina, a favor da segurança. Em talude com berma, o novo refino só cobre as superfícies que saem no pé da face.
 * Sismo: sem aumento de poropressão, sem perda de resistência e sem pressão hidrodinâmica da água externa.
 * Camadas inclinadas: topos constantes em y e sem degraus verticais (falhas); dois pontos com o mesmo `x` são recusados.
 * Sobrecarga: uma só, vertical, uniforme e na crista; não altera a poropressão.
@@ -111,10 +113,10 @@
 * Busca da superfície crítica: o centro fica na cota da crista ou acima, e a cunha tem espessura mínima de `0,1·H`. Em solo com `φ' = 0`, o FS muda pouco com a profundidade; convém informar a cota mais baixa mínima (topo rochoso).
 * Limite inferior (`D037`): sem variação em y, horizontal nos taludes em canto ou arco e, acima de 15° de inclinação, com FS de Bishop subestimado (8% a 20° e 32% a 30°, no caso da `D046`).
 * Método de Spencer (`D046`): não combina com sismo oblíquo, direção calculada nem três estágios. Pode não ter solução em talude íngreme com solo coesivo; nesse caso, é preciso incluir uma trinca de tração. Não foi encontrado caso 3D publicado com base íngreme. Com camada fraca íngreme, o FS da busca variou até 0,2% entre o navegador e o Python local.
-* `kh` crítico (`D049`): por Spencer, a superfície pode não ter solução com FS = 1. Por Bishop, a busca em talude íngreme sem trinca pode parar acima do mínimo, **contra a segurança**: a 60°, com `c' = 20 kPa` e `φ' = 20°`, deu `0.221`, e uma varredura densa, `0.193`. A limitação é anterior à Etapa 18.
+* `kh` crítico (`D049`): por Spencer, a superfície pode não ter solução com FS = 1.
 * Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. A profundidade calculada pode não ser a mais desfavorável: no ACADS 1(b), em 3D e com trinca seca, o menor FS ocorre entre 2 e 3 m, e não a 3,8 m. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR da subetapa 18.5, após aprovação do usuário, e conferir o site `0.21.1` em produção.
-* Criar a tag `etapa-18` e definir, em nova sessão, o escopo da Etapa 19. Sugestão: a busca do `kh` crítico em talude íngreme, que pode ficar contra a segurança (`D049`).
+* Incorporar à `main` o PR das subetapas 19.1 a 19.3, após aprovação do usuário.
+* Fazer a 19.4: versão do site, roteiro com talude de 60° e conferência no navegador, com a cena 3D na vista inicial e de lado. A tag `etapa-19` só é criada depois do último PR.
 * As demais opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

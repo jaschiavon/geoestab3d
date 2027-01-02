@@ -245,6 +245,7 @@ MAX_DIVISIONS = 80
 N_STARTS = 3  # refinos locais a partir das melhores regiões da varredura
 N_HALVINGS = 5
 SCAN_CELLS, REFINE_CELLS, FINAL_CELLS = 16, 30, 40  # colunas na largura da cunha, por fase
+NEAR_TOE_RATIO = 0.1  # distância ao pé, em fração de H, em que as superfícies pelo pé também são testadas
 
 Point = Tuple[float, float, float]  # (x0, z0, z_low)
 RY_RATIOS = (0.5, 1.0, 1.5, 2.0, 4.0)  # proporções ry/rx testadas com try_ry_ratios
@@ -253,7 +254,11 @@ Evaluation = Tuple[SurfaceCandidateResult, Bishop3DResult]
 
 
 def _divisions(
-    slope: SlopeParams, s: EllipsoidSurface, cells: int, bedrock: Optional[BedrockParams] = None
+    slope: SlopeParams,
+    s: EllipsoidSurface,
+    cells: int,
+    bedrock: Optional[BedrockParams] = None,
+    max_divisions: int = MAX_DIVISIONS,
 ) -> Optional[Tuple[int, int]]:
     """Malha (nx, ny) que dá cerca de `cells` colunas na largura da cunha; None se não houver cunha.
 
@@ -290,7 +295,7 @@ def _divisions(
         return None
 
     def divisions(full: float, part: float) -> int:
-        return min(MAX_DIVISIONS if bedrock is None else 2 * MAX_DIVISIONS, max(cells, 2 * math.ceil(0.5 * cells * full / part)))
+        return min(max_divisions if bedrock is None else 2 * max_divisions, max(cells, 2 * math.ceil(0.5 * cells * full / part)))
 
     return divisions(2 * s.rx, xs[-1] - xs[0]), divisions(s.ry, half_y)
 
@@ -535,6 +540,70 @@ def _minimize_through_toe(
     return min(best, (fs, center))[1]
 
 
+def _offset_from_toe(slope: SlopeParams, config: AutoSearchConfig, point: Point) -> float:
+    """Cota mais baixa da superfície, em relação à da que tem o mesmo centro e aflora no pé."""
+    x0, z0, z_low = point
+    return z_low - (z0 - math.hypot((slope.x_toe_axis - x0) * config.rz_ratio, z0 - slope.z_base))
+
+
+def _toe_to_crest(
+    evaluate: Callable[[Point, bool], Optional[float]],
+    slope: SlopeParams,
+    config: AutoSearchConfig,
+    limits: List[Point],
+    max_divisions: int = MAX_DIVISIONS,
+) -> List[Point]:
+    """Mínimos entre as superfícies que vão do pé a um ponto do patamar da crista.
+
+    Em talude íngreme, o mínimo fica em um vale estreito e inclinado no plano (x0, z0), em que os
+    passos fixos param cedo. Aqui as variáveis são o recuo da saída na crista e a cota do centro, que
+    quase não interferem uma na outra; x0 resulta das duas. Ficam fora as superfícies muito maiores que
+    a cunha: a malha cobre toda a projeção delas, e sobrariam poucas colunas ativas, com FS impreciso.
+    """
+    toe, height, ratio = slope.x_toe_axis, slope.height, config.rz_ratio
+    width = (slope.x_crest - toe) * ratio  # no elipsoide, x é escalado para a seção virar um círculo
+
+    def surface(step: Tuple[float, float]) -> Point:
+        setback, rise = height * 0.05 * 2.0 ** step[0], height * 0.25 * (2.0 ** step[1] - 1.0)
+        chord, above = width + setback * ratio, height + rise
+        center = (0.5 * (chord * chord + height * height) - above * height) / chord
+        return toe + center / ratio, slope.z_base + above, slope.z_base + above - math.hypot(center, above)
+
+    def value(step: Tuple[float, float], fine: bool) -> float:
+        point = surface(step)
+        chord, diameter = width + height * 0.05 * 2.0 ** step[0] * ratio, 2.0 * (point[1] - point[2])
+        if step[1] < 0.0 or max_divisions * chord < REFINE_CELLS * diameter or not all(lo <= p <= hi for p, lo, hi in zip(point, *limits)):
+            return math.inf
+        found = evaluate(point, fine)
+        return math.inf if found is None else found
+
+    grid = itertools.product(range(7), range(5))  # recuo de 0,05 a 3,2·H; centro de 0 a 3,75·H acima da crista
+    scanned = sorted((value(step, False), step) for step in grid)
+    starts: List[Tuple[float, float]] = []
+    for fs, step in scanned:
+        if math.isfinite(fs) and all(max(abs(a - b) for a, b in zip(step, other)) > 1 for other in starts):
+            starts.append(step)
+        if len(starts) == 2:
+            break
+    minima = []
+    for best in starts:
+        fs = value(best, True)
+        scale = 0.5
+        for _ in range(4):
+            for _ in range(20):
+                around = [
+                    (value(q, True), q)
+                    for q in ((best[0] + i * scale, best[1] + j * scale) for i, j in itertools.product((-1, 0, 1), repeat=2) if i or j)
+                ]
+                if min(around)[0] >= fs:
+                    break
+                fs, best = min(around)
+            scale *= 0.5
+        if math.isfinite(fs):
+            minima.append(surface(best))
+    return minima
+
+
 def _minimize_simplex(
     evaluate: Callable[[Point, bool], Optional[float]], start: Point, scan: List[Point], limits: List[Point]
 ) -> Point:
@@ -672,6 +741,8 @@ def _search_surface(
     min_depth = _min_depth(slope, bedrock)
     scan, limits = _auto_bounds(slope, config)
     cache: Dict[Tuple[Point, int], Union[Evaluation, float, None]] = {}
+    # O kh crítico varia mais com a malha: o dobro de colunas na conferência e do limite de divisões
+    final_cells, max_divisions = (2 * FINAL_CELLS, 2 * MAX_DIVISIONS) if critical_kh else (FINAL_CELLS, MAX_DIVISIONS)
     unstable = set()
     no_spencer: Dict[Point, float] = {}  # FS (ou kh crítico) de Bishop das superfícies sem solução
 
@@ -680,8 +751,8 @@ def _search_surface(
         if round(z0 - z_low, 6) <= 0.0:
             return None
         surface = _surface_at(config, y0, point)
-        mesh = _divisions(slope, surface, cells, bedrock)
-        half = symmetric and cells != FINAL_CELLS
+        mesh = _divisions(slope, surface, cells, bedrock, max_divisions)
+        half = symmetric and cells != final_cells
         if mesh is None:
             return None
 
@@ -716,7 +787,7 @@ def _search_surface(
                 except NoSpencerKhError:
                     no_spencer[point] = kh_bishop
                     return None
-            if cells != FINAL_CELLS:
+            if cells != final_cells:
                 return kh_critical
             if kh_critical < 0.0:
                 raise UnstableWithoutSeismicError(NO_STATIC_STABILITY)
@@ -781,12 +852,15 @@ def _search_surface(
 
     # Os mínimos locais são recalculados com malha mais fina antes da comparação final
     finals = []
-    for point in _minimize(evaluate, scan, limits):
+    minima = _minimize(evaluate, scan, limits)
+    if any(abs(_offset_from_toe(slope, config, p)) <= NEAR_TOE_RATIO * slope.height for p in minima):
+        minima += _toe_to_crest(evaluate, slope, config, limits, max_divisions)
+    for point in minima:
         if sliding_band(slope, _surface_at(config, y0, point), bedrock) is not None:
             point = _minimize_through_toe(evaluate, slope, config, point, scan, limits)
         if bedrock is not None or crack is not None:
             point = _minimize_simplex(evaluate, point, scan, limits)
-        found = cached(_rounded(slope, config, y0, point, bedrock), FINAL_CELLS)
+        found = cached(_rounded(slope, config, y0, point, bedrock), final_cells)
         if found is not None:
             finals.append((found, point))
     if not finals:
