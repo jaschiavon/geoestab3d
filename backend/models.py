@@ -554,6 +554,7 @@ class SurfaceCandidateResult:
     direction_deg: Optional[float] = None  # direção de deslizamento, se calculada
     fs_bishop: Optional[float] = None  # só no método de Spencer
     side_force_deg: Optional[float] = None
+    width: Optional[float] = None  # largura da cunha em y [m] (preenchida pela busca automática)
 
 
 @dataclass
@@ -592,6 +593,8 @@ class AutoSearchConfig:
     z_low_max: Optional[float] = None
     objective: Literal["fs", "kh"] = "fs"  # menor FS ou menor kh crítico (FS = 1)
     kv_ratio: float = 0.0  # kv / kh, só com objective="kh"
+    # Largura máxima da ruptura [m]: ry é ajustado em cada superfície, com rx = rz, no lugar de ry_ratio
+    max_width: Optional[float] = None
 
     def __post_init__(self) -> None:
         if self.objective not in ("fs", "kh"):
@@ -601,6 +604,13 @@ class AutoSearchConfig:
             raise ValueError("ry_ratio e rz_ratio devem ser positivos.")
         if self.try_ry_ratios and self.surface_type != "ellipsoid":
             raise ValueError("O teste de proporções ry/rx vale só para a superfície elipsoidal.")
+        if self.max_width is not None:
+            if not math.isfinite(self.max_width) or self.max_width <= 0:
+                raise ValueError("A largura máxima da ruptura deve ser um número positivo.")
+            if self.try_ry_ratios:
+                raise ValueError("A largura máxima da ruptura já define ry: desligue o teste de proporções ry/rx.")
+            if self.rz_ratio != 1.0:
+                raise ValueError("Com largura máxima da ruptura, os semieixos rx e rz devem ser iguais.")
         for name, lo, hi in (
             ("x0", self.x0_min, self.x0_max),
             ("z0", self.z0_min, self.z0_max),

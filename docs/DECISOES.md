@@ -581,3 +581,35 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Tabela da busca:** dois refinos podem chegar à mesma superfície; ela passa a aparecer uma só vez.
 * **Malha no painel:** as setas dos campos `nx` e `ny` vão até 160, porque **Aplicar** traz a malha da busca do `kh` crítico. Um valor maior ainda pode ser digitado.
 * **Arquivo JSON:** sem mudança de formato, porque ele não guarda o resultado da busca.
+
+### D055 — Escopo da Etapa 20 e estimativas das opções
+* **Data:** 2027-01-02
+* **Escopo (escolha do usuário):** limitar a largura da ruptura na busca. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`, com as estimativas atualizadas.
+* **Correção:** o `PIPELINE.md` dizia que o FS sem limite de largura é a favor da segurança. Isso só vale para rupturas estreitas, em geral com B de até 1,5 a 2·H. A busca com esfera usa a largura da própria esfera, e uma ruptura mais larga tem FS menor: 4% a 8% com B = 5·H, em quatro taludes de 45° a 75°.
+* **Referência:** Michalowski e Martel (2011), já usada na `D053`. Traz um exemplo resolvido e ábacos de 45° a 90°, com `kh` de 0,1 a 0,3 e B de 1 a 5·H.
+
+### D056 — Largura máxima da ruptura na busca
+* **Data:** 2027-01-02
+* **Motivo:** em uma escavação confinada, a ruptura não pode ser mais larga que o trecho livre. Em um talude longo, ela pode ser mais larga que a esfera crítica.
+* **Como:** campo opcional `max_width` na busca automática. A superfície é um elipsoide com `rx = rz`, e `ry` é ajustado em cada uma para que a cunha tenha a largura informada. Como nada varia em y no talude reto, a largura é proporcional a `ry`, e o ajuste é direto.
+* **Largura da cunha:** a maior distância em y entre as bordas da superfície no terreno, ou no fundo da trinca. A resposta da busca traz esse valor em `width`, mesmo sem `max_width`.
+* **Por que a largura é fixada no máximo:** com solo e talude uniformes em y, a ruptura mais larga é a crítica. Só uma sobrecarga de comprimento finito muda isso; nesse caso, a busca testa também larguras menores (B, 0,71·B, 0,5·B e assim por diante) e leva cerca de quatro vezes mais tempo.
+* **Substitui `ry/rx`:** com `max_width`, a proporção informada não é usada. A opção não combina com o teste de proporções nem com `rz ≠ rx`.
+* **Combina com:** Bishop e Spencer, `kh` crítico, camadas, água, sismo (também oblíquo), sobrecarga, limite inferior, trinca e face por pontos.
+* **Combinação recusada:** canto ou arco em planta, em que a largura não é proporcional a `ry`.
+* **Exemplo resolvido** (45°, 15 m, `kh = 0,2`, B = 2·H): `1.425`, contra `1.42`. Sem limite, `1.386`, com 2,86·H de largura. Com 1, 3 e 5·H, `1.662`, `1.364` e `1.325`.
+* **Ábacos:** `F/tan φ` com `kh = 0,2`, `φ = 20°` e `c/(γ·H·tan φ) = 0,4`. Os valores publicados foram lidos nas figuras, com precisão de cerca de 0,05:
+
+| Ângulo | | B = 1·H | 1,5·H | 2·H | 3·H | 5·H |
+|---|---|---|---|---|---|---|
+| 45° | GeoLEM3D | 4,51 | 4,05 | 3,87 | 3,70 | 3,60 |
+| | Publicado | 4,60 | 4,05 | 3,85 | 3,60 | 3,45 |
+| 60° | GeoLEM3D | 3,74 | 3,46 | 3,32 | 3,20 | 3,13 |
+| | Publicado | 3,93 | 3,47 | 3,25 | 3,05 | 2,92 |
+| 75° | GeoLEM3D | 3,05 | 2,84 | 2,75 | 2,69 | 2,64 |
+| | Publicado | 3,42 | 2,95 | 2,80 | 2,60 | 2,48 |
+
+* **Leitura da tabela:** a diferença é de até 5% entre 1,5 e 3·H, chega a −11% com 1·H a 75° e a +7% com 5·H. O artigo usa outra forma de ruptura, com um trecho plano no meio; em rupturas largas, ela dá FS menor que o elipsoide, e **o valor do programa pode ficar contra a segurança**. Fora de 1 a 5·H, há um aviso.
+* **Otimização à parte**, com código próprio e malha de 300 × 300, em 24 casos de 45° a 75° com largura limitada: o valor da busca ficou de 0,7% abaixo a 1,3% acima do mínimo. Com a malha fina, as superfícies encontradas ficaram a até 0,7% dele; a diferença restante vem do limite de 80 divisões (`D053`).
+* **Sem `max_width`:** 24 buscas do FS, 16 do `kh` crítico e 24 análises dos exemplos idênticas às da tag `etapa-19`, com valores por coluna.
+* **Tempo:** sem carga de comprimento finito, próximo ao da busca comum.
