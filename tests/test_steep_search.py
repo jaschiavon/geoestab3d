@@ -65,6 +65,12 @@ def test_michalowski_martel_abaco_de_60_graus():
     assert fs / math.tan(math.radians(20.0)) == pytest.approx(2.7, rel=0.04)
 
 
+def test_tabela_da_busca_sem_superficies_repetidas():
+    for config in (AutoSearchConfig(), KH_SEARCH):
+        found = [(c.x0, c.z0, c.rz) for c in auto_search_critical_surface(*STEEP, config).candidates]
+        assert len(found) == len(set(found))
+
+
 def test_kh_critico_do_talude_de_60_graus():
     """A busca parava em 0,221, logo acima do pé. Uma otimização à parte chegou a 0,193, com malha fina."""
     best = auto_search_critical_surface(*STEEP, KH_SEARCH).critical

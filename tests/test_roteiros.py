@@ -545,6 +545,30 @@ def test_exemplo_23_kh_critico_por_spencer():
     assert f"kh = {busca('spencer', sem):.3f} por Spencer e kh = {busca('bishop', sem):.3f} por Bishop" in texto
 
 
+def test_exemplo_24_talude_ingreme():
+    e, texto = EXEMPLOS[24]["entradas"], secao(24)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid", "kh", "critical")}
+
+    def superficie(s, kh=None):
+        r = run("analyze", {**e, "surface": s, "kh": kh, "critical_kh": True, "kv_ratio": 0})
+        return r["fs"], r["critical_seismic"]["kh"]
+
+    def busca(**mudancas):
+        return run("search_auto", {**base, **mudancas})["critical"]
+
+    fs, kh = superficie(e["surface"])
+    assert f"Sem sismo, FS = {fs:.4f} na mesma superfície. O `kh` crítico dela é {kh:.4f}" in texto
+    assert f"| (-4.47; 16.64); 17.23 | {fs:.4f} | {kh:.4f} |" in texto
+    na_face = superficie({"type": "sphere", "x0": -1.3, "y0": 0, "z0": 12.31, "radius": 12.31})
+    assert f"| (-1.3; 12.31); 12.31 | {na_face[0]:.4f} | {na_face[1]:.4f} |" in texto
+    assert f"cerca de {100 * (na_face[1] / kh - 1):.0f}% maior" in texto
+    menor_kh = {m: busca(method=m, search={"objective": "kh"})["kh_critical"] for m in ("bishop", "spencer")}
+    assert f"kh = {menor_kh['bishop']:.3f}. Clique" in texto and f"crítico: kh = {menor_kh['spencer']:.3f}" in texto
+    assert f"FS = {busca(kh=0.2)['fs']:.4f}. Com `kh = 0.15`, FS = {busca(kh=0.15)['fs']:.4f}" in texto
+    artigo = {"slope": {**e["slope"], "height": 15, "slope_angle_deg": 45}, "soil": {**e["soil"], "cohesion": 40}, "kh": 0.2}
+    assert f"busca do FS: FS = {busca(**artigo)['fs']:.4f}" in texto  # publicado: test_steep_search.py
+
+
 def test_exemplo_8_confere_com_a_literatura():
     """2D: Fredlund e Krahn (1977), Bishop = 2,080. 3D: Zhang (1988), FS = 2,122."""
     e = EXEMPLOS[8]["entradas"]

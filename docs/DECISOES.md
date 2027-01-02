@@ -574,3 +574,10 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Duas malhas:** ao informar o `kh` crítico na busca do FS, o resultado pode ficar até 1% diferente de 1 (no talude padrão, 0,991). Com malha fina, a mesma superfície dá 0,997.
 * **Sem mudança:** o cálculo de uma só superfície. Só `backend/search.py` foi alterado no núcleo.
 * **Tempo:** com os dois programas no mesmo computador, as buscas ficaram até cerca de duas vezes mais lentas.
+
+### D054 — Site, roteiro e tabela da busca
+* **Data:** 2027-01-02
+* **Roteiro 24:** é o talude de 60° da D049, comparado com Michalowski e Martel (2011). O site não limita a largura da ruptura, e por isso a tabela informa a largura da cunha de cada caso.
+* **Tabela da busca:** dois refinos podem chegar à mesma superfície; ela passa a aparecer uma só vez.
+* **Malha no painel:** as setas dos campos `nx` e `ny` vão até 160, porque **Aplicar** traz a malha da busca do `kh` crítico. Um valor maior ainda pode ser digitado.
+* **Arquivo JSON:** sem mudança de formato, porque ele não guarda o resultado da busca.

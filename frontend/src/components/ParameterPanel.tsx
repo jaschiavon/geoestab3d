@@ -918,11 +918,11 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
         <div className="grid-2">
           <label className="field">
             <span>nx</span>
-            <input type="number" step="2" min="6" max="80" value={grid.nx} onChange={(e) => onGridChange({ ...grid, nx: Math.max(6, Math.round(num(e))) })} />
+            <input type="number" step="2" min="6" max="160" value={grid.nx} onChange={(e) => onGridChange({ ...grid, nx: Math.max(6, Math.round(num(e))) })} />
           </label>
           <label className="field">
             <span>ny</span>
-            <input type="number" step="2" min="6" max="80" value={grid.ny} onChange={(e) => onGridChange({ ...grid, ny: Math.max(6, Math.round(num(e))) })} />
+            <input type="number" step="2" min="6" max="160" value={grid.ny} onChange={(e) => onGridChange({ ...grid, ny: Math.max(6, Math.round(num(e))) })} />
           </label>
         </div>
         <label className="toggle-inline mt-6">
