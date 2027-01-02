@@ -22,12 +22,13 @@ SLOPE, SOIL = SlopeParams(10.0, 45.0), SoilParams(15.0, 25.0, 18.0)
 TAN20 = math.tan(math.radians(20.0))
 
 
-def search(slope=SLOPE, soil=SOIL, width=20.0, objective="fs", **problem):
-    return auto_search_critical_surface(slope, soil, AutoSearchConfig(max_width=width, objective=objective), **problem)
+def search(slope=SLOPE, soil=SOIL, width=20.0, objective="fs", flat_center=True, **problem):
+    config = AutoSearchConfig(max_width=width, objective=objective, flat_center=flat_center)
+    return auto_search_critical_surface(slope, soil, config, **problem)
 
 
 def ellipsoid(c):
-    return EllipsoidSurface(c.x0, c.y0, c.z0, c.rx, c.ry, c.rz)
+    return EllipsoidSurface(c.x0, c.y0, c.z0, c.rx, c.ry, c.rz, c.center_length)
 
 
 def test_michalowski_martel_exemplo_resolvido():
@@ -59,11 +60,12 @@ def test_ruptura_mais_larga_tem_fs_menor():
     sphere = auto_search_critical_surface(SLOPE, SOIL).critical
     assert values[-1] < 0.97 * sphere.fs
     assert values[0] > 1.05 * sphere.fs
-    same = search(width=sphere.width).critical  # com a largura da esfera crítica, o resultado é o dela
-    assert same.fs == pytest.approx(sphere.fs, rel=0.005)
+    # Com a largura da esfera crítica, o elipsoide dá o resultado dela; o trecho central, um FS pouco menor
+    assert search(width=sphere.width, flat_center=False).critical.fs == pytest.approx(sphere.fs, rel=0.005)
+    assert 0.98 * sphere.fs < search(width=sphere.width).critical.fs <= sphere.fs
 
 
-# Ângulo, c', phi', kh, B e menor FS de uma otimização à parte, com código próprio e malha de 300 x 300
+# Só com o elipsoide: ângulo, c', phi', kh, B e menor FS de uma otimização à parte, com código próprio e malha de 300 x 300
 INDEPENDENT = [
     (60, 20, 20, 0.0, 20, 1.2124),
     (75, 40, 10, 0.1, 10, 1.5510),
@@ -77,7 +79,7 @@ INDEPENDENT = [
 @pytest.mark.parametrize("angle, cohesion, phi, kh, width, expected", INDEPENDENT)
 def test_otimizacao_independente(angle, cohesion, phi, kh, width, expected):
     slope, soil = SlopeParams(10.0, angle), SoilParams(cohesion, phi, 18.0)
-    best = search(slope, soil, width, kh=kh).critical
+    best = search(slope, soil, width, kh=kh, flat_center=False).critical
     assert best.fs == pytest.approx(expected, rel=0.015)
     # Malha informada diretamente: não passa pelo limite de divisões da busca
     fine = solve_bishop_3d_ellipsoid(slope, soil, ellipsoid(best), GridParams(300, 300), kh=kh).fs
@@ -129,7 +131,7 @@ def test_face_com_berma():
 def test_carga_finita_testa_larguras_menores():
     """Com carga curta, a ruptura crítica é mais estreita que o máximo, e a busca a encontra."""
     slope, soil = SlopeParams(6.0, 45.0), SoilParams(20.0, 20.0, 20.0)
-    load = SurchargeParams(100.0, 7.0, 9.0, 3.0, 2.0)
+    load = SurchargeParams(300.0, 7.0, 9.0, 3.0, 4.0)
     free = auto_search_critical_surface(slope, soil, surcharge=load).critical
     result = search(slope, soil, 30.0, surcharge=load)
     assert result.critical.y0 == 3.0

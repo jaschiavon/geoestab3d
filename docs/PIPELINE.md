@@ -98,15 +98,21 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **19.2** Malha mais fina na busca do `kh` crítico (implementada).
   * **19.3** Comparação com Michalowski e Martel (2011) e com uma otimização à parte em 100 casos (implementada).
   * **19.4** Site, Roteiro 24 (talude de 60°) e documentos (implementada).
-* **Etapa 20 (`etapa-20`) — Em andamento:** largura máxima da ruptura.
+* **Etapa 20 (`etapa-20`) — Concluída:** largura máxima da ruptura.
   * **20.1** Largura máxima na busca, para o FS e o `kh` crítico, por Bishop e Spencer (implementada).
   * **20.2** Comparação com Michalowski e Martel (2011) e com uma otimização à parte (implementada).
   * **20.3** API e cálculo no navegador (implementada).
   * **20.4** Site (painel, resultados e cena 3D), arquivo JSON (formato 13) e relatório (implementada).
   * **20.5** Roteiro 25 (escavação de 30 m) e documentos (implementada).
+* **Etapa 21 (`etapa-21`) — Em andamento:** trecho central plano na ruptura larga.
+  * **21.1** Superfície com trecho central de seção constante entre as duas metades do elipsoide, no núcleo (implementada).
+  * **21.2** Uso na busca com largura máxima, para o FS e o `kh` crítico, por Bishop e Spencer (implementada).
+  * **21.3** API e cálculo no navegador (implementada).
+  * **21.4** Site (painel, resultados, aba Didático e cena 3D), arquivo JSON (formato 14) e relatório.
+  * **21.5** Exemplo 25, Roteiro 26 (ruptura larga) e documentos.
 
 ## Etapas futuras
-Opções levantadas nas Etapas 12 a 20, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 a 21, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
@@ -115,9 +121,10 @@ Opções levantadas nas Etapas 12 a 20, a fazer por decisão do usuário. A orde
 | Ruptura em um dos lados de um canto em planta | Só superfícies no eixo de simetria (`D030`) | Quase nulo em solo homogêneo: em cinco solos, com cantos convexos de 90° e 135° e esfera, o FS fora do eixo ficou de 0% a 0,6% abaixo do FS do talude reto, que a busca já informa. Cantos côncavos e cargas junto ao canto não foram testados | Média, com a direção da Etapa 16 | Nian et al. (2012), no manual do Slide3 (#8 e #9): não serve. Na figura do #8, a superfície crítica é cortada pelo limite lateral do modelo, recurso que o programa não tem |
 | Elipsoide girado em planta | Eixos do elipsoide sempre em x e y | Até 3% no Exemplo 4 de Wan et al., com sismo transversal | Média; mais uma variável na busca | Wan et al. (2018), exemplo 4, só para F/F0 e direção |
 | Sismo oblíquo com limite inferior, trinca, canto ou arco, `rx ≠ rz` e `kh` crítico | Combinações recusadas (`D042`) | Depende do caso | Média | Não pesquisada |
-| Várias sobrecargas, também em bermas e no pé, com variação em x | Uma só carga, uniforme e na crista | Alto: uma carga só na berma não pode ser informada. Com 60 kPa em toda a berma do Exemplo 15, sem limite em y, o FS da busca cai de 1,90 para 1,37 (a estimativa anterior, de 1,44, não registrou as hipóteses). Se já houver 60 kPa na crista, a carga na berma quase não muda o mínimo (de 1,365 para 1,363) | Média; muda painel, cena e arquivo | ACADS 4, no manual do Slide2 (#9): não serve. A superfície crítica não é circular, e os FS publicados vão de 0,68 a 0,81. Um cálculo à parte deu 0,90 com a forma do programa e 0,80 com superfície poligonal. O #60, com duas cargas, também não serve: o talude tem grampos. A validação seria por integração independente e pelo `xslope` |
+| Várias sobrecargas, também em bermas e no pé, com variação em x | Uma só carga, uniforme e na crista | Alto: uma carga só na berma não pode ser informada. Com 60 kPa em toda a berma do Exemplo 15, o FS da busca cai de 1,90 para 1,36 com carga ilimitada em y, 1,54 com 6 m de comprimento e 1,77 com 3 m (Etapa 21). Se já houver 60 kPa na crista, a carga na berma quase não muda o mínimo | Média; muda painel, cena e arquivo | LEAME (Huang, 2014), exemplo 3D 1, com duas cargas de 480 kPa na crista: serve em 2D (cálculo à parte de 0,943, contra 0,949). Em 3D não foi reproduzido: 1,54 a 1,69 com a carga só nos 3 m e 0,98 com ela em toda a cunha, contra 1,121; o texto não dá a superfície nem diz como a carga entra nas pontas. A figura traz 450 kPa, e o texto, 480. ACADS 4, no manual do Slide2 (#9), e o #60 não servem: o primeiro não tem superfície circular, e o segundo tem grampos |
 | Descida após a crista (barragens e aterros com seção completa) | Face por pontos sem descidas | Baixo: 0,6% em Talbingo, nulo em aterro homogêneo e até 2% em aterro de 10 m sobre argila mole, com crista de 3 m. O FS atual é menor, a favor da segurança | Média | ACADS 2(b), barragem de Talbingo: serve, com círculo e geometria completos. Um cálculo à parte com a descida deu 2,209 (Bishop) e 2,293 (Spencer), contra 2,208 e 2,292 |
 | Spencer em três estágios | Combinação recusada (`D046`) | Baixo: até 0,2% em USACE e Pilarcitos | Média a alta: com camada fraca sobre rocha a 15°, um cálculo à parte convergiu para forças entre colunas a −30°, sem sentido físico, e o FS caiu de 1,39 para 1,15 | USACE (apêndice G) e Pilarcitos: só validam casos em que os dois métodos quase coincidem |
 | Spencer com sismo oblíquo | Combinação recusada (`D046`) | Até 1,8% em `F/F0` no Exemplo 4 de Wan et al. (`D043`) | Média | Wan et al. (2018), exemplo 4, só para `F/F0` e direção |
-| Malha mais fina na busca do FS em talude íngreme | Limite de 80 divisões (`D053`) | Em 96 casos de 45° a 80°, o maior erro cairia de 1,2% para 0,3% sem água externa, e de 12,6% para 4,4% com ela; quase sempre a favor da segurança | Baixa; a busca fica em média 15% a 20% mais lenta até 60° e cerca de 50% a partir de 75° (máximo de 2 vezes), e o FS de quase todas as buscas muda | Integração com malha fina; não foi encontrado caso publicado. Com água externa sobre face íngreme, dividir as colunas na linha da face pode ser mais eficaz |
+| Malha mais fina na busca do FS em talude íngreme | Limite de 80 divisões (`D053`) | Em 96 casos de 45° a 80°, o maior erro cairia de 1,2% para 0,3% sem água externa, e de 12,6% para 4,4% com ela; quase sempre a favor da segurança. Em oito casos com água (Etapa 21), a busca ficou até 4% abaixo da malha fina a 75° com o nível a meia altura, 7% com ele a 0,9·H e 9% a 80° | Baixa; a busca fica em média 15% a 20% mais lenta até 60° e cerca de 50% a partir de 75° (máximo de 2 vezes), e o FS de quase todas as buscas muda | Integração com malha fina e equivalência do talude submerso; não foi encontrado caso publicado. Com água externa sobre face íngreme, dividir as colunas na linha da face pode ser mais eficaz; a divisão nas linhas de corte, usada no trecho central (`D059`), é um ponto de partida |
 | Largura máxima em talude em canto ou arco | Combinação recusada (`D056`) | Não estimado | Média: a largura deixa de ser proporcional a `ry` | Não pesquisada |
+| Trecho central com sismo oblíquo | Combinação recusada (`D059`) | Não estimado; com sismo frontal, a forma reduz o FS em 2% a 6% com largura de 3 a 5·H | Média: falta validar o equilíbrio transversal com o trecho central | Não pesquisada |

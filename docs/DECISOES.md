@@ -624,3 +624,52 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `13`, em que os limites da busca podem ter `max_width`. Os formatos `1` a `12` continuam abrindo. A versão 0.22.0 recusa o formato `13`.
 * **Exemplos:** um roteiro pode trazer opções de busca (`busca`, em `roteiros.json`), que o seletor preenche. Só o 25 usa.
 * **Testes:** `tests/fixtures/analises-0.22.0.json` guarda 14 análises geradas pelo código da tag `etapa-19`.
+
+### D058 — Escopo da Etapa 21 e referências da ruptura larga
+* **Data:** 2027-01-02
+* **Escopo (escolha do usuário):** trecho central plano na ruptura larga. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** em rupturas de 3 a 5·H, o elipsoide alongado dá FS até 7% acima do publicado, contra a segurança (`D056`).
+* **Referências:** Michalowski e Martel (2011), com os valores já lidos nos ábacos para a `D056`; Michalowski e Drescher (2009, *Géotechnique*, 59(10), 839–850), que separa as duas metades da superfície 3D por um trecho plano. Este foi consultado por extração de texto, e não pelas figuras.
+* **Referência descartada:** LEAME (Huang, 2014), exemplo 3D 1, que usa um cilindro com pontas elipsoidais. O FS 2D foi reproduzido, e o 3D, não (ver **Etapas futuras**).
+
+### D059 — Trecho central de seção constante na superfície
+* **Data:** 2027-01-02
+* **Complementa:** D056.
+* **Como:** o elipsoide é aberto ao meio em `y0`, e um trecho com a mesma seção, de comprimento `center_length`, separa as duas metades. Com comprimento zero, nada muda.
+* **Busca com largura máxima:** as pontas crescem até `ry = R`; daí em diante, o trecho central completa a largura. Em geral, ele aparece a partir de cerca de 2·H.
+* **Por que `ry` vai até `R` (escolha de método, e não regra publicada):** o comprimento das pontas não pode ser otimizado livremente. Com pontas curtas, a parede lateral fica quase vertical, e o método de Bishop, que obtém a normal pelo equilíbrio vertical, deixa de contar a resistência dela: o FS tende ao do caso 2D, sem sentido físico. Entre os limites testados no cálculo à parte, `R` foi o que mais se aproximou dos ábacos; com `0,5·R`, o FS cai mais 1% a 4%.
+* **Malha:** 3/4 das divisões em y ficam nas pontas, porque no trecho central nada varia em y, salvo a carga, que entra pela parte coberta da coluna. As colunas são divididas nas linhas de saída da cunha, como na `D037`. Sem isso, todas as linhas do trecho central repetiam o mesmo erro, e o FS oscilava até 3% com a malha.
+* **Combina com:** Bishop, Spencer, `kh` crítico, camadas, água, três estágios, sismo frontal, `kv`, sobrecarga, limite inferior, trinca e face por pontos.
+* **Combinações recusadas:** canto ou arco em planta; sismo oblíquo ou direção calculada. Nestes dois últimos, a busca mantém o elipsoide alongado e avisa.
+* **API:** `center_length` na superfície elipsoidal e em cada superfície da busca; `flat_center` (padrão: verdadeiro) nas opções da busca, que permite voltar ao elipsoide, para comparação.
+* **Site 0.23.1:** pede `flat_center = false` até a 21.4, porque ainda não desenha nem aplica o trecho central.
+
+### D060 — Validação do trecho central
+* **Data:** 2027-01-02
+* **Ábacos de Michalowski e Martel (2011):** `F/tan φ` com `kh = 0,2`, `φ = 20°` e `c/(γ·H·tan φ) = 0,4`, lidos nas figuras com precisão de cerca de 0,05:
+
+| Ângulo | | B = 2·H | 3·H | 5·H |
+|---|---|---|---|---|
+| 45° | Elipsoide (`D056`) | 3,87 | 3,70 | 3,60 |
+| | Com trecho central | 3,87 | 3,62 | 3,44 |
+| | Publicado | 3,85 | 3,60 | 3,45 |
+| 60° | Elipsoide (`D056`) | 3,32 | 3,20 | 3,13 |
+| | Com trecho central | 3,25 | 3,09 | 2,95 |
+| | Publicado | 3,25 | 3,05 | 2,92 |
+| 75° | Elipsoide (`D056`) | 2,75 | 2,69 | 2,64 |
+| | Com trecho central | 2,70 | 2,56 | 2,47 |
+| | Publicado | 2,80 | 2,60 | 2,48 |
+
+* **Rupturas estreitas:** até 1,5·H, nada muda. Com 1·H, o FS continua até 10% abaixo do publicado, a favor da segurança.
+* **Malha:** entre a da busca (80 divisões em x) e a de 400 × 400, a diferença nesses casos é de até 0,3%.
+* **Michalowski e Drescher (2009):** talude vertical, `φ = 0` e 10·H, `γH/c` de 4,018: FS de 1, com diferença de até 2%.
+* **Soma com o caso 2D:** as colunas das pontas, juntas com as de um caso 2D com o comprimento do trecho, dão o mesmo FS em 7 combinações, por Bishop e Spencer, com diferença de até 0,3%.
+* **Otimização à parte**, com código próprio, em 8 casos de 30° a 75° e 2 a 10·H: diferença de até 1,2%.
+* **Efeito:** no talude do Exemplo 1, de 1,435 para 1,395 com 3·H e de 1,415 para 1,355 com 5·H.
+* **Carga de comprimento finito:** com carga leve e curta, a ruptura mais larga pode passar a ser a crítica. Em um talude de 6 m com 100 kPa em 2 m, de 1,752 (15 m de largura) para 1,724 (30 m). Com carga pesada, a crítica continua estreita.
+* **Lacuna:** não foi encontrado caso 3D publicado de equilíbrio limite com essa forma e superfície informada.
+
+### D061 — Tabela da busca no painel
+* **Data:** 2027-01-02
+* **Erro corrigido (apontado pelo usuário):** com elipsoide, a coluna **Largura** (`D057`) deixou o botão **Aplicar** cortado.
+* **Como:** o botão fica sob o FS de cada linha, e o centro e os semieixos passam a ser empilhados. A tabela cabe no painel também com Spencer e com direção de deslizamento.

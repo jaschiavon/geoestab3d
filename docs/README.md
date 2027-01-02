@@ -5,8 +5,8 @@ Software didático e modular de código aberto para análise de estabilidade de 
 ## Status do projeto
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
-* **Versão do backend:** `0.19.0` (núcleo em Python + NumPy; API FastAPI opcional).
-* **Versão do frontend:** `0.23.0` (React + TypeScript + Vite + Three.js + Pyodide).
+* **Versão do backend:** `0.20.0` (núcleo em Python + NumPy; API FastAPI opcional).
+* **Versão do frontend:** `0.23.1` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
 ## Arquitetura de publicação (Decisões D012 e D014)
@@ -50,7 +50,7 @@ pip install -r requirements.txt pytest httpx
 python -m pytest
 uvicorn backend.api:app --reload --port 8000
 ```
-Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.19.0"}`.
+Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.20.0"}`.
 
 ## Benchmarks oficiais (malha 50×50)
 * **Seco (esfera):** `FS = 1.624906` | 6 iterações | 972 colunas | `1380.91 m³`

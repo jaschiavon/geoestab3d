@@ -577,7 +577,8 @@ def test_exemplo_25_largura_da_ruptura():
     base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
 
     def busca(largura=None, **mudancas):
-        opcoes = {"max_width": largura, "surface_type": "ellipsoid"} if largura else {}
+        # como no site 0.23.1, que ainda pede a busca só com o elipsoide (D059)
+        opcoes = {"max_width": largura, "surface_type": "ellipsoid", "flat_center": False} if largura else {}
         return run("search_auto", {**base, **mudancas, "search": opcoes})["critical"]
 
     for largura, razao in ((15, "1"), (22.5, "1,5"), (30, "2"), (45, "3"), (75, "5")):

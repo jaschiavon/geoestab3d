@@ -252,6 +252,8 @@ export const App: React.FC = () => {
     search: {
       ...searchLimits,
       max_width: maxWidth,
+      // o site ainda não mostra o trecho central da ruptura: pede a busca só com o elipsoide
+      flat_center: maxWidth != null ? false : undefined,
       // com largura máxima, a busca usa sempre o elipsoide com rx = rz, qualquer que seja a superfície atual
       surface_type: maxWidth != null ? "ellipsoid" : surface.type,
       try_ry_ratios: tryRatios || undefined,

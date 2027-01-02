@@ -486,7 +486,9 @@ def solve_bishop_3d_ellipsoid(
 ) -> Bishop3DResult:
     """Resolve um talude simples com superfície elipsoidal, por Bishop 3D ou Spencer 3D."""
     validate_method(method, direction, kh, pore_pressure)
-    validate_direction(slope, direction, kh, ellipsoid.rx == ellipsoid.rz, bedrock, crack, pore_pressure)
+    oblique = validate_direction(slope, direction, kh, ellipsoid.rx == ellipsoid.rz, bedrock, crack, pore_pressure)
+    if oblique and ellipsoid.center_length > 0.0:
+        raise ValueError("O sismo oblíquo e a direção de deslizamento não podem ser combinados com o trecho central da superfície.")
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
         lambda pore: discretize_ellipsoid(

@@ -53,36 +53,37 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
         </div>
       )}
       <div className="table-wrap">
-        <table className="data-table">
+        <table className="data-table search-table">
           <thead>
             <tr>
               <th>{byKh ? "kh" : "FS"}</th>
               {spencer && <th>Bishop</th>}
-              <th>x0</th>
-              <th>z0</th>
-              <th>R/rx</th>
-              {showRy && <th>ry</th>}
+              <th>Centro</th>
+              <th>{showRy ? "Semieixos" : "Raio"}</th>
               <th>Largura</th>
               {showDirection && <th>Direção</th>}
-              <th></th>
             </tr>
           </thead>
           <tbody>
             {search.candidates.map((c, idx) => (
               <tr key={idx}>
-                <td><strong>{searchValue(c).toFixed(4)}</strong></td>
-                {spencer && <td>{bishopValue(c)?.toFixed(4) ?? "—"}</td>}
-                <td>{c.x0.toFixed(2)}</td>
-                <td>{c.z0.toFixed(2)}</td>
-                <td>{c.rx.toFixed(2)}</td>
-                {showRy && <td>{c.ry.toFixed(2)}</td>}
-                <td>{c.width?.toFixed(1) ?? "—"}</td>
-                {showDirection && <td>{c.direction_deg != null ? `${c.direction_deg.toFixed(1)}°` : "—"}</td>}
                 <td>
+                  <strong>{searchValue(c).toFixed(4)}</strong>
                   <button className="btn-link" onClick={() => onApply(c)}>
                     Aplicar
                   </button>
                 </td>
+                {spencer && <td>{bishopValue(c)?.toFixed(4) ?? "—"}</td>}
+                <td>
+                  <span>x0 {c.x0.toFixed(2)}</span>
+                  <span>z0 {c.z0.toFixed(2)}</span>
+                </td>
+                <td>
+                  <span>{showRy && "rx "}{c.rx.toFixed(2)}</span>
+                  {showRy && <span>ry {c.ry.toFixed(2)}</span>}
+                </td>
+                <td>{c.width?.toFixed(1) ?? "—"}</td>
+                {showDirection && <td>{c.direction_deg != null ? `${c.direction_deg.toFixed(1)}°` : "—"}</td>}
               </tr>
             ))}
           </tbody>

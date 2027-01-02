@@ -16,6 +16,7 @@ from backend.geometry import (
     crack_floor,
     crack_warnings,
     discretize_ellipsoid,
+    end_divisions,
     half_width_fraction,
     layer_warnings,
     loads_are_symmetric,
@@ -301,7 +302,11 @@ def _divisions(
     def divisions(full: float, part: float) -> int:
         return min(max_divisions if bedrock is None else 2 * max_divisions, max(cells, 2 * math.ceil(0.5 * cells * full / part)))
 
-    return divisions(2 * s.rx, xs[-1] - xs[0]), divisions(s.ry, half_y)
+    ny = divisions(s.ry, half_y)
+    if s.center_length > 0.0:  # as divisões calculadas ficam todas nas pontas
+        while 2 * end_divisions(ny) < divisions(s.ry, half_y):
+            ny += 2
+    return divisions(2 * s.rx, xs[-1] - xs[0]), ny
 
 
 def _auto_bounds(slope: SlopeParams, cfg: AutoSearchConfig) -> Tuple[List[Point], List[Point]]:
@@ -818,9 +823,14 @@ def _search_surface(
     no_spencer: Dict[Point, float] = {}  # FS (ou kh crítico) de Bishop das superfícies sem solução
     floor = crack_floor(slope, soil, layers, crack)
     surface_type = config.surface_type if config.max_width is None else "ellipsoid"
+    flat_center = config.flat_center and not oblique
 
     def surface_at(point: Point) -> Optional[EllipsoidSurface]:
-        """Superfície do ponto, com ry ajustado à largura máxima, se houver; None se não houver cunha."""
+        """Superfície do ponto, com a largura máxima, se houver; None se não houver cunha.
+
+        As pontas crescem até ry = rx; daí em diante, o trecho central completa a largura. Pontas mais
+        curtas ficariam quase verticais, e o método de Bishop deixaria de contar a resistência delas.
+        """
         surface = _surface_at(config, y0, point)
         if config.max_width is None:
             return surface
@@ -828,12 +838,17 @@ def _search_surface(
         if half < 1e-3:
             return None
         # Arredondado ao milímetro, como o centro, para o usuário poder repetir a superfície à mão
-        return replace(surface, rx=surface.rz, ry=max(0.001, round(0.5 * config.max_width / half, 3)))
+        surface = replace(surface, rx=surface.rz)
+        ry = max(0.001, round(0.5 * config.max_width / half, 3))
+        if flat_center and ry > surface.rx:
+            center = round(config.max_width - 2.0 * surface.rx * half, 3)
+            return replace(surface, ry=surface.rx, center_length=max(0.0, center))
+        return replace(surface, ry=ry)
 
     def wedge_width(surface: EllipsoidSurface, columns) -> float:
         """Largura da cunha em y. Com canto ou arco em planta, a das colunas da malha."""
         if slope.plan is None:
-            return 2.0 * surface.ry * half_width_fraction(slope, surface, bedrock, floor)
+            return surface.center_length + 2.0 * surface.ry * half_width_fraction(slope, surface, bedrock, floor)
         return 2.0 * max(abs(c.y - y0) + 0.5 * c.dy for c in columns)
 
     def solve(point: Point, cells: int) -> Union[Evaluation, float, None]:
@@ -921,6 +936,7 @@ def _search_surface(
             iterations=res.iterations,
             n_active_columns=res.n_active_columns,
             total_volume=res.total_volume,
+            center_length=surface.center_length,
             width=wedge_width(surface, res.columns) if cells == final_cells else None,
             nx=mesh[0],
             ny=mesh[1],
@@ -995,6 +1011,11 @@ def _search_surface(
     if spencer and not critical_kh:
         warnings += inclination_warnings(found[0].side_force_deg, found[0].fs, found[0].fs_bishop)
 
+    if config.max_width is not None and config.flat_center and oblique and found[0].ry > found[0].rx:
+        warnings.append(
+            "Com sismo oblíquo ou direção calculada, a largura é obtida só alongando o elipsoide. Em rupturas "
+            "de mais de 3·H, o FS pode ficar até 7% acima do publicado."
+        )
     if not fixed_width:
         warnings += _width_warnings(slope, config)
 

@@ -314,6 +314,8 @@ export interface SearchOptions extends SearchLimits {
   try_ry_ratios?: boolean;
   /** Largura máxima da ruptura em y [m]: ry é ajustado em cada superfície, com rx = rz. */
   max_width?: number;
+  /** Com max_width, completa a largura com um trecho central de seção constante (padrão do núcleo). */
+  flat_center?: boolean;
 }
 
 export interface SearchRequest {
