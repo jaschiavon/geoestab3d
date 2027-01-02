@@ -31,7 +31,7 @@ from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, 
 
 app = FastAPI(
     title="GeoLEM3D API",
-    version="0.18.0",
+    version="0.19.0",
     description=(
         "API REST para análise de estabilidade de taludes 3D pelos métodos de Bishop 3D "
         "Simplificado e de Spencer 3D (esfera/elipsoide, camadas horizontais ou inclinadas, topo rochoso, trinca de tração, poropressão, sismo pseudoestático, sobrecarga, Grid Search, "
@@ -304,6 +304,9 @@ class AutoSearchOptions(BaseModel):
     z_low_max: Optional[float] = None
     objective: Literal["fs", "kh"] = Field("fs", description="Menor FS ou menor kh crítico (FS = 1)")
     kv_ratio: float = KV_RATIO_FIELD
+    max_width: Optional[float] = Field(
+        None, gt=0, description="Largura máxima da ruptura em y [m]; ry é ajustado em cada superfície, no lugar de ry_ratio"
+    )
 
 
 class AutoSearchRequest(BaseModel):
@@ -349,6 +352,7 @@ class SurfaceCandidateOut(BaseModel):
     side_force_deg: Optional[float] = Field(
         None, description="Inclinação das forças entre colunas, no método de Spencer [graus]"
     )
+    width: Optional[float] = Field(None, description="Largura da cunha em y [m] (só na busca automática)")
 
 
 class SearchResponse(BaseModel):
@@ -461,7 +465,7 @@ def _search_response(res: GridSearchResult) -> SearchResponse:
 @app.get("/health", tags=["Sistema"])
 def health_check() -> dict:
     """Verifica se a API está ativa."""
-    return {"status": "ok", "version": "0.18.0"}
+    return {"status": "ok", "version": "0.19.0"}
 
 
 @app.post("/analyze", response_model=AnalyzeResponse, tags=["Análise 3D"])

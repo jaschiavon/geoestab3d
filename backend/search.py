@@ -13,8 +13,10 @@ from backend.direction import validate_direction
 from backend.drawdown import UnstableBeforeDrawdownError, validate_staged
 from backend.geometry import (
     bedrock_elevation,
+    crack_floor,
     crack_warnings,
     discretize_ellipsoid,
+    half_width_fraction,
     layer_warnings,
     loads_are_symmetric,
     section_abscissa,
@@ -249,6 +251,8 @@ NEAR_TOE_RATIO = 0.1  # distância ao pé, em fração de H, em que as superfíc
 
 Point = Tuple[float, float, float]  # (x0, z0, z_low)
 RY_RATIOS = (0.5, 1.0, 1.5, 2.0, 4.0)  # proporções ry/rx testadas com try_ry_ratios
+WIDTH_RANGE = (1.0, 5.0)  # larguras, em fração de H, comparadas com Michalowski e Martel (2011)
+WIDTH_STEPS = 9  # larguras testadas com carga de comprimento finito: B, 0,71·B, 0,5·B, ... até B/16
 
 Evaluation = Tuple[SurfaceCandidateResult, Bishop3DResult]
 
@@ -434,6 +438,58 @@ def _search_ry_ratios(config: AutoSearchConfig, **problem) -> GridSearchResult:
         n_discarded=sum(r.n_discarded for _, r in results),
         warnings=warnings,
     )
+
+
+def _search_widths(config: AutoSearchConfig, **problem) -> GridSearchResult:
+    """Com largura máxima e carga de comprimento finito, testa também rupturas mais estreitas.
+
+    Sem essa carga, nada varia em y, e a ruptura mais larga é a crítica. Com ela, uma ruptura mais
+    estreita, toda sob a carga, pode ter FS menor. A largura diminui até o FS deixar de cair duas vezes.
+    """
+    results: List[Tuple[float, GridSearchResult]] = []
+    error = None
+    worse = 0
+    for k in range(WIDTH_STEPS):
+        width = round(config.max_width * 2.0 ** (-0.5 * k), 3)
+        try:
+            found = _search_surface(config=replace(config, max_width=width), fixed_width=True, **problem)
+        except UnstableWithoutSeismicError:
+            raise
+        except Bishop3DError as exc:
+            error = exc
+            continue
+        best = min((_objective_value(r.critical) for _, r in results), default=math.inf)
+        worse = worse + 1 if _objective_value(found.critical) >= best else 0
+        results.append((width, found))
+        if worse == 2:
+            break
+    if not results:
+        raise error
+    width, best = min(results, key=lambda r: _objective_value(r[1].critical))
+    warnings = list(best.warnings)
+    if width < config.max_width:
+        warnings.append(
+            f"Com a sobrecarga de comprimento finito, a ruptura crítica tem {width:.2f} m de largura, "
+            f"menos que o máximo informado ({config.max_width:g} m)."
+        )
+    return replace(
+        best,
+        candidates=sorted((c for _, r in results for c in r.candidates), key=_objective_value),
+        n_total=sum(r.n_total for _, r in results),
+        n_valid=sum(r.n_valid for _, r in results),
+        n_discarded=sum(r.n_discarded for _, r in results),
+        warnings=warnings,
+    )
+
+
+def _width_warnings(slope: SlopeParams, config: AutoSearchConfig) -> List[str]:
+    """Aviso quando a largura máxima sai da faixa comparada com resultados publicados (D056)."""
+    if config.max_width is None or WIDTH_RANGE[0] <= config.max_width / slope.height <= WIDTH_RANGE[1]:
+        return []
+    return [
+        f"A largura máxima informada é {config.max_width / slope.height:.2g}·H. O método foi comparado com "
+        f"resultados publicados para larguras de {WIDTH_RANGE[0]:g} a {WIDTH_RANGE[1]:g}·H."
+    ]
 
 
 def _straight_surcharge(slope: SlopeParams, surcharge: Optional[SurchargeParams]) -> Optional[SurchargeParams]:
@@ -702,8 +758,12 @@ def _search_surface(
     crack: Optional[TensionCrackParams] = None,
     direction: Optional[DirectionParams] = None,
     method: str = "bishop",
+    fixed_width: bool = False,
 ) -> GridSearchResult:
     """Busca com uma só geometria do talude.
+
+    Com `config.max_width`, todas as superfícies têm essa largura; com carga de comprimento finito, as
+    menores também são testadas, salvo se `fixed_width` for verdadeiro.
 
     Com `config.objective = "kh"`, minimiza o kh crítico (FS = 1) no lugar do FS. Nas fases de
     varredura e refino, `solve` devolve só esse número; na final, resolve a superfície com ele.
@@ -731,6 +791,17 @@ def _search_surface(
             fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv, bedrock=bedrock,
             crack=crack, direction=direction, method=method,
         )
+    if config.max_width is not None:
+        if slope.plan is not None:
+            raise ValueError("A largura máxima da ruptura não se aplica a talude em canto ou arco em planta.")
+        if not fixed_width and surcharge is not None and surcharge.q > 0.0 and surcharge.length is not None:
+            result = _search_widths(
+                config, slope=slope, soil=soil, layers=layers, pore_pressure=pore_pressure,
+                fs_init=fs_init, tol=tol, max_iter=max_iter, kh=kh, surcharge=surcharge, kv=kv, bedrock=bedrock,
+                crack=crack, direction=direction, method=method,
+            )
+            result.warnings += _width_warnings(slope, config)
+            return result
     y0 = config.y0
     if y0 is None:
         # Em talude reto, só a carga de comprimento finito define onde a cunha se centra
@@ -745,12 +816,33 @@ def _search_surface(
     final_cells, max_divisions = (2 * FINAL_CELLS, 2 * MAX_DIVISIONS) if critical_kh else (FINAL_CELLS, MAX_DIVISIONS)
     unstable = set()
     no_spencer: Dict[Point, float] = {}  # FS (ou kh crítico) de Bishop das superfícies sem solução
+    floor = crack_floor(slope, soil, layers, crack)
+    surface_type = config.surface_type if config.max_width is None else "ellipsoid"
+
+    def surface_at(point: Point) -> Optional[EllipsoidSurface]:
+        """Superfície do ponto, com ry ajustado à largura máxima, se houver; None se não houver cunha."""
+        surface = _surface_at(config, y0, point)
+        if config.max_width is None:
+            return surface
+        half = half_width_fraction(slope, surface, bedrock, floor)
+        if half < 1e-3:
+            return None
+        # Arredondado ao milímetro, como o centro, para o usuário poder repetir a superfície à mão
+        return replace(surface, rx=surface.rz, ry=max(0.001, round(0.5 * config.max_width / half, 3)))
+
+    def wedge_width(surface: EllipsoidSurface, columns) -> float:
+        """Largura da cunha em y. Com canto ou arco em planta, a das colunas da malha."""
+        if slope.plan is None:
+            return 2.0 * surface.ry * half_width_fraction(slope, surface, bedrock, floor)
+        return 2.0 * max(abs(c.y - y0) + 0.5 * c.dy for c in columns)
 
     def solve(point: Point, cells: int) -> Union[Evaluation, float, None]:
         x0, z0, z_low = point
         if round(z0 - z_low, 6) <= 0.0:
             return None
-        surface = _surface_at(config, y0, point)
+        surface = surface_at(point)
+        if surface is None:
+            return None
         mesh = _divisions(slope, surface, cells, bedrock, max_divisions)
         half = symmetric and cells != final_cells
         if mesh is None:
@@ -819,16 +911,17 @@ def _search_surface(
         if kh_bishop is not None and abs(res.fs - 1.0) > UNIT_FS_TOL:  # outra raiz do equilíbrio
             no_spencer[point] = kh_bishop
             return None
-        res.surface_type = config.surface_type
+        res.surface_type = surface_type
         cand = SurfaceCandidateResult(
             x0=x0, y0=y0, z0=z0, rx=surface.rx, ry=surface.ry, rz=surface.rz,
-            surface_type=config.surface_type,
+            surface_type=surface_type,
             fs=res.fs,
             converged=res.converged,
             status=res.status,
             iterations=res.iterations,
             n_active_columns=res.n_active_columns,
             total_volume=res.total_volume,
+            width=wedge_width(surface, res.columns) if cells == final_cells else None,
             nx=mesh[0],
             ny=mesh[1],
             kh_critical=kh_critical,
@@ -901,6 +994,9 @@ def _search_surface(
     )
     if spencer and not critical_kh:
         warnings += inclination_warnings(found[0].side_force_deg, found[0].fs, found[0].fs_bishop)
+
+    if not fixed_width:
+        warnings += _width_warnings(slope, config)
 
     n_valid = sum(v is not None for v in cache.values())
     return GridSearchResult(

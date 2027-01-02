@@ -182,6 +182,29 @@ SEPARATE_MASS_WARNING = (
 )
 
 
+def half_width_fraction(
+    slope: SlopeParams,
+    surface: EllipsoidSurface,
+    bedrock: Optional[BedrockParams] = None,
+    floor: float = math.inf,
+) -> float:
+    """Meia largura da massa analisada, em fração de ry; 0 se não houver cunha. Só para talude reto.
+
+    Em cada x, a cunha vai até onde a superfície encontra o terreno ou o fundo da trinca (`floor`).
+    Como nada varia em y, a fração não depende de ry: uma largura B pede ry = B / (2 * fração).
+    """
+    lo, hi = sliding_band(slope, surface, bedrock) or (-math.inf, math.inf)
+    corners = [p[0] for p in slope.profile or ((slope.x_toe, 0.0), (slope.x_crest, 0.0))]
+    x = np.concatenate([surface.x0 + surface.rx * np.linspace(-1.0, 1.0, 801), corners])
+    x = x[(x >= lo) & (x <= hi)]
+    px, pz = zip(*(slope.profile or ((slope.x_toe, slope.z_base), (slope.x_crest, slope.z_base + slope.height))))
+    top = np.minimum(np.interp(x, px, pz), floor)
+    rem = 1.0 - ((x - surface.x0) / surface.rx) ** 2 - np.maximum(0.0, (surface.z0 - top) / surface.rz) ** 2
+    if bedrock is not None:
+        rem = np.where([bedrock_elevation(float(v), bedrock) < t for v, t in zip(x, top)], rem, 0.0)
+    return math.sqrt(max(0.0, float(rem.max()))) if x.size else 0.0
+
+
 def sphere_base_elevation(x: float, y: float, sphere: SphereSurface) -> float | None:
     """Retorna a cota inferior z_s(x, y) da esfera ou None se fora da projeção."""
     dx = x - sphere.x0

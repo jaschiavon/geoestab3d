@@ -406,5 +406,5 @@ def test_erros_na_api_e_no_navegador():
 
 
 def test_versao():
-    assert client.get("/health").json()["version"] == "0.18.0"
+    assert client.get("/health").json()["version"] == "0.19.0"
     assert '"spencer.py": spencerPy' in (Path(__file__).parents[1] / "frontend/src/engine/worker.ts").read_text(encoding="utf-8")
