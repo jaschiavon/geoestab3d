@@ -438,3 +438,49 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Correção na cena:** as setas de resistência não acompanhavam a base da coluna. Agora são tangentes a ela e opostas ao deslizamento. Só o desenho mudou.
 * **Arquivo:** formato `10`, com `kh_angle_deg` e `sliding_direction`, opcionais. Os formatos `1` a `9` continuam abrindo. A versão 0.18.0 recusa o formato `10`.
 * **Testes:** `tests/fixtures/analises-0.18.0.json` guarda 14 análises geradas pelo código da tag `etapa-15`.
+
+### D045 — Escopo da Etapa 17 e referências do método de Spencer
+* **Data:** 2027-01-01
+* **Escopo (escolha do usuário):** método de Spencer em 3D. As opções não escolhidas estão em **Etapas futuras**, no `PIPELINE.md`.
+* **Motivo:** com base fraca e íngreme, o método de Bishop subestima o FS (`D037`), e com `rx ≠ rz` ele é aproximado (`D035`).
+* **Referências 2D:** Fredlund e Krahn (1977), homogêneo e com camada fraca, e ACADS 2(b) (barragem de Talbingo, círculo dado), pelo manual do Slide2 (problemas 21, 22 e 6). Talbingo distingue os métodos: `2.208` por Bishop e `2.292` por Spencer.
+* **Referência 3D:** Zhang (1988), com a superfície e os solos informados em artigo de 2024 (NHESS, 24, 1741–1756). O original não foi consultado.
+* **Lacuna:** não foi encontrado caso 3D publicado com base íngreme. Essa parte depende de integração numérica independente.
+* **Opção descartada:** ruptura em um dos lados de um canto. O ganho, antes registrado como alto, foi quase nulo nos casos testados (ver `PIPELINE.md`).
+
+### D046 — Método de Spencer no núcleo e nas buscas
+* **Data:** 2027-01-01
+* **Hipótese:** a resultante das forças entre colunas tem a mesma inclinação `δ` em toda a cunha, no plano do deslizamento (-x). `δ` é uma incógnita, junto com o FS.
+* **Equilíbrio:** vertical e no sentido do deslizamento em cada coluna; soma das forças horizontais e dos momentos nula na cunha. O equilíbrio transversal não é verificado. Como há equilíbrio de forças, o resultado não depende do ponto em torno do qual se tomam os momentos, e a superfície não precisa ter eixo de rotação.
+* **Solução:** para cada `tan δ`, calcula-se o FS que equilibra os momentos; a solução é a inclinação em que as forças também se equilibram. `tan δ` parte de zero, em passos, e um salto do FS entre passos é tratado como troca de raiz. Valores negativos só entram depois de `tan δ = 1`.
+* **Sem solução:** em talude íngreme com solo coesivo, a tração na base junto à crista pode impedir a solução. O programa informa o motivo, sugere a trinca de tração e **não troca de método**. O `xslope` também não encontrou solução em 2D nos círculos do teste, e, com trinca, os dois encontraram.
+* **Casos aleatórios:** de 1.347 superfícies com FS de Bishop, 92% têm solução. As demais são, em geral, solo com `φ' = 0` ou superfície quase vertical nas pontas.
+* **Aviso:** normal efetiva negativa em mais de 10% da área da base.
+* **API:** campo `method` (`bishop`, o padrão, ou `spencer`) em `/analyze`, `/search` e `/search/auto`. A resposta traz `fs_bishop`, da mesma superfície, e `side_force_deg` (`δ`).
+* **Busca:** varredura com Bishop, para escolher as regiões, e refino e comparação final com Spencer. Em 12 casos, deu o mesmo resultado da busca feita toda com Spencer. Levou de 1 a 2,3 vezes o tempo da busca com Bishop. Há um aviso se superfícies sem solução de Spencer tiverem FS de Bishop menor que o mínimo encontrado.
+* **Combina com:** camadas, água, `ru`, sismo frontal, `kv`, sobrecarga, limite inferior, trinca, canto ou arco em planta e `rx ≠ rz`.
+* **Combinações recusadas:** sismo oblíquo ou direção calculada, três estágios e `kh` crítico.
+* **Validação publicada (Spencer):**
+
+| Caso | GeoLEM3D | Referência |
+|---|---|---|
+| Fredlund e Krahn (1977), 2D: seco; `ru = 0,25`; nível d'água | 2,072; 1,757; 1,827 | 2,073; 1,761; 1,830 |
+| O mesmo, com camada fraca | 1,380; 1,122; 1,242 | 1,373; 1,118; 1,245 |
+| ACADS 2(b), Talbingo, 2D | 2,279 | 2,292 |
+| Zhang (1988), 3D | 2,146 | 2,122 |
+
+* **Ressalva de Talbingo:** o programa não aceita a descida após a crista nem o trecho em balanço do núcleo junto a ela. Um cálculo à parte com a descida deu `2.290`; com crista horizontal, `2.277`.
+* **Outras conferências:** `xslope` 1.2.2, em 2D, em 10 casos com água, sismo, sobrecarga e trinca, até 0,15% no FS e 0,15° em `δ`; integração numérica independente, em 3D, em 10 casos com `rx ≠ rz`, base de até 28°, água, sismo, sobrecarga e trinca, até 0,4%.
+* **Diferença em relação a Bishop**, em talude 2H:1V de 12,2 m, com camada de 30 cm (`c' = 0`, `φ' = 10°`) sobre rocha inclinada, em buscas com esfera:
+
+| Inclinação da rocha | Bishop | Spencer | Diferença |
+|---|---|---|---|
+| 0° | 1,612 | 1,617 | +0,3% |
+| 10° | 1,459 | 1,456 | −0,2% |
+| 15° | 1,178 | 1,187 | +0,7% |
+| 20° | 0,900 | 0,969 | +7,6% |
+| 25° | 0,778 | 0,891 | +14,5% |
+| 30° | 0,912 | 1,207 | +32,3% |
+
+* **Elipsoide com `rx ≠ rz`:** em seis buscas, o FS de Bishop ficou de 0,7% abaixo a 1,1% acima do de Spencer. A aproximação da `D035` tem, portanto, efeito pequeno. A estimativa de 2% a 3%, feita na escolha do escopo, usava outra formulação de Bishop, com momentos em torno do centro, e não vale para o programa.
+* **Sem `method`:** 57 análises, com valores por coluna, e 10 buscas idênticas às da tag `etapa-16`.

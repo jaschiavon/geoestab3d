@@ -30,6 +30,7 @@ from backend.models import (
 )
 from backend.search import auto_search_critical_surface, grid_search_critical_surface
 from backend.solver import OBLIQUE_CRITICAL_KH, Bishop3DError, solve_bishop_3d, solve_bishop_3d_ellipsoid, solve_critical_kh
+from backend.spencer import validate_method
 
 _ANALYZE_OPTIONS = ("fs_init", "tol", "max_iter", "m_alpha_min", "damping", "auto_damping")
 _SEARCH_OPTIONS = ("fs_init", "tol", "max_iter")
@@ -86,6 +87,7 @@ def _common(req: dict) -> dict:
         "bedrock": _build(BedrockParams, _points(req["bedrock"], "top_profile")) if req.get("bedrock") else None,
         "crack": None if req.get("tension_crack") is None else _build(TensionCrackParams, req["tension_crack"]),
         "direction": DirectionParams(req.get("kh_angle_deg") or 0.0, bool(req.get("sliding_direction", False))),
+        "method": req.get("method") or "bishop",
     }
 
 
@@ -122,6 +124,7 @@ def analyze(req: dict) -> dict:
 
     critical = None
     if req.get("critical_kh"):
+        validate_method(kwargs["method"], critical_kh=True)
         if kwargs["direction"] != DirectionParams():
             raise ValueError(OBLIQUE_CRITICAL_KH)
         names = ("slope", "soil", "grid", "layers", "pore_pressure", "surcharge", "bedrock", "crack")
@@ -143,6 +146,9 @@ def analyze(req: dict) -> dict:
         "didactic": res.didactic,
         "stages": res.stages,
         "direction_deg": res.direction_deg,
+        "method": res.method,
+        "fs_bishop": res.fs_bishop,
+        "side_force_deg": res.side_force_deg,
         "tension_crack": res.tension_crack,
         "critical_seismic": critical,
     }

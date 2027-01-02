@@ -77,20 +77,25 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **15.2** Buscas, API e cálculo no navegador (implementada).
   * **15.3** Site (painel e cena 3D), arquivo JSON (formato 9) e relatório (implementada).
   * **15.4** Roteiro 20 (ACADS 1(b)) e documentos (implementada).
-* **Etapa 16 (`etapa-16`) — Implementada, aguardando a incorporação à `main`:** Direção de deslizamento e sismo em qualquer direção.
+* **Etapa 16 (`etapa-16`) — Concluída:** Direção de deslizamento e sismo em qualquer direção.
   * **16.1** Bishop com equilíbrio de momentos em duas direções, no núcleo (implementada).
   * **16.2** Buscas, API e cálculo no navegador (implementada).
   * **16.3** Site (painel e cena 3D), arquivo JSON (formato 10) e relatório (implementada).
   * **16.4** Roteiro 21 (Wan et al., 2018) e documentos (implementada).
+* **Etapa 17 (`etapa-17`) — Em andamento:** Método de Spencer em 3D.
+  * **17.1** Equilíbrio global de forças e de momentos, no núcleo, com Bishop como padrão (implementada).
+  * **17.2** Buscas, API e cálculo no navegador (implementada).
+  * **17.3** Site, arquivo JSON (formato 11) e relatório.
+  * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos.
 
 ## Etapas futuras
-Opções levantadas nas Etapas 12 a 16, a fazer por decisão do usuário. A ordem não está definida.
+Opções levantadas nas Etapas 12 a 17, a fazer por decisão do usuário. A ordem não está definida.
 
 | Opção | Limitação que resolve | Ganho | Dificuldade | Referência para validação |
 |---|---|---|---|---|
-| Método de Spencer em 3D | FS subestimado com limite inferior acima de 15° e aproximado em elipsoide com `rx ≠ rz` | Médio: 6% a 14% com rocha íngreme; cerca de 0,2% no Exemplo 1 de Wan et al. | Alta | Wan et al. (2018), exemplos 1 e 2: servem para o FS mínimo. Um cálculo à parte, com busca, deu até 0,2% de diferença. As superfícies da tabela 3 não servem: com elas, o FS difere em até 7,5%. Não foi encontrado caso publicado com rocha íngreme que o programa aceite. Manual do GeoStudio, item 3.9: Spencer e Bishop próximos demais para testar o ganho |
 | Proporção `ry/rx` contínua na busca | Só cinco proporções testadas | Baixo: em sete casos testados na Etapa 14, 1% em um, 0,3% em outro e nulo nos demais | Baixa; a busca pode ficar mais lenta | Cheng et al. (2015), já usado na Etapa 10. Serve para o FS; não informa centro nem raios |
 | Profundidade mais desfavorável da trinca | Profundidade fixa na busca (`D039`) | Baixo: até 0,5% no ACADS 1(b), em 3D; cerca de 0,3% no caso 2D abaixo | Média; mais uma variável na busca | Fraca: artigo de 2022 (*Applied Sciences*, 12, 12687), caso 2, só em 2D e com dois valores de coesão. Com 42 kPa e trinca de 3,32 m, um cálculo à parte deu 1,036, contra 1,057 |
-| Ruptura em um dos lados de um canto em planta | Só superfícies no eixo de simetria (`D030`) | Alto em cantos; hoje, a busca informa o FS do talude reto | Média, com a direção da Etapa 16 | Nian et al. (2012), no manual do Slide3 (#8 e #9): conferir. Manual do GeoStudio, item 3.6: a esfera é dada, mas faltam as dimensões do talude |
+| Ruptura em um dos lados de um canto em planta | Só superfícies no eixo de simetria (`D030`) | Quase nulo em solo homogêneo: em cinco solos, com cantos convexos de 90° e 135° e esfera, o FS fora do eixo ficou de 0% a 0,6% abaixo do FS do talude reto, que a busca já informa. Cantos côncavos e cargas junto ao canto não foram testados | Média, com a direção da Etapa 16 | Nian et al. (2012), no manual do Slide3 (#8 e #9): não serve. Na figura do #8, a superfície crítica é cortada pelo limite lateral do modelo, recurso que o programa não tem |
 | Elipsoide girado em planta | Eixos do elipsoide sempre em x e y | Até 3% no Exemplo 4 de Wan et al., com sismo transversal | Média; mais uma variável na busca | Wan et al. (2018), exemplo 4, só para F/F0 e direção |
 | Sismo oblíquo com limite inferior, trinca, canto ou arco, `rx ≠ rz` e `kh` crítico | Combinações recusadas (`D042`) | Depende do caso | Média | Não pesquisada |
+| Spencer com sismo oblíquo, três estágios e `kh` crítico | Combinações recusadas (`D046`) | Não estimado | Média | Não pesquisada |

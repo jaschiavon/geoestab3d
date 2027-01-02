@@ -447,6 +447,9 @@ class ColumnData:
     on_bedrock: bool = False  # base no limite inferior, e não na esfera ou no elipsoide
     at_crack: bool = False  # coluna encostada na parede da trinca de tração
     crack_driving: float = 0.0  # empuxo da água da trinca no momento motor, já dividido pelo braço [kN]
+    horizontal_load: float = 0.0  # sismo e água da trinca menos a água externa, no sentido -x [kN]
+    horizontal_moment: float = 0.0  # momento motor dessas forças em relação ao centro da superfície [kN·m]
+    spencer: Optional[dict] = None  # normal, força entre colunas e momentos, no método de Spencer
     alpha_slide_deg: Optional[float] = None  # inclinação da base na direção de deslizamento, se calculada
     staged: Optional[dict] = None  # tensões e resistências do rebaixamento em três estágios
 
@@ -485,6 +488,10 @@ class Bishop3DResult:
     tension_crack: Optional[dict] = None  # profundidade e cota do fundo usadas no cálculo
     direction_deg: Optional[float] = None  # direção de deslizamento em planta, de -x para +y, se calculada
     stages: Optional[dict] = None  # FS e contagem de colunas do rebaixamento em três estágios
+    method: str = "bishop"
+    fs_bishop: Optional[float] = None  # FS de Bishop da mesma superfície, no método de Spencer
+    side_force_deg: Optional[float] = None  # inclinação das forças entre colunas, no método de Spencer
+    force_sums: Optional[Tuple[float, float]] = None  # forças horizontais (resistente, motora), em Spencer [kN]
 
 
 @dataclass(frozen=True)
@@ -540,6 +547,8 @@ class SurfaceCandidateResult:
     kh_critical: Optional[float] = None  # só na busca do kh crítico; nesse caso, fs é o FS com esse kh
     kv_critical: Optional[float] = None
     direction_deg: Optional[float] = None  # direção de deslizamento, se calculada
+    fs_bishop: Optional[float] = None  # só no método de Spencer
+    side_force_deg: Optional[float] = None
 
 
 @dataclass

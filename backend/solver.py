@@ -35,10 +35,7 @@ from backend.models import (
     TensionCrackParams,
     check_kv_ratio,
 )
-
-
-class Bishop3DError(ValueError):
-    """Erro descritivo durante o cálculo de Bishop 3D."""
+from backend.spencer import Bishop3DError, solve_spencer, validate_method
 
 
 def _driving_term(col: ColumnData) -> float:
@@ -57,7 +54,9 @@ def surcharge_warnings(columns: Sequence[ColumnData], surcharge: Optional[Surcha
 STEEP_BEDROCK_DEG = 15.0  # até essa inclinação, o FS ficou a até 2% do de Spencer em 2D
 
 
-def bedrock_warnings(columns: Sequence[ColumnData], bedrock: Optional[BedrockParams]) -> List[str]:
+def bedrock_warnings(
+    columns: Sequence[ColumnData], bedrock: Optional[BedrockParams], method: str = "bishop"
+) -> List[str]:
     """Avisos sobre o limite inferior: se não corta a superfície ou se é íngreme."""
     if bedrock is None:
         return []
@@ -65,7 +64,7 @@ def bedrock_warnings(columns: Sequence[ColumnData], bedrock: Optional[BedrockPar
     if not cut:
         return ["O limite inferior fica abaixo da superfície e não altera o FS dela."]
     steepest = max(abs(c.alpha_x_deg) for c in cut)
-    if steepest > STEEP_BEDROCK_DEG:
+    if method == "bishop" and steepest > STEEP_BEDROCK_DEG:
         return [
             f"O limite inferior tem trecho com {steepest:.0f}° na cunha. Com base íngreme, o método de Bishop "
             "tende a subestimar o FS. Confira com um método de equilíbrio completo."
@@ -146,10 +145,29 @@ def build_didactic_payload(result: Bishop3DResult) -> dict:
                 **({} if c.alpha_slide_deg is None else {"alpha_slide_deg": c.alpha_slide_deg}),
                 "is_refined": c.is_refined,
                 **({"staged": c.staged} if c.staged else {}),
+                **({"spencer": {**c.spencer, "horizontal_load": c.horizontal_load}} if c.spencer else {}),
             }
             for c in result.columns
         ],
     }
+    if result.method == "spencer":
+        payload["summary"].update({
+            "method": "spencer",
+            "fs_bishop": result.fs_bishop,
+            "side_force_deg": result.side_force_deg,
+            "resisting_force": result.force_sums[0],
+            "driving_force": result.force_sums[1],
+        })
+        payload["equations"].update({
+            "fs_formula": "FS = sum(R_i * b_i) / sum(Mm_i), pelos momentos; FS = sum(R_i * cos(alpha_x_i)) / sum(H_i + N_i * cos(theta_i) * tan(alpha_x_i)), pelas forças horizontais",
+            "moment_arm": "b_i = (z0 - z_base_i) * cos(alpha_x_i) + (x_i - x0) * sin(alpha_x_i)",
+            "resisting_term": "R_i = c'_i * A_i + (N_i - u_i * A_i) * tan(phi'_i)",
+            "driving_term": "Mm_i = P_i * (x_i - x0) + Mh_i + N_i * cos(theta_i) * [(z0 - z_base_i) * tan(alpha_x_i) - (x_i - x0)], com P_i = W_i + Pw_i + Q_i + V_i, Mh_i = momento de H_i e D_i = Mm_i / b_i",
+            "m_alpha": "m_alpha_i = cos(theta_i) * [1 + tan(delta) * tan(alpha_x_i)] + [sin(alpha_x_i) - tan(delta) * cos(alpha_x_i)] * tan(phi'_i) / FS",
+            "normal": "N_i = {P_i - tan(delta) * H_i - (c'_i - u_i * tan(phi'_i)) * A_i * [sin(alpha_x_i) - tan(delta) * cos(alpha_x_i)] / FS} / m_alpha_i",
+            "horizontal": "H_i = kh * (W_i + Q_i) + E_i - empuxo da água externa, no sentido do deslizamento",
+            "side_force": "X_i = H_i + N_i * cos(theta_i) * tan(alpha_x_i) - R_i * cos(alpha_x_i) / FS = parcela horizontal da resultante das forças entre colunas, que tem a inclinação delta; sum(X_i) = 0",
+        })
     if result.direction_deg is not None:
         payload["summary"]["direction_deg"] = result.direction_deg
         payload["equations"].update({
@@ -329,6 +347,7 @@ def solve_surface_columns(
     accept=None,
     include_didactic: bool = False,
     direction: Optional[DirectionParams] = None,
+    method: str = "bishop",
     **options,
 ) -> Optional[Bishop3DResult]:
     """Discretiza a cunha e resolve, em um ou três estágios.
@@ -336,6 +355,7 @@ def solve_surface_columns(
     `discretize(pore_pressure)` devolve (colunas, volume, peso) e `x0`, `z0` são o eixo de rotação.
     Se `accept(colunas)` for falso, a superfície é recusada e o retorno é None.
     """
+    spencer = validate_method(method, direction, kh, pore_pressure)
     staged = validate_staged(soil, layers, pore_pressure, kh, kv)
     columns, volume, weight = discretize(stage_levels(pore_pressure)[0] if staged else pore_pressure)
     if accept is not None and not accept(columns):
@@ -345,7 +365,12 @@ def solve_surface_columns(
         if direction is not None and direction.is_active(kh):
             accepted = {k: v for k, v in options.items() if k not in ("damping", "auto_damping")}
             return solve_direction(cols, soil, volume, weight, x0, z0, direction, **accepted)
-        return solve_bishop_3d_columns(cols, soil, volume, weight, **options)
+        bishop = solve_bishop_3d_columns(cols, soil, volume, weight, **options)
+        if not spencer:
+            return bishop
+        names = ("tol", "max_iter", "m_alpha_min", "m_alpha_warn", "surface_type")
+        accepted = {k: v for k, v in options.items() if k in names}
+        return solve_spencer(cols, soil, volume, weight, x0, z0, bishop.fs, **accepted)
 
     result = solve_staged(solve, columns, slope, x0, z0, pore_pressure) if staged else solve(columns)
     if include_didactic:
@@ -387,8 +412,10 @@ def solve_bishop_3d(
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
     direction: Optional[DirectionParams] = None,
+    method: str = "bishop",
 ) -> Bishop3DResult:
-    """Resolve um talude simples com superfície esférica via Bishop 3D."""
+    """Resolve um talude simples com superfície esférica, por Bishop 3D ou Spencer 3D."""
+    validate_method(method, direction, kh, pore_pressure)
     validate_direction(slope, direction, kh, True, bedrock, crack, pore_pressure)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
@@ -406,6 +433,7 @@ def solve_bishop_3d(
         kv=kv,
         include_didactic=include_didactic,
         direction=direction,
+        method=method,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -417,7 +445,7 @@ def solve_bishop_3d(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
-    result.warnings += bedrock_warnings(columns, bedrock)
+    result.warnings += bedrock_warnings(columns, bedrock, method)
     result.warnings += crack_warnings(columns, slope, soil, layers, crack)
     result.tension_crack = crack_summary(slope, soil, layers, crack)
     if sliding_band(slope, EllipsoidSurface.from_sphere(sphere), bedrock) is not None:
@@ -446,8 +474,10 @@ def solve_bishop_3d_ellipsoid(
     bedrock: Optional[BedrockParams] = None,
     crack: Optional[TensionCrackParams] = None,
     direction: Optional[DirectionParams] = None,
+    method: str = "bishop",
 ) -> Bishop3DResult:
-    """Resolve um talude simples com superfície elipsoidal via Bishop 3D."""
+    """Resolve um talude simples com superfície elipsoidal, por Bishop 3D ou Spencer 3D."""
+    validate_method(method, direction, kh, pore_pressure)
     validate_direction(slope, direction, kh, ellipsoid.rx == ellipsoid.rz, bedrock, crack, pore_pressure)
     validate_crack(slope, soil, layers, crack, bedrock, pore_pressure)
     result = solve_surface_columns(
@@ -465,6 +495,7 @@ def solve_bishop_3d_ellipsoid(
         kv=kv,
         include_didactic=include_didactic,
         direction=direction,
+        method=method,
         fs_init=fs_init,
         tol=tol,
         max_iter=max_iter,
@@ -476,7 +507,7 @@ def solve_bishop_3d_ellipsoid(
     )
     columns = result.columns
     result.warnings += layer_warnings(columns, soil, layers) + surcharge_warnings(columns, surcharge)
-    result.warnings += bedrock_warnings(columns, bedrock)
+    result.warnings += bedrock_warnings(columns, bedrock, method)
     result.warnings += crack_warnings(columns, slope, soil, layers, crack)
     result.tension_crack = crack_summary(slope, soil, layers, crack)
     if sliding_band(slope, ellipsoid, bedrock) is not None:
