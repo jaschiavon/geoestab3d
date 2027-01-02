@@ -83,7 +83,8 @@ def tabela_entradas(ex) -> str:
     if s["type"] == "sphere":
         linhas.append(("Superfície", f"Esfera: {centro}; R = {s['radius']} m"))
     else:
-        linhas.append(("Superfície", f"Elipsoide: {centro}; rx = {s['rx']} m; ry = {s['ry']} m; rz = {s['rz']} m"))
+        trecho = f"; trecho central de {s['center_length']} m" if s.get("center_length") else ""
+        linhas.append(("Superfície", f"Elipsoide: {centro}; rx = {s['rx']} m; ry = {s['ry']} m; rz = {s['rz']} m{trecho}"))
     linhas.append(("Malha", f"{g['nx']} × {g['ny']}, {'com' if g['refine_border'] else 'sem'} refino de borda"))
     if b := ex.get("busca"):
         linhas.append(("Busca", f"Largura máxima da ruptura de {b['max_width']} m"))
@@ -365,12 +366,12 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14), ("0.19.0", 14), ("0.20.0", 14), ("0.22.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14), ("0.19.0", 14), ("0.20.0", 14), ("0.22.0", 14), ("0.23.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
-    if versao in ("0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.22.0"):  # já com o braço: nada muda
+    if versao in ("0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0", "0.22.0", "0.23.0"):  # já com o braço: nada muda
         for a in arquivos:
             e, kv = a["entradas"], a["entradas"].get("kv", 0)
             fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
@@ -577,8 +578,7 @@ def test_exemplo_25_largura_da_ruptura():
     base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
 
     def busca(largura=None, **mudancas):
-        # como no site 0.23.1, que ainda pede a busca só com o elipsoide (D059)
-        opcoes = {"max_width": largura, "surface_type": "ellipsoid", "flat_center": False} if largura else {}
+        opcoes = {"max_width": largura, "surface_type": "ellipsoid"} if largura else {}
         return run("search_auto", {**base, **mudancas, "search": opcoes})["critical"]
 
     for largura, razao in ((15, "1"), (22.5, "1,5"), (30, "2"), (45, "3"), (75, "5")):
@@ -592,6 +592,28 @@ def test_exemplo_25_largura_da_ruptura():
     assert f"busque de novo: FS = {esfera['fs']:.4f}" in texto
     assert f"busque com 30 m: FS = {busca(30, kh=None)['fs']:.4f}" in texto
     assert f"`kh = 0.2` e 30 m: FS = {busca(30, method='spencer')['fs']:.4f}" in texto
+
+
+def test_exemplo_26_ruptura_larga():
+    """Michalowski e Martel (2011): 60°, c/(γ·H·tan φ) = 0,4, kh = 0,2 e B = 5·H; F/tan φ = 2,92, lido no ábaco."""
+    e, texto = EXEMPLOS[26]["entradas"], secao(26)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid")}
+
+    def busca(largura=None, **mudancas):
+        opcoes = {"max_width": largura, "surface_type": "ellipsoid"} if largura else {}
+        return run("search_auto", {**base, **mudancas, "search": opcoes})["critical"]
+
+    for largura, razao, abaco in ((20, 2, "1.18"), (30, 3, "1.11"), (50, 5, "1.06"), (100, 10, "—")):
+        c = busca(largura)
+        assert f"| {largura} | {razao} | {c['fs']:.3f} | {c['center_length']:.1f} | {abaco} |" in texto
+        if largura == 50:
+            assert c["fs"] == pytest.approx(2.92 * 0.36397, rel=0.02)
+            assert run("analyze", e)["fs"] == pytest.approx(c["fs"], rel=1e-3)  # a superfície do exemplo é a da busca
+    esfera = busca()
+    assert f"dá FS = {esfera['fs']:.4f}, com {esfera['width']:.1f} m" in texto
+    assert f"busque com 50 m: FS = {busca(50, method='spencer')['fs']:.4f}" in texto
+    cols, vol, wt = discretize_cylinder(SlopeParams(10, 60), SoilParams(26.2, 20, 18), -4.459, 17.149, 17.719, nx=1000, kh=0.2)
+    assert f"FS de {solve_bishop_3d_columns(cols, SoilParams(26.2, 20, 18), vol, wt).fs:.2f}" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

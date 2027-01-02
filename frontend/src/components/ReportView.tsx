@@ -19,6 +19,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
   const name = byKh ? "kh crítico" : "FS";
   const direction = search.candidates.some((c) => c.direction_deg != null);
   const spencer = bishopValue(search.critical) != null;
+  const center = search.candidates.some((c) => c.center_length);
   return (
     <section>
       <h2>{byKh ? "Busca do menor kh crítico" : "Busca da superfície crítica"}</h2>
@@ -38,7 +39,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
       <table className="report-candidates">
         <thead>
           <tr>
-            {[name, ...(spencer ? [`${name} de Bishop`] : []), "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", "Largura (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
+            {[name, ...(spencer ? [`${name} de Bishop`] : []), "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", ...(center ? ["Trecho central (m)"] : []), "Largura (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
               <th key={h} scope="col">{h}</th>
             ))}
           </tr>
@@ -48,7 +49,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
             <tr key={i}>
               <td>{searchValue(c).toFixed(4)}</td>
               {spencer && <td>{bishopValue(c)?.toFixed(4) ?? "—"}</td>}
-              {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
+              {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz, ...(center ? [c.center_length ?? 0] : [])].map((v, k) => (
                 <td key={k}>{v.toFixed(2)}</td>
               ))}
               <td>{c.width?.toFixed(2) ?? "—"}</td>

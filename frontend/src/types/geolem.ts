@@ -109,6 +109,8 @@ export interface SurfaceParams {
   rx?: number;
   ry?: number;
   rz?: number;
+  /** Elipsoide: trecho central de seção constante, em y, entre as duas metades [m]. Ausente ou 0 = sem ele. */
+  center_length?: number;
 }
 
 export interface AnalyzeRequest {
@@ -312,10 +314,8 @@ export interface SearchLimits {
 export interface SearchOptions extends SearchLimits {
   /** Testa ry/rx = 0,5, 1, 1,5, 2 e 4 (RY_RATIOS, no núcleo); só com elipsoide. */
   try_ry_ratios?: boolean;
-  /** Largura máxima da ruptura em y [m]: ry é ajustado em cada superfície, com rx = rz. */
+  /** Largura máxima da ruptura em y [m]: ry vai até rx = rz, e um trecho central completa a largura. */
   max_width?: number;
-  /** Com max_width, completa a largura com um trecho central de seção constante (padrão do núcleo). */
-  flat_center?: boolean;
 }
 
 export interface SearchRequest {
@@ -358,6 +358,8 @@ export interface SurfaceCandidate {
   iterations: number;
   n_active_columns: number;
   total_volume: number;
+  /** Trecho central de seção constante, em y [m]; 0 sem ele. */
+  center_length?: number;
   /** Malha usada na busca. */
   nx?: number | null;
   ny?: number | null;

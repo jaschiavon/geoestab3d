@@ -77,7 +77,7 @@ function fingerprint({ slope, soil, layers, pore_pressure: pore, kh, kv, kh_angl
     method ?? "bishop",
     surface.type === "sphere"
       ? [x0, y0, z0, surface.radius]
-      : [x0, y0, z0, surface.rx, surface.ry, surface.rz],
+      : [x0, y0, z0, surface.rx, surface.ry, surface.rz, surface.center_length || 0],
     [grid.nx, grid.ny, grid.refine_border],
   ]);
 }

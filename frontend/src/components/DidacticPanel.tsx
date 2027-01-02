@@ -1,14 +1,16 @@
 import React from "react";
-import type { DidacticColumn, DidacticPayload } from "../types/geolem";
+import type { DidacticColumn, DidacticPayload, SurfaceParams } from "../types/geolem";
 
 interface DidacticPanelProps {
   didactic: DidacticPayload | null | undefined;
   selectedColumnIndex: number | null;
+  surface: SurfaceParams;
 }
 
 export const DidacticPanel: React.FC<DidacticPanelProps> = ({
   didactic,
   selectedColumnIndex,
+  surface,
 }) => {
   const columns = didactic?.columns ?? [];
   const selected: DidacticColumn | null =
@@ -17,6 +19,7 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
       : columns[0] ?? null;
 
   const summary = didactic?.summary;
+  const center = surface.type === "ellipsoid" ? surface.center_length ?? 0 : 0;
   const spencer = summary?.method === "spencer";
   const resisting = selected?.shear_resistance ?? selected?.resisting_term;
 
@@ -33,6 +36,14 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
         {didactic?.equations?.moment_arm && (
           <div className="eq-box">
             <code>{didactic.equations.moment_arm}</code>
+          </div>
+        )}
+        {center > 0 && (
+          <div className="eq-box">
+            <code>
+              No trecho central, |y − y0| ≤ {center / 2} m, a seção é a do meio do elipsoide: α_y = 0{spencer ? "" : " e b_i = R"}. Nas
+              pontas, a distância em y conta a partir do fim dele.
+            </code>
           </div>
         )}
         {spencer &&
@@ -97,6 +108,9 @@ export const DidacticPanel: React.FC<DidacticPanelProps> = ({
         ) : (
           <div className="kv-list">
             <div><span>Coordenadas (x, y)</span><strong>({selected.x.toFixed(2)}, {selected.y.toFixed(2)}) m</strong></div>
+            {center > 0 && (
+              <div><span>Parte da superfície</span><strong>{Math.abs(selected.y - surface.y0) <= center / 2 ? "Trecho central" : "Ponta"}</strong></div>
+            )}
             <div><span>Camada na base</span><strong>{selected.layer_name ?? "Homogêneo"}</strong></div>
             {columns.some((c) => c.on_bedrock) && (
               <div><span>Base da coluna</span><strong>{selected.on_bedrock ? "No limite inferior" : "Na esfera ou no elipsoide"}</strong></div>

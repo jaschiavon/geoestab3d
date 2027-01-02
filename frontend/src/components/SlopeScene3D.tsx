@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { layerBands, layerTops, orderLayers, profileAt } from "../analysis/layers";
-import { blockEdges, columnStep, wedgeExtent } from "../analysis/scene";
+import { blockEdges, columnStep, surfaceMesh, wedgeExtent } from "../analysis/scene";
 import { drawdownLine, planGeometry, slopeShape } from "../analysis/slope";
 import type {
   BedrockParams,
@@ -584,9 +584,19 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       const rx = surface.type === "sphere" ? surface.radius ?? 15 : surface.rx ?? 15;
       const ry = surface.type === "sphere" ? surface.radius ?? 15 : surface.ry ?? 15;
       const rz = surface.type === "sphere" ? surface.radius ?? 15 : surface.rz ?? 15;
-      const sphereGeo = new THREE.SphereGeometry(1, 28, 20, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+      const center = surface.type === "ellipsoid" ? surface.center_length ?? 0 : 0;
+      let sphereGeo: THREE.BufferGeometry;
       // Geo (x, y, z) -> Three.js (x, z, -y)
-      sphereGeo.scale(rx, rz, ry);
+      if (center > 0) {
+        const { vertices, index } = surfaceMesh(rx, ry, rz, center);
+        sphereGeo = new THREE.BufferGeometry();
+        sphereGeo.setAttribute("position", new THREE.Float32BufferAttribute(vertices.flatMap(([x, y, z]) => [x, z, -y]), 3));
+        sphereGeo.setIndex(index);
+        sphereGeo.computeVertexNormals();
+      } else {
+        sphereGeo = new THREE.SphereGeometry(1, 28, 20, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+        sphereGeo.scale(rx, rz, ry);
+      }
       if (rockLine) {
         // a superfície acompanha o limite inferior onde passaria abaixo dele
         const position = sphereGeo.getAttribute("position");
@@ -612,7 +622,9 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         const n = 240;
         const ring = Array.from({ length: n + 1 }, (_, i) => {
           const a = (2 * Math.PI * i) / n;
-          const [x, y] = [surface.x0 + rx * Math.sqrt(k2) * Math.cos(a), surface.y0 + ry * Math.sqrt(k2) * Math.sin(a)];
+          // com trecho central, as duas metades da curva se afastam, ligadas por trechos retos
+          const offset = ry * Math.sqrt(k2) * Math.sin(a) + (Math.sign(Math.round(1e6 * Math.sin(a))) * center) / 2;
+          const [x, y] = [surface.x0 + rx * Math.sqrt(k2) * Math.cos(a), surface.y0 + offset];
           return { x, y, height: Math.max(0, ground(x, y) - crackBottom) };
         });
         const addWall = (from: number, to: number, color: string | number, opacity: number) => {
