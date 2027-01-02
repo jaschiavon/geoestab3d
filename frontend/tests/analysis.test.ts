@@ -13,7 +13,7 @@ import { automaticDepth, crackDepth, crackFloor } from "../src/analysis/crack.ts
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
-import { analyzeCase, directionText, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
+import { analyzeCase, bishopValue, directionText, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
@@ -64,7 +64,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 12)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 13)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -264,7 +264,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 11);
+  assert.equal(file.versao_formato, 12);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -634,7 +634,7 @@ test("método de Spencer: salva, compara e entra no relatório", () => {
   assert.match(all(bishop), /tende a ser subestimado/);
 });
 
-test("análise com Spencer: kh crítico por Bishop e comparação sem solução", async () => {
+test("análise com Spencer: kh crítico pelo mesmo método e comparação sem solução", async () => {
   const calls: any[] = [];
   const analyze = async (req: any) => {
     calls.push(req);
@@ -646,6 +646,37 @@ test("análise com Spencer: kh crítico por Bishop e comparação sem solução"
   assert.equal(run.seismic!.fs_static, null);
   assert.match(run.result.warnings.join(" "), /aviso Sem a comparação com o caso sem sismo: sem solução de Spencer/);
   assert.equal(run.critical!.kh, 0.2);
-  assert.equal(calls.find((c) => c.critical_kh).method, undefined);
+  const critical = calls.find((c) => c.critical_kh);
+  assert.deepEqual([critical.method, critical.kh], ["spencer", 0.1]); // sem sismo, o FS não tem solução e pararia o cálculo
   await assert.rejects(analyzeCase(ingreme, analyze), /sem solução/); // no cálculo principal, o erro aparece
+});
+
+test("kh crítico por Spencer: sentido de kv sem solução gera aviso", () => {
+  const up = { kh: 0.3, kv: -0.15, kv_ratio: -0.5, method: "spencer", kh_bishop: 0.28, warnings: [] } as const;
+  const down = { kh: null, kv: null, kv_ratio: 0.5, method: "spencer", message: "não tem solução", kh_bishop: 0.25 } as const;
+  const found = governingCritical([down, { ...up, warnings: [] }])!;
+  assert.equal(found.kh, 0.3);
+  assert.match(found.warnings![0], /kv para baixo.*Bishop: 0\.2500/);
+  assert.deepEqual(governingCritical([{ ...down, kh_bishop: null }, { ...up, warnings: [] }])!.warnings, []);
+  assert.equal(bishopValue({ fs: 1, fs_bishop: 0.9, kh_critical: 0.3, kh_bishop: 0.28 } as any), 0.28);
+  assert.equal(bishopValue({ fs: 1, fs_bishop: 0.9 } as any), 0.9);
+});
+
+test("abre os arquivos salvos na versão 0.20.0 e explica a mudança do kh crítico", () => {
+  const files = fixture("0.20.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 11);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+  }
+  const raw = files.find((f: any) => f.entradas.method === "spencer" && f.resultado.kh_critico);
+  const file = parseAnalysisFile(JSON.stringify(raw));
+  const { kh_critico, ...rest } = file.resultado!;
+  const text = compareResult(file, { ...rest, kh_critico: 0.3, kh_bishop: kh_critico })!;
+  assert.match(text, /^O kh crítico salvo .* é de Bishop.*por Spencer, é 0\.3000\.$/);
+  assert.match(compareResult(file, { ...rest, kh_bishop: kh_critico })!, /não há valor/);
+  const atual = { ...file, versao_formato: 12, resultado: { ...rest, kh_critico: 0.3, kh_bishop: kh_critico } };
+  assert.equal(compareResult(atual, { ...rest, kh_critico: 0.3, kh_bishop: kh_critico }), null);
+  assert.match(compareResult(atual, { ...rest, kh_critico: 0.31, kh_bishop: kh_critico })!, /^kh crítico recalculado/);
 });

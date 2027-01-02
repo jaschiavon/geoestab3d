@@ -269,6 +269,11 @@ export interface CriticalSeismic {
   kv: number | null;
   kv_ratio: number;
   message?: string | null;
+  method?: Method;
+  /** kh crítico de Bishop e inclinação das forças entre colunas, na mesma superfície; só com Spencer. */
+  kh_bishop?: number | null;
+  side_force_deg?: number | null;
+  warnings?: string[];
 }
 
 /** Condição antes do rebaixamento, para a mesma superfície e malha do resultado. */
@@ -355,6 +360,8 @@ export interface SurfaceCandidate {
   /** Só na busca do kh crítico. */
   kh_critical?: number | null;
   kv_critical?: number | null;
+  /** kh crítico de Bishop da mesma superfície; só com Spencer. */
+  kh_bishop?: number | null;
   /** Direção de deslizamento, de -x para +y [graus], se calculada. */
   direction_deg?: number | null;
   /** FS de Bishop e inclinação das forças entre colunas; só com Spencer. */

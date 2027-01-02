@@ -1,5 +1,5 @@
 import React from "react";
-import { directionText, methodName, searchValue, seismicText } from "../analysis/run";
+import { bishopValue, directionText, methodName, searchValue, seismicText } from "../analysis/run";
 import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
@@ -22,12 +22,12 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
   // ry só aparece se as superfícies não forem todas esféricas
   const showRy = search.candidates.some((c) => c.ry !== c.rx);
   const showDirection = search.candidates.some((c) => c.direction_deg != null);
-  const spencer = search.critical.fs_bishop != null;
+  const spencer = bishopValue(search.critical) != null;
   return (
     <div className="card-block">
       <h4>
         {byKh
-          ? `Menor kh crítico (Bishop): ${seismicText(search.critical.kh_critical!, search.kv, 4)}`
+          ? `Menor kh crítico (${spencer ? "Spencer" : "Bishop"}): ${seismicText(search.critical.kh_critical!, search.kv, 4)}`
           : `Superfície crítica${spencer ? " (Spencer)" : ""}: FS = ${search.critical.fs.toFixed(4)}`}
       </h4>
       {!byKh && !!search.kv && (
@@ -70,7 +70,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
             {search.candidates.map((c, idx) => (
               <tr key={idx}>
                 <td><strong>{searchValue(c).toFixed(4)}</strong></td>
-                {spencer && <td>{c.fs_bishop?.toFixed(4) ?? "—"}</td>}
+                {spencer && <td>{bishopValue(c)?.toFixed(4) ?? "—"}</td>}
                 <td>{c.x0.toFixed(2)}</td>
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
@@ -298,7 +298,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
 
       {critical && (
         <div className="card-block">
-          <h4>kh crítico desta superfície (Bishop)</h4>
+          <h4>kh crítico desta superfície ({critical.method === "spencer" ? "Spencer" : "Bishop"})</h4>
           {critical.kh == null ? (
             <p className="example-note">{critical.message}</p>
           ) : (
@@ -314,7 +314,26 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
                     <strong>{Math.abs(critical.kv).toFixed(4)}</strong>
                   </div>
                 )}
+                {critical.kh_bishop != null && (
+                  <div className="metric-box">
+                    <span>kh por Bishop, na mesma superfície</span>
+                    <strong>{critical.kh_bishop.toFixed(4)}</strong>
+                  </div>
+                )}
+                {critical.side_force_deg != null && (
+                  <div className="metric-box">
+                    <span>Inclinação δ com esse kh</span>
+                    <strong>{critical.side_force_deg.toFixed(1)}°</strong>
+                  </div>
+                )}
               </div>
+              {!!critical.warnings?.length && (
+                <div className="warning-box">
+                  {critical.warnings.map((w) => (
+                    <div key={w}>⚠ {w}</div>
+                  ))}
+                </div>
+              )}
               <p className="example-note">
                 Outra superfície pode ter kh crítico menor: use <strong>Buscar menor kh crítico</strong>.
               </p>

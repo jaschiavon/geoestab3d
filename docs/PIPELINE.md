@@ -87,11 +87,11 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **17.2** Buscas, API e cálculo no navegador (implementada).
   * **17.3** Site (painel, resultados e aba Didático), arquivo JSON (formato 11) e relatório (implementada).
   * **17.4** Roteiro 22 (camada fraca sobre rocha inclinada) e documentos (implementada).
-* **Etapa 18 (`etapa-18`) — Em andamento:** `kh` crítico pelo método de Spencer.
+* **Etapa 18 (`etapa-18`) — Implementada, aguardando a incorporação à `main`:** `kh` crítico pelo método de Spencer.
   * **18.1** Solução direta com FS = 1, com `kv = λ·kh`, no núcleo (implementada).
   * **18.2** Busca, API e cálculo no navegador (implementada).
-  * **18.3** Site (painel e resultados), arquivo JSON (formato 12) e relatório.
-  * **18.4** Comparação com Loukidis et al. (2003) no Roteiro 18, Roteiro 23 e documentos.
+  * **18.3** Site (painel e resultados), arquivo JSON (formato 12) e relatório (implementada).
+  * **18.4** Comparação com Loukidis et al. (2003) no Roteiro 18, Roteiro 23 (camada fraca sobre rocha a 15°) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 18, a fazer por decisão do usuário. A ordem não está definida.

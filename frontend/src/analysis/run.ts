@@ -27,7 +27,12 @@ const directions = (kv: number | undefined) => (kv ? [kv, -kv] : [0]);
 /** O mais desfavorável: menor kh crítico ou, sem nenhum, o motivo. */
 export function governingCritical(options: CriticalSeismic[]): CriticalSeismic | null {
   const found = options.filter((c) => c.kh != null).sort((a, b) => a.kh! - b.kh!);
-  return found[0] ?? options[0] ?? null;
+  if (!found.length) return options[0] ?? null;
+  // com Spencer, um dos sentidos de kv pode não ter solução e, ainda assim, ser o mais desfavorável
+  const unsolved = options.find((c) => c.kh == null && c.kh_bishop != null && c.kh_bishop < 1);
+  if (!unsolved) return found[0];
+  const note = `Com kv para ${unsolved.kv_ratio > 0 ? "baixo" : "cima"}, não há kh crítico de Spencer (Bishop: ${unsolved.kh_bishop!.toFixed(4)}). O valor mostrado é só do outro sentido.`;
+  return { ...found[0], warnings: [...(found[0].warnings ?? []), note] };
 }
 
 /** Calcula o caso e as comparações (antes do rebaixamento, sem sismo, kh crítico), na mesma superfície. */
@@ -85,8 +90,10 @@ export async function analyzeCase(inputs: CaseInputs, analyze: Analyze): Promise
   if (request) {
     const options: CriticalSeismic[] = [];
     for (const kv_ratio of directions(request.kv_ratio)) {
-      // o kh crítico é com o sismo no sentido da descida e pelo método de Bishop
-      const res = await analyze({ ...still, method: undefined, sliding_direction: undefined, critical_kh: true, kv_ratio, include_didactic: false });
+      // o kh crítico não depende do sismo informado e supõe o sismo no sentido da descida. Com Spencer, o
+      // pedido leva esse sismo porque o FS sem ele pode não ter solução, e o cálculo pararia ali
+      const load = base.method === "spencer" ? { ...base, kv: main.min.kv || undefined } : still;
+      const res = await analyze({ ...load, sliding_direction: undefined, critical_kh: true, kv_ratio, include_didactic: false });
       if (res.critical_seismic) options.push(res.critical_seismic);
     }
     critical = governingCritical(options);
@@ -129,6 +136,9 @@ export async function searchCase(req: SearchRequest, search: Search): Promise<Se
 }
 
 export const methodName = (method: Method | undefined) => (method === "spencer" ? "Spencer 3D" : "Bishop 3D");
+
+/** Valor de Bishop da mesma superfície, na grandeza da busca; só com Spencer. */
+export const bishopValue = (c: SearchResponse["critical"]) => (c.kh_critical != null ? c.kh_bishop : c.fs_bishop);
 
 /** Ex.: "15.5° para +y", a partir do sentido de descida do talude. */
 export function directionText(deg: number): string {

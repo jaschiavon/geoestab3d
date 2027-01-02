@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte e dois roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e três roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -657,6 +657,7 @@ O resultado concorda com o do Slide3. A causa da diferença dos dois programas e
 | Solo | c' = 25 kPa; φ' = 30°; γ = 20 kN/m³ |
 | Poropressão | Seco |
 | Sismo | kh = 0.432 |
+| kh crítico | Calcular, com kv/kh = 0 |
 | Superfície | Esfera: centro (17.74; 0; 104.06) m; R = 107.39 m |
 | Malha | 80 × 80, sem refino de borda |
 
@@ -677,12 +678,14 @@ Sem sismo, FS = 2.7410. O `kh` crítico desta superfície é 0.4640.
 ### Comparação com a literatura
 O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculos que passam pelo pé; essa opção não existe no site.
 
-| Condição | Loukidis et al., 2D | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
-| :--- | :---: | :---: | :---: |
-| Seco | 0.432 | 0.426 | 0.464 |
-| ru = 0,5 | 0.132 | 0.127 | 0.159 |
+| Condição | Método | Loukidis et al., 2D | GeoLEM3D, 2D | GeoLEM3D, 3D (busca) |
+| :--- | :--- | :---: | :---: | :---: |
+| Seco | Bishop | — | 0.426 | 0.464 |
+| Seco | Spencer | 0.432 | 0.431 | 0.469 |
+| ru = 0,5 | Bishop | — | 0.127 | 0.159 |
+| ru = 0,5 | Spencer | 0.132 | 0.132 | 0.163 |
 
-* O valor publicado usa o método de Spencer. O de Bishop é um pouco menor, como no Slide, que dá FS = 0.991 com `kh = 0.432`.
+* O valor publicado usa o método de Spencer, e é com ele que o GeoLEM3D coincide. O de Bishop é um pouco menor, como no Slide, que dá FS = 0.991 com `kh = 0.432`.
 * Em 3D, o `kh` crítico é maior, porque as laterais da cunha também resistem.
 
 ### Atividade
@@ -690,7 +693,8 @@ O valor publicado é 2D. Os valores 2D do GeoLEM3D vêm do núcleo, com círculo
 2. Volte ao solo seco e mude `kv/kh` para 0.25, 0.5 e 1, sem mudar a superfície. Os valores esperados são 0.4325, 0.4051 e 0.3594. Qual é o sentido mais desfavorável?
 3. Com `kh = 0.432`, informe `kv = 0.1`. Os valores esperados são FS = 1.0913 para baixo e FS = 1.0047 para cima.
 4. Carregue o Exemplo 1 e informe `kh = 0.1` e `kv = 0.05`. Os valores esperados são FS = 1.3735 para baixo e FS = 1.4064 para cima. Por que o sentido mais desfavorável mudou? Compare `c'/(γH)` nos dois casos.
-5. Uma análise com FS menor que 1 durante o sismo significa ruptura do talude? O que o método pseudoestático deixa de considerar?
+5. Volte ao exemplo, sem `kv`, e mude o **Método** para Spencer: o `kh` crítico da superfície passa a 0.4716. Por que a diferença é pequena neste talude? Compare com o Exemplo 23.
+6. Uma análise com FS menor que 1 durante o sismo significa ruptura do talude? O que o método pseudoestático deixa de considerar?
 
 ### Referências
 * Loukidis, D.; Bandini, P.; Salgado, R. (2003). Stability of seismically loaded slopes using limit analysis. *Géotechnique*, 53(5), 463–479. O artigo foi consultado por meio do manual do Slide; confira o original antes de citá-lo.
@@ -902,3 +906,56 @@ O método foi validado com casos publicados em que os dois FS são conhecidos, e
 * Zhang, X. (1988). Three-dimensional stability analysis of concave slopes in plan view. *Journal of Geotechnical Engineering*, 114(6), 658–671.
 * Rocscience. *Slide2 Slope Stability Verification Manual*, problemas 6, 21 e 22. https://www.rocscience.com/assets/verification-and-theory/Slide2/Slide_SlopeStabilityVerification.pdf
 * Os artigos de Spencer e de Zhang não foram consultados no original; confira-os antes de citá-los.
+
+---
+
+## Exemplo 23 — kh crítico por Spencer: camada fraca sobre rocha inclinada
+
+**Objetivo:** comparar o kh crítico dos dois métodos quando a base da ruptura é inclinada.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 12.2 m; β = 26.565°; x pé = 0 m; z base = 0 m |
+| Camada: Argila | z_top = 12.2 m; c' = 28.7 kPa; φ' = 20°; γ = 18.85 kN/m³ |
+| Camada: Camada fraca | topo por pontos (x; z), em m: (-20; -6.6), (60; 14.8); c' = 0 kPa; φ' = 10°; γ = 18.85 kN/m³ |
+| Limite inferior | Por pontos (x; z), em m: (-20; -6.9), (60; 14.5) |
+| Poropressão | Seco |
+| Sismo | kh = 0.05 |
+| kh crítico | Calcular, com kv/kh = 0 |
+| Método | Spencer |
+| Superfície | Esfera: centro (19.55; 0; 38) m; R = 44.7 m |
+| Malha | 62 × 50, sem refino de borda |
+
+### Resultado esperado
+**FS = 1.0288** (5 iterações; 1346 colunas ativas; volume 12168.5 m³)
+
+FS de Bishop na mesma superfície: 0.9963. O `kh` crítico é 0.0607 por Spencer e 0.0488 por Bishop.
+
+O talude e os solos são os do Exemplo 22, com a rocha a 15°. O caso é didático e não vem da literatura.
+
+### O que muda com o método
+* Com `kh = 0.05`, Bishop indica ruptura, e Spencer, não. O `kh` está entre os dois valores críticos.
+* O `kh` crítico é mais sensível ao método que o FS. Sem sismo, os FS desta superfície são 1.1939 por Spencer e 1.1862 por Bishop, menos de 1% de diferença. Com o FS estático perto de 1, pouca força basta para levar o talude à ruptura, e uma diferença pequena no FS muda muito esse `kh`.
+* O site calcula o `kh` crítico pelo método escolhido. Com Spencer, mostra também o de Bishop e a inclinação `δ` das forças entre colunas.
+* Nem toda superfície tem solução de Spencer com FS = 1. Nesse caso, o site informa o motivo e não troca de método.
+
+### Efeito da inclinação da rocha
+Menor `kh` crítico de cada método, com **Buscar menor kh crítico** e a camada fraca sempre 30 cm acima da rocha:
+
+| Inclinação | Pontos da rocha (x; z), em m | Bishop | Spencer | Diferença |
+| :---: | :--- | :---: | :---: | :---: |
+| 5° | (-20; -2.5), (60; 4.5) | 0.156 | 0.157 | +1% |
+| 10° | (-20; -5), (60; 9.1) | 0.123 | 0.134 | +10% |
+| 15° | (-20; -6.9), (60; 14.5) | 0.048 | 0.061 | +27% |
+
+A validação do método, com o caso publicado de Loukidis et al. (2003), está no Exemplo 18.
+
+### Atividade
+1. Informe `kh = 0.0607`. O FS deve ser 0.9999. Por que ele não é exatamente 1?
+2. Mude o método para **Bishop simplificado** e use **Buscar menor kh crítico**: kh = 0.048, contra 0.061 por Spencer. Qual é o mais conservador? Isso o torna o mais correto?
+3. Volte ao exemplo e mude a relação `kv/kh` para 0.5. O `kh` crítico da superfície deve ser 0.0593, com `kv` para baixo. Compare com o Exemplo 18, em que o sentido mais desfavorável é para cima.
+4. Volte ao exemplo e desligue **Multicamadas**, mantendo a rocha. Na busca, kh = 0.505 por Spencer e kh = 0.509 por Bishop. Por que os dois métodos se aproximam?
+
+### Referências
+* Spencer, E. (1967). A method of analysis of the stability of embankments assuming parallel inter-slice forces. *Géotechnique*, 17(1), 11–26. O artigo não foi consultado no original; confira-o antes de citá-lo.

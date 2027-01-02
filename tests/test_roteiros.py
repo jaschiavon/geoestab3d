@@ -72,6 +72,8 @@ def tabela_entradas(ex) -> str:
     if e.get("kh"):
         angulo = f"; ângulo em planta de {e['kh_angle_deg']}° para +y" if e.get("kh_angle_deg") else ""
         linhas.append(("Sismo", f"kh = {e['kh']}{angulo}"))
+    if k := e.get("critical"):
+        linhas.append(("kh crítico", f"Calcular, com kv/kh = {k['kv_ratio']}"))
     if q := e.get("surcharge"):
         em_y = f"; comprimento de {q['length']} m, com centro em y = {q['y_center']} m" if "length" in q else ""
         linhas.append(("Sobrecarga", f"q = {q['q']} kPa; faixa de x = {q['x_start']} m a {q['x_end']} m{em_y}"))
@@ -349,7 +351,11 @@ def test_exemplo_18_kh_critico():
     assert f"Sem sismo, FS = {fs(kh=None):.4f}. O `kh` crítico desta superfície é {critico(0):.4f}" in texto
     seco, com_ru = busca(), busca(pore_pressure={"mode": "ru", "ru": 0.5})
     assert f"kh = {seco:.4f}. Repita com `ru = 0.5`: kh = {com_ru:.4f}" in texto
-    assert f"| Seco | 0.432 | 0.426 | {seco:.3f} |" in texto and f"| 0.132 | 0.127 | {com_ru:.3f} |" in texto
+    assert f"| Seco | Bishop | — | 0.426 | {seco:.3f} |" in texto and f"| ru = 0,5 | Bishop | — | 0.127 | {com_ru:.3f} |" in texto
+    spencer = busca(method="spencer"), busca(method="spencer", pore_pressure={"mode": "ru", "ru": 0.5})
+    assert f"| Seco | Spencer | 0.432 | 0.431 | {spencer[0]:.3f} |" in texto  # 2D: test_spencer_kh.py
+    assert f"| ru = 0,5 | Spencer | 0.132 | 0.132 | {spencer[1]:.3f} |" in texto
+    assert f"passa a {critico(0, method='spencer'):.4f}" in texto
     assert lista(min(critico(r), critico(-r)) for r in (0.25, 0.5, 1)) in texto
     assert all(critico(-r) < critico(r) for r in (0.25, 0.5, 1))  # mais desfavorável para cima
     assert f"FS = {fs(kv=0.1):.4f} para baixo e FS = {fs(kv=-0.1):.4f} para cima" in texto
@@ -358,12 +364,12 @@ def test_exemplo_18_kh_critico():
     assert f"FS = {baixo:.4f} para baixo e FS = {cima:.4f} para cima" in texto and baixo < cima
 
 
-@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14), ("0.19.0", 14)])
+@pytest.mark.parametrize("versao, total", [("0.9.0", 8), ("0.10.0", 13), ("0.11.0", 14), ("0.12.0", 14), ("0.13.0", 14), ("0.14.0", 14), ("0.16.0", 14), ("0.17.0", 14), ("0.18.0", 14), ("0.19.0", 14), ("0.20.0", 14)])
 def test_arquivos_de_versoes_anteriores(versao, total, monkeypatch):
     """Análises salvas por versões anteriores: sem o braço de momento (D035), o FS é o do arquivo."""
     arquivos = json.loads((ROOT / f"tests/fixtures/analises-{versao}.json").read_text(encoding="utf-8"))
     assert len(arquivos) == total
-    if versao in ("0.16.0", "0.17.0", "0.18.0", "0.19.0"):  # já com o braço: nada muda
+    if versao in ("0.16.0", "0.17.0", "0.18.0", "0.19.0", "0.20.0"):  # já com o braço: nada muda
         for a in arquivos:
             e, kv = a["entradas"], a["entradas"].get("kv", 0)
             fs = min(run("analyze", {**e, "kv": s * kv})["fs"] for s in (1, -1))
@@ -509,6 +515,35 @@ def test_exemplo_22_spencer():
     assert f"A busca com Bishop dá FS = {busca('bishop', ingreme):.4f}" in texto
     assert "não têm solução de Spencer" in json.loads(run_json("search_auto", json.dumps({**ingreme, "method": "spencer"})))["error"]
     assert f"Spencer: FS = {busca('spencer', {**ingreme, 'tension_crack': {'water': 0}}):.4f}" in texto
+
+
+def test_exemplo_23_kh_critico_por_spencer():
+    e, texto = EXEMPLOS[23]["entradas"], secao(23)
+    base = {k: v for k, v in e.items() if k not in ("surface", "grid", "kh")}
+
+    def critico(razao=0):
+        return run("analyze", {**e, "critical_kh": True, "kv_ratio": razao})["critical_seismic"]
+
+    def busca(metodo, caso=base):
+        return run("search_auto", {**caso, "method": metodo, "search": {"objective": "kh"}})["critical"]["kh_critical"]
+
+    r, c = run("analyze", e), critico()
+    assert f"FS de Bishop na mesma superfície: {r['fs_bishop']:.4f}" in texto and r["fs_bishop"] < 1 < r["fs"]
+    assert f"é {c['kh']:.4f} por Spencer e {c['kh_bishop']:.4f} por Bishop" in texto
+    estatico = run("analyze", {**e, "kh": None})
+    assert f"{estatico['fs']:.4f} por Spencer e {estatico['fs_bishop']:.4f} por Bishop" in texto
+    for graus, (z0, z1) in ((5, (-2.5, 4.5)), (10, (-5, 9.1)), (15, (-6.9, 14.5))):
+        topo = [[-20, round(z0 + 0.3, 2)], [60, round(z1 + 0.3, 2)]]
+        caso = {**base, "bedrock": {"top_profile": [[-20, z0], [60, z1]]}, "layers": [e["layers"][0], {**e["layers"][1], "top_profile": topo}]}
+        b, s = busca("bishop", caso), busca("spencer", caso)
+        assert f"| {graus}° | (-20; {z0}), (60; {z1}) | {b:.3f} | {s:.3f} | {100 * (s / b - 1):+.0f}% |" in texto
+    assert f"kh = {b:.3f}, contra {s:.3f} por Spencer" in texto
+    arredondado = run("analyze", {**e, "kh": round(c["kh"], 4)})["fs"]
+    assert f"Informe `kh = {c['kh']:.4f}`. O FS deve ser {arredondado:.4f}" in texto
+    baixo, cima = critico(0.5)["kh"], critico(-0.5)["kh"]
+    assert baixo < cima and f"deve ser {baixo:.4f}, com `kv` para baixo" in texto
+    sem = {k: v for k, v in base.items() if k != "layers"}
+    assert f"kh = {busca('spencer', sem):.3f} por Spencer e kh = {busca('bishop', sem):.3f} por Bishop" in texto
 
 
 def test_exemplo_8_confere_com_a_literatura():

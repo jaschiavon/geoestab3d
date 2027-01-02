@@ -233,7 +233,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   }
   if (critical) {
     out.push(
-      `kh crítico: valor que leva a superfície a FS = 1 no método de Bishop${critical.kv_ratio ? ", com o sentido de kv mais desfavorável" : ", sem sismo vertical"}${direction ? ", com o sismo no sentido de descida do talude" : ""}. Não indica o deslocamento do talude.`
+      `kh crítico: valor que leva a superfície a FS = 1 no método de ${method === "spencer" ? "Spencer" : "Bishop"}${critical.kv_ratio ? ", com o sentido de kv mais desfavorável" : ", sem sismo vertical"}${direction ? ", com o sismo no sentido de descida do talude" : ""}. Não indica o deslocamento do talude.`
     );
   }
   if (surcharge?.q) {
