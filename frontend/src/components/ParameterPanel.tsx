@@ -933,7 +933,38 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
 
       <div className="panel-section">
         <h3>Busca da Superfície Crítica</h3>
-        {surface.type === "ellipsoid" && (
+        {slope.plan ? (
+          searchLimits.max_width != null && (
+            <p className="example-note">Com canto ou arco em planta, a largura máxima da ruptura não é usada.</p>
+          )
+        ) : (
+          <>
+            <label className="field">
+              <span>Largura máxima da ruptura (m)</span>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                placeholder="Sem limite"
+                value={searchLimits.max_width ?? ""}
+                onChange={(e) =>
+                  onSearchLimitsChange({
+                    ...searchLimits,
+                    max_width: Number(e.target.value) > 0 ? Number(e.target.value) : undefined,
+                  })
+                }
+              />
+            </label>
+            <p className="example-note">
+              {searchLimits.max_width == null
+                ? "Para escavação confinada ou talude longo. Em branco, a largura é a da própria superfície."
+                : `A busca ajusta ry para a cunha ter essa largura, com rx = rz.${
+                    surcharge?.length != null ? " Com carga de comprimento finito, testa também larguras menores e leva cerca de quatro vezes mais tempo." : ""
+                  } Não altera o cálculo de uma só superfície.`}
+            </p>
+          </>
+        )}
+        {surface.type === "ellipsoid" && (slope.plan || searchLimits.max_width == null) && (
           <>
             <label className="toggle-inline">
               <input

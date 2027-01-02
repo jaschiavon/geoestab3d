@@ -14,7 +14,7 @@ import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
 import { blockEdges, columnStep, wedgeExtent } from "../src/analysis/scene.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
-import { analyzeCase, bishopValue, directionText, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
+import { analyzeCase, bishopValue, directionText, governingCritical, searchCase, seismicText, widthNotes } from "../src/analysis/run.ts";
 
 const { exemplos } = JSON.parse(readFileSync(new URL("../src/examples/roteiros.json", import.meta.url), "utf8"));
 const acads = exemplos.find((e: any) => e.id === 12).entradas;
@@ -65,7 +65,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 13)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 14)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -101,6 +101,8 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     [edited((f) => delete f.entradas.surcharge.y_center, cheng), /"entradas\.surcharge\.y_center"/],
     [edited((f) => (f.entradas.surcharge.length = "4"), cheng), /"entradas\.surcharge\.length"/],
     [edited((f) => (f.limites_busca = { try_ry_ratios: 1 })), /try_ry_ratios/],
+    [edited((f) => (f.limites_busca = { max_width: "30" })), /limites_busca\.max_width/],
+    [edited((f) => (f.limites_busca = { max_width: 0 })), /maior que zero/],
     [edited((f) => (f.limites_busca = { x0_min: "a" })), /limites_busca\.x0_min/],
     [edited((f) => (f.resultado = { fs: null })), /resultado\.fs/],
   ];
@@ -265,7 +267,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 12);
+  assert.equal(file.versao_formato, 13);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -716,4 +718,31 @@ test("cena: bordas e quantidade de colunas", () => {
   assert.deepEqual(wedge, { xMin: -21, xMax: 80, yMax: 3.5, zMin: -4 });
   assert.deepEqual(blockEdges(-14, 26, wedge).map((v) => Number(v.toFixed(2))), [-26.05, 85.05]);
   assert.deepEqual([0, 20_000, 20_001, 250_000].map(columnStep), [1, 1, 2, 13]);
+});
+
+test("abre os arquivos salvos na versão 0.22.0", () => {
+  const files = fixture("0.22.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 12);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+    assert.deepEqual(file.limites_busca, raw.limites_busca);
+    assert.equal(compareResult(file, file.resultado!), null);
+  }
+});
+
+test("largura máxima da ruptura: arquivo, notas e relatório", async () => {
+  const { entradas, busca } = exemplos.find((e: any) => e.id === 25);
+  assert.deepEqual(parseAnalysisFile(save(entradas, busca)).limites_busca, { max_width: 30 });
+  const answer = (critical: any) => async () => ({ critical: { fs: 1.4, ...critical }, candidates: [], warnings: [] }) as any;
+  const notes = async (critical: any, search: any = {}, slope: any = entradas.slope) =>
+    widthNotes(await searchCase({ ...entradas, slope, search: { surface_type: "sphere", ...search } }, answer(critical))).join(" ");
+  assert.match(await notes({ surface_type: "sphere", width: 42.9 }), /42\.9 m de largura.*pode ter FS menor/);
+  assert.match(await notes({ surface_type: "sphere", width: 42.9, kh_critical: 0.3 }), /pode ter kh crítico menor/);
+  assert.equal(await notes({ surface_type: "ellipsoid", width: 45 }, { max_width: 45 }), "");
+  assert.match(await notes({ surface_type: "ellipsoid", width: 75 }, { max_width: 75 }), /5\.0·H.*contra a segurança/);
+  assert.equal(await notes({ surface_type: "sphere", width: 20 }, {}, cone.slope), ""); // em planta, a busca já compara com o talude reto
+  assert.match(assumptions(entradas, true, 30).join(" "), /largura de até 30 m/);
+  assert.doesNotMatch(assumptions(entradas, true).join(" "), /largura de até/);
 });

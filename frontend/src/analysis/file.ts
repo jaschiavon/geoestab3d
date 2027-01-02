@@ -26,7 +26,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 10 (0.19.0): "kh_angle_deg" e "sliding_direction", do sismo oblíquo e da direção de deslizamento, opcionais.
 // 11 (0.20.0): "method", o método de cálculo, opcional (ausente = Bishop), e "fs_bishop".
 // 12 (0.21.0): "kh_critico" segue o método escolhido (antes, sempre Bishop); "kh_bishop", opcional.
-export const FILE_VERSION = 12;
+// 13 (0.23.0): "limites_busca" pode ter "max_width", a largura máxima da ruptura.
+export const FILE_VERSION = 13;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -425,6 +426,10 @@ export function parseAnalysisFile(content: string): AnalysisFile {
       throw new Error('Arquivo inválido: "limites_busca.try_ry_ratios" deve ser true ou false.');
     }
     if (rawLimits.try_ry_ratios) limits.try_ry_ratios = true;
+  }
+  if (rawLimits.max_width != null) {
+    limits.max_width = num(rawLimits, "max_width", "limites_busca");
+    if (limits.max_width <= 0) throw new Error('Arquivo inválido: "limites_busca.max_width" deve ser maior que zero.');
   }
   let result: SavedResult | null = null;
   if (file.resultado != null) {

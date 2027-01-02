@@ -201,7 +201,8 @@ def half_width_fraction(
     top = np.minimum(np.interp(x, px, pz), floor)
     rem = 1.0 - ((x - surface.x0) / surface.rx) ** 2 - np.maximum(0.0, (surface.z0 - top) / surface.rz) ** 2
     if bedrock is not None:
-        rem = np.where([bedrock_elevation(float(v), bedrock) < t for v, t in zip(x, top)], rem, 0.0)
+        rock = ((0.0, bedrock.z_top),) if bedrock.top_profile is None else sorted(bedrock.top_profile)
+        rem = np.where(np.interp(x, *zip(*rock)) < top, rem, 0.0)
     return math.sqrt(max(0.0, float(rem.max()))) if x.size else 0.0
 
 

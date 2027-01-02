@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 20** — largura máxima da ruptura na busca. As 20.1 a 20.3 (núcleo, validação, API e navegador) estão implementadas; faltam o site e o roteiro.
+* **Etapa atual:** **Etapa 20** — largura máxima da ruptura na busca. As 20.1 a 20.3 foram incorporadas (PR #35); as 20.4 e 20.5 (site e roteiro) estão implementadas, e falta incorporar o PR.
 * **Última etapa concluída:** Etapa 19 (PRs #33 e #34, tag `etapa-19` no commit `3552d4d`); site `0.22.0` conferido em produção pelo usuário.
 * **Última atualização:** 2027-01-02
-* **Versão:** frontend `0.22.0`, núcleo/API `0.19.0`.
+* **Versão:** frontend `0.23.0`, núcleo/API `0.19.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -26,12 +26,12 @@
 * **Método de Spencer (`D045` a `D047`):** equilíbrio de forças e de momentos, como opção ao de Bishop, no cálculo, nas buscas, na API, no painel, no arquivo e no relatório, com os dois FS lado a lado.
 * **`kh` crítico por Spencer (`D048` a `D050`):** segue o método escolhido, no cálculo, na busca, na API, no painel, no arquivo e no relatório, com o valor de Bishop da mesma superfície ao lado.
 * **Busca em talude íngreme (`D052`, `D053`):** refino entre as superfícies que vão do pé à crista, e malha mais fina na busca do `kh` crítico.
-* **Largura máxima da ruptura (`D056`):** na busca do FS e do `kh` crítico, no núcleo, na API e no cálculo no navegador.
-* **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`, `D044`, `D047`, `D050`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
+* **Largura máxima da ruptura (`D056`, `D057`):** na busca do FS e do `kh` crítico, no cálculo, na API, no painel, no arquivo e no relatório.
+* **Arquivo e relatório (`D019`, `D021`, `D024`, `D029`, `D031`, `D034`, `D038`, `D041`, `D044`, `D047`, `D050`, `D057`):** salvar e abrir a análise em JSON, com conferência do FS ao abrir, e relatório para impressão ou PDF.
 * **Cálculo no navegador (`D014`):** `backend/browser.py` + Web Worker em `frontend/src/engine/`, com Pyodide e NumPy servidos pelo site. Sem servidor.
 * **Frontend (`frontend/`):** React + TypeScript + Vite + Three.js. Erros de cálculo aparecem na tela; a simulação simplificada foi removida.
 * **API FastAPI (`backend/api.py`):** opcional, para uso local ou em servidor próprio.
-* **Roteiros e exemplos (`D015`):** 24 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
+* **Roteiros e exemplos (`D015`):** 25 roteiros em `EXEMPLOS_ACADEMICOS.md`; o site carrega os exemplos pelo seletor.
 * **Documentação:** `README.md`, `DEPLOY_WEB.md`, `EXEMPLOS_ACADEMICOS.md` e licença MIT.
 
 ## Validação (2027-01-02)
@@ -40,7 +40,7 @@
 * Camada fraca: Fredlund e Krahn (1977), 2D, `1.377`, `1.118` e `1.237`, contra `1.377`, `1.124` e `1.248`; Lam e Fredlund (1993), 3D, `1.606` e `1.511`, contra `1.607` e `1.511`. Integração independente em 3D (10 casos), até 0,4%; Spencer, em 2D, com limite de até 15°, até 2%.
 * Trinca de tração: ACADS 1(b), 2D, com busca, `1.593` com a trinca cheia, contra `1.596` (Slide); `1.659` com ela seca (ver a ressalva da `D040`). `xslope` 1.2.2, em 2D (9 casos), até 0,01%. Integração independente em 3D (11 casos), até 0,04%.
 * Busca em talude íngreme (`D053`): em 100 casos de 30° a 80°, com e sem sismo, o valor da busca ficou até 0,003 acima do mínimo conhecido no `kh` crítico e até 0,6% no FS, salvo um caso (1,4%, a 80°, com FS de 0,55). Antes, até 0,028 e 6,5%. Michalowski e Martel (2011), 3D, com a largura fixada: FS de `1.42`, contra `1.42`.
-* Largura máxima (`D056`): Michalowski e Martel (2011), 3D, com sismo, `1.425`, contra `1.42`; ábacos de 45° a 75°, até 5% entre 1,5 e 3·H, −11% com 1·H e +7% com 5·H. Otimização à parte em 24 casos, de −0,7% a +1,3%. Sem a opção, buscas e análises dos 24 exemplos idênticas às da tag `etapa-19`.
+* Largura máxima (`D056`): Michalowski e Martel (2011), 3D, com sismo, `1.425`, contra `1.42`; ábacos de 45° a 75°, até 5% entre 1,5 e 3·H, −11% com 1·H e +7% com 5·H. Otimização à parte em 24 casos, de −0,7% a +1,3%. Sem a opção, buscas e análises dos 22 exemplos do seletor idênticas às da tag `etapa-19`.
 * Método de Spencer (`D046`): Fredlund e Krahn (1977), 2D, `2.072`, `1.757` e `1.827`, contra `2.073`, `1.761` e `1.830`; com camada fraca, `1.380`, `1.122` e `1.242`, contra `1.373`, `1.118` e `1.245`. Talbingo (ACADS 2(b)), 2D, `2.279`, contra `2.292`. Zhang (1988), 3D, `2.146`, contra `2.122`. `xslope` 1.2.2, em 2D (10 casos), até 0,15%. Integração independente em 3D (10 casos), até 0,4%.
 * `kh` crítico por Spencer (`D049`): Loukidis et al. (2003), 2D, `0.431` (seco) e `0.132` (`ru = 0,5`), contra `0.432` e `0.132`. Integração independente em 3D (8 casos), até 0,001 em `kh`. Em 856 superfícies aleatórias, as 844 aceitas dão FS = 1; as demais são recusadas, com o motivo.
 * Sem Spencer no `kh` crítico: 152 análises, com valores por coluna, e 16 buscas (FS e `kh`) idênticas às da tag `etapa-17`.
@@ -49,7 +49,7 @@
 * Sem sismo oblíquo: 123 análises, com valores por coluna, e 18 buscas idênticas às da tag `etapa-15`.
 * Sem trinca: 108 análises, com valores por coluna, e 17 buscas idênticas às da tag `etapa-14`.
 * Sem limite inferior: 77 análises, com valores por coluna, e 16 buscas idênticas às da 14.1.
-* `pytest`: 739 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
+* `pytest`: 743 testes, incluindo a igualdade entre o cálculo do navegador e o da API e a conferência dos roteiros.
 * Rebaixamento em três estágios: USACE (Bishop, 2D), `FS = 1.43`, contra `1.44`; Pilarcitos, com busca, `1.04`, contra `1.05`. `xslope` 1.2.2, em 2D (8 casos), até 0,15%; integração numérica independente, em 3D (8 casos), até 0,4%.
 * Massas separadas: círculos pelo pé em talude de 60°, 2D, com diferença de até 0,2% em relação a um cálculo independente.
 * `kv`: integração numérica independente, em 3D (10 casos, com água, `ru`, sobrecarga e camadas), até 0,3%; equivalência com `γ(1+kv)` e `kh/(1+kv)`; Sahoo e Shukla (2019), 2D, com `kv` para baixo, até 3% acima do publicado.
@@ -72,6 +72,7 @@
 * Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4693`.
 * Tempo da busca no talude padrão: cerca de 7 s no Chrome, na versão `0.22.0`.
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.156` (Zhang, 1988: `2.122`).
+* Chrome (build local, versão `0.23.0`): os 23 exemplos do seletor retornam o FS esperado, e as 14 análises da versão 0.22.0 abrem com os mesmos valores. Conferidos: busca com largura de 15, 30 e 75 m no Exemplo 25 (6 a 9 s), com carga de comprimento finito no Exemplo 14 (35 s), **Aplicar**, salvar e abrir, relatório, e a cena do Exemplo 1 e do 25 com 15, 30 e 75 m, na vista inicial, de lado e de frente, com a cunha dentro do terreno. Layout sem rolagem lateral de 380 a 1366 px.
 * Chrome (build local, versão `0.22.0`): os 22 exemplos do seletor retornam o FS esperado, e as 14 análises da versão 0.20.0 abrem com os mesmos valores. Tempo das buscas: cerca de 7 s no Exemplo 1 (antes, 4 s) e no 24, e 21 s no 23. Conferidos: **Aplicar** com a malha de 160 × 114, salvar e abrir, relatório, e a cena dos Exemplos 1, 23 e 24, na vista inicial e de lado, com a cunha dentro do terreno. Layout sem rolagem lateral de 380 a 1366 px.
 * Chrome (build local, versão `0.21.1`): cena dos Exemplos 1, 17, 18 e 23 conferida na vista inicial e de lado, com a cunha dentro do terreno; seleção de coluna, malha de 300 × 300 e imagem do relatório conferidas.
 * Chrome (build local, versão `0.21.0`): os 21 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.20.0 abrem com o mesmo FS; as duas com Spencer e `kh` crítico mostram o aviso da mudança. Conferidos: `kh` crítico pelos dois métodos e com `kv`, busca do `kh` crítico (cerca de 19 s no Exemplo 23), **Aplicar**, mensagem de falta de solução, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
@@ -87,7 +88,7 @@
 * Tempo da busca com as cinco proporções no caso de Cheng: 22 s no Chrome.
 * Chrome (build local, versão `0.11.0`): os 11 exemplos do seletor retornam o FS esperado. As 8 análises da versão 0.9.0 e 12 das 13 da 0.10.0 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Troca de ordem das camadas, busca, salvar e abrir, e relatório conferidos com camadas inclinadas.
 * Chrome (build local, versão `0.10.0`): os 9 exemplos do seletor retornam o FS esperado; 8 análises salvas pela versão 0.9.0 abrem com o mesmo FS; combinação de rebaixamento, camadas, sismo e sobrecarga conferida na tela e no relatório.
-* Arquivo JSON, relatório e faixas das camadas na cena: 60 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
+* Arquivo JSON, relatório e faixas das camadas na cena: 63 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
 * Relatório: PDF em A4 conferido com rebaixamento, camadas, nível d'água por pontos e busca; prévia conferida em 380 px e sem WebGL.
 * Layout conferido em 380, 620, 768, 1024 e 1366 px e sem WebGL.
 * Site em produção (versão `0.6.0`): caso seco `50×50` com `FS = 1.6441` e 972 colunas.
@@ -121,7 +122,6 @@
 * Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. A profundidade calculada pode não ser a mais desfavorável: no ACADS 1(b), em 3D e com trinca seca, o menor FS ocorre entre 2 e 3 m, e não a 3,8 m. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR do núcleo (20.1 a 20.3), após aprovação do usuário.
-* Implementar a 20.4 (site `0.23.0`) e a 20.5 (Roteiro 25), no segundo PR.
-* Pedir a tag `etapa-20` só depois da incorporação do último PR.
+* Incorporar à `main` o PR das 20.4 e 20.5, após aprovação do usuário, e conferir o site `0.23.0` em produção.
+* Criar a tag `etapa-20`, depois da incorporação.
 * As demais opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

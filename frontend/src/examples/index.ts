@@ -4,6 +4,7 @@ import type {
   GridParams,
   Method,
   PorePressureParams,
+  SearchOptions,
   SlopeParams,
   SoilLayer,
   SoilParams,
@@ -44,6 +45,8 @@ export interface Example {
   titulo: string;
   objetivo: string;
   entradas: CaseInputs;
+  /** Opções de busca do roteiro, quando ele depende delas. */
+  busca?: SearchOptions;
   gabarito: { fs: number; iterations: number; n_active_columns: number; total_volume: number };
 }
 

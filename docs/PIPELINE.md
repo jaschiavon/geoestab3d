@@ -102,8 +102,8 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **20.1** Largura máxima na busca, para o FS e o `kh` crítico, por Bishop e Spencer (implementada).
   * **20.2** Comparação com Michalowski e Martel (2011) e com uma otimização à parte (implementada).
   * **20.3** API e cálculo no navegador (implementada).
-  * **20.4** Site (painel, resultados e cena 3D), arquivo JSON (formato 13) e relatório.
-  * **20.5** Roteiro 25 (escavação de 30 m) e documentos.
+  * **20.4** Site (painel, resultados e cena 3D), arquivo JSON (formato 13) e relatório (implementada).
+  * **20.5** Roteiro 25 (escavação de 30 m) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 20, a fazer por decisão do usuário. A ordem não está definida.

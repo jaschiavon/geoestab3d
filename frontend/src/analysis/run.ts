@@ -9,6 +9,7 @@ import type {
   SearchResponse,
   SeismicComparison,
 } from "../types/geolem";
+import { slopeShape } from "./slope.ts";
 
 type Analyze = (req: AnalyzeRequest) => Promise<AnalyzeResponse>;
 type Search = (req: SearchRequest) => Promise<SearchResponse>;
@@ -132,7 +133,22 @@ export async function searchCase(req: SearchRequest, search: Search): Promise<Se
   if (errors.length) {
     warnings.push(`Um dos sentidos de kv não teve resultado: ${errors[0] instanceof Error ? errors[0].message : errors[0]}`);
   }
-  return { ...best, straight, warnings };
+  return { ...best, straight, warnings, max_width: req.search.max_width, slope: req.slope };
+}
+
+/** Notas sobre a largura da cunha: esfera pode não ser a mais crítica, e faixa em que o FS pode ficar alto (D056). */
+export function widthNotes({ critical: c, max_width, slope }: SearchResponse): string[] {
+  if (c.width == null || !slope || slope.plan) return [];
+  const what = c.kh_critical != null ? "kh crítico" : "FS";
+  if (max_width == null) {
+    return c.surface_type === "sphere"
+      ? [`A cunha tem ${c.width.toFixed(1)} m de largura. Uma ruptura mais larga que a esfera pode ter ${what} menor: em talude longo, compare com uma largura máxima maior.`]
+      : [];
+  }
+  const ratio = c.width / slopeShape(slope).height;
+  return ratio > 3
+    ? [`A cunha tem ${ratio.toFixed(1)}·H de largura. Acima de 3·H, o FS ficou até 7% maior que o publicado (Michalowski e Martel, 2011), contra a segurança. Quanto mais larga a ruptura, mais ela se aproxima do caso 2D, cujo FS é menor.`]
+    : [];
 }
 
 export const methodName = (method: Method | undefined) => (method === "spencer" ? "Spencer 3D" : "Bishop 3D");

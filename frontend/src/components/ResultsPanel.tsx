@@ -1,5 +1,5 @@
 import React from "react";
-import { bishopValue, directionText, methodName, searchValue, seismicText } from "../analysis/run";
+import { bishopValue, directionText, methodName, searchValue, seismicText, widthNotes } from "../analysis/run";
 import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
@@ -62,6 +62,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
               <th>z0</th>
               <th>R/rx</th>
               {showRy && <th>ry</th>}
+              <th>Largura</th>
               {showDirection && <th>Direção</th>}
               <th></th>
             </tr>
@@ -75,6 +76,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
                 {showRy && <td>{c.ry.toFixed(2)}</td>}
+                <td>{c.width?.toFixed(1) ?? "—"}</td>
                 {showDirection && <td>{c.direction_deg != null ? `${c.direction_deg.toFixed(1)}°` : "—"}</td>}
                 <td>
                   <button className="btn-link" onClick={() => onApply(c)}>
@@ -86,7 +88,9 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
           </tbody>
         </table>
       </div>
+      {widthNotes(search).map((note) => <p key={note} className="example-note">{note}</p>)}
       <p className="example-note">
+        {search.max_width != null && `Largura máxima da ruptura: ${search.max_width} m. `}
         Mínimos locais encontrados em {search.n_total} cálculos.
         {search.bounds && (
           <>

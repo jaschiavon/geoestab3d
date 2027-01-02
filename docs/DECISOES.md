@@ -611,5 +611,16 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 
 * **Leitura da tabela:** a diferença é de até 5% entre 1,5 e 3·H, chega a −11% com 1·H a 75° e a +7% com 5·H. O artigo usa outra forma de ruptura, com um trecho plano no meio; em rupturas largas, ela dá FS menor que o elipsoide, e **o valor do programa pode ficar contra a segurança**. Fora de 1 a 5·H, há um aviso.
 * **Otimização à parte**, com código próprio e malha de 300 × 300, em 24 casos de 45° a 75° com largura limitada: o valor da busca ficou de 0,7% abaixo a 1,3% acima do mínimo. Com a malha fina, as superfícies encontradas ficaram a até 0,7% dele; a diferença restante vem do limite de 80 divisões (`D053`).
-* **Sem `max_width`:** 24 buscas do FS, 16 do `kh` crítico e 24 análises dos exemplos idênticas às da tag `etapa-19`, com valores por coluna.
-* **Tempo:** sem carga de comprimento finito, próximo ao da busca comum.
+* **Sem `max_width`:** nos 22 exemplos do seletor, 22 buscas do FS, 20 do `kh` crítico (em duas não há valor, antes e agora) e 22 análises idênticas às da tag `etapa-19`, com valores por coluna.
+* **Tempo:** sem carga de comprimento finito, próximo ao da busca comum; até o dobro com camada fraca sobre rocha e Spencer.
+
+### D057 — Largura máxima no site, no arquivo e no relatório
+* **Data:** 2027-01-02
+* **Complementa:** D056.
+* **Painel:** campo **Largura máxima da ruptura**, em **Busca da Superfície Crítica**, em branco por padrão. Com ele preenchido, a busca usa o elipsoide com `rx = rz`, qualquer que seja a superfície na tela, e o teste de proporções some. Com canto ou arco em planta, o campo não aparece.
+* **Resultados:** a tabela da busca e o relatório trazem a largura de cada cunha, com ou sem limite.
+* **Notas:** na busca com esfera, o site lembra que uma ruptura mais larga pode ter FS menor. Com largura acima de 3·H, avisa que o FS ficou até 7% maior que o publicado, contra a segurança.
+* **Sem comparação automática (escolha do usuário):** o FS sem limite não é calculado ao lado, para não dobrar o tempo.
+* **Arquivo:** formato `13`, em que os limites da busca podem ter `max_width`. Os formatos `1` a `12` continuam abrindo. A versão 0.22.0 recusa o formato `13`.
+* **Exemplos:** um roteiro pode trazer opções de busca (`busca`, em `roteiros.json`), que o seletor preenche. Só o 25 usa.
+* **Testes:** `tests/fixtures/analises-0.22.0.json` guarda 14 análises geradas pelo código da tag `etapa-19`.

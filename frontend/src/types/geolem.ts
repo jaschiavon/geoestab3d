@@ -312,6 +312,8 @@ export interface SearchLimits {
 export interface SearchOptions extends SearchLimits {
   /** Testa ry/rx = 0,5, 1, 1,5, 2 e 4 (RY_RATIOS, no núcleo); só com elipsoide. */
   try_ry_ratios?: boolean;
+  /** Largura máxima da ruptura em y [m]: ry é ajustado em cada superfície, com rx = rz. */
+  max_width?: number;
 }
 
 export interface SearchRequest {
@@ -367,6 +369,8 @@ export interface SurfaceCandidate {
   /** FS de Bishop e inclinação das forças entre colunas; só com Spencer. */
   fs_bishop?: number | null;
   side_force_deg?: number | null;
+  /** Largura da cunha em y [m]. */
+  width?: number | null;
 }
 
 export interface SearchResponse {
@@ -381,6 +385,9 @@ export interface SearchResponse {
   straight?: SurfaceCandidate | null;
   /** kv do sentido mais desfavorável, positivo para baixo (preenchido em analysis/run.ts). */
   kv?: number;
+  /** Largura máxima e talude do pedido, para as notas do resultado (preenchidos em analysis/run.ts). */
+  max_width?: number;
+  slope?: SlopeParams;
 }
 
 export interface SceneVisibility {

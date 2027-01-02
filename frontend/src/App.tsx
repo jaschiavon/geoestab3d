@@ -244,16 +244,20 @@ export const App: React.FC = () => {
   );
 
   const { surface: _surface, grid: _grid, critical: _critical, ...ground } = normalizeCase(inputs);
-  const tryRatios = surface.type === "ellipsoid" && searchLimits.try_ry_ratios === true;
+  // com canto ou arco em planta, o núcleo não aceita a largura máxima
+  const maxWidth = ground.slope.plan ? undefined : searchLimits.max_width;
+  const tryRatios = maxWidth == null && surface.type === "ellipsoid" && searchLimits.try_ry_ratios === true;
   const searchPayload: SearchRequest = {
     ...ground,
     search: {
       ...searchLimits,
-      surface_type: surface.type,
+      max_width: maxWidth,
+      // com largura máxima, a busca usa sempre o elipsoide com rx = rz, qualquer que seja a superfície atual
+      surface_type: maxWidth != null ? "ellipsoid" : surface.type,
       try_ry_ratios: tryRatios || undefined,
       // com várias proporções, a da superfície atual não influi na busca
-      ry_ratio: tryRatios ? 1 : surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
-      rz_ratio: surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
+      ry_ratio: tryRatios || maxWidth != null ? 1 : surface.type === "ellipsoid" && surface.rx ? (surface.ry ?? 15) / surface.rx : 1,
+      rz_ratio: maxWidth == null && surface.type === "ellipsoid" && surface.rx ? (surface.rz ?? 15) / surface.rx : 1,
       // sem y0, o núcleo centra a cunha na carga de comprimento finito
       // com canto ou arco em planta, a cunha fica no eixo de simetria
       y0: ground.slope.plan || ground.surcharge?.length != null ? undefined : surface.y0,
@@ -326,11 +330,11 @@ export const App: React.FC = () => {
     return runAnalyze(entradas);
   };
 
-  const handleLoadExample = ({ entradas }: Example) => {
+  const handleLoadExample = ({ entradas, busca }: Example) => {
     setNotice(null);
     // o título e as observações eram do caso anterior
     setIdentification((prev) => ({ ...prev, titulo: "", observacoes: "" }));
-    void loadCase(entradas, {});
+    void loadCase(entradas, { ...busca });
   };
 
   const handleSave = () => {
