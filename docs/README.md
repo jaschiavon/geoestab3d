@@ -1,12 +1,12 @@
 # GeoLEM3D
 
-Software didático e modular de código aberto para análise de estabilidade de taludes em 3D pelo método de **Bishop 3D Simplificado** (critério de **Mohr-Coulomb**), com suporte a superfícies esféricas e elipsoidais, múltiplas camadas, horizontais ou inclinadas, face com bermas, canto ou arco em planta, poropressão, rebaixamento rápido (tensões efetivas ou três estágios não drenados), sismo pseudoestático (horizontal e vertical), sismo em qualquer direção em planta, com a direção de deslizamento, `kh` crítico, sobrecarga na crista, trinca de tração, camada fraca ou topo rochoso como limite da ruptura, busca da superfície crítica, visualização interativa em Three.js, arquivo da análise em JSON e relatório para impressão.
+Software didático e modular de código aberto para análise de estabilidade de taludes em 3D pelos métodos de **Bishop 3D Simplificado** e de **Spencer 3D** (critério de **Mohr-Coulomb**), com suporte a superfícies esféricas e elipsoidais, múltiplas camadas, horizontais ou inclinadas, face com bermas, canto ou arco em planta, poropressão, rebaixamento rápido (tensões efetivas ou três estágios não drenados), sismo pseudoestático (horizontal e vertical), sismo em qualquer direção em planta, com a direção de deslizamento, `kh` crítico, sobrecarga na crista, trinca de tração, camada fraca ou topo rochoso como limite da ruptura, busca da superfície crítica, visualização interativa em Three.js, arquivo da análise em JSON e relatório para impressão.
 
 ## Status do projeto
 * **Etapa atual:** consulte `docs/ESTADO.md`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Versão do backend:** `0.16.0` (núcleo em Python + NumPy; API FastAPI opcional).
-* **Versão do frontend:** `0.19.0` (React + TypeScript + Vite + Three.js + Pyodide).
+* **Versão do frontend:** `0.20.0` (React + TypeScript + Vite + Three.js + Pyodide).
 * **Licença:** MIT (`LICENSE`).
 
 ## Arquitetura de publicação (Decisões D012 e D014)
@@ -22,9 +22,9 @@ Software didático e modular de código aberto para análise de estabilidade de 
 * `docs/` — documentação oficial da pipeline e ensino:
   * `PIPELINE.md` — etapas, autonomia e ciclo de desenvolvimento
   * `ESTADO.md` — progresso atual, benchmarks e pendências
-  * `DECISOES.md` — registro de decisões técnicas (D001–D046)
+  * `DECISOES.md` — registro de decisões técnicas (D001–D047)
   * `DEPLOY_WEB.md` — guia passo a passo de publicação no GitHub Pages
-  * `EXEMPLOS_ACADEMICOS.md` — 21 roteiros de aula com entradas completas e gabarito
+  * `EXEMPLOS_ACADEMICOS.md` — 22 roteiros de aula com entradas completas e gabarito
 * `requirements.txt`, `Dockerfile`, `render.yaml` — configuração opcional da API em servidor
 * `LICENSE` — licença MIT
 
@@ -67,6 +67,7 @@ Teste da API: `http://localhost:8000/health` → `{"status":"ok","version":"0.16
 * **Camadas inclinadas e sismo (ACADS 1d):** `FS = 1.091811` | 6 iterações (referência: `1.093`)
 * **Camada fraca (malha 80×80):** `FS = 1.600671` | 6 iterações (referência: `1.607`)
 * **Sismo oblíquo, a 45° (malha 80×80):** `FS = 1.591333` | 5 iterações | direção de `15.5°`
+* **Método de Spencer (camada fraca a 20°):** `FS = 0.970630` | 5 iterações | Bishop: `0.920894`
 * **Busca da superfície crítica (malha própria, `80×60`):** `FS_crit = 1.477461` (`x0=-0.669, z0=14.243, R=14.243`)
 * **Elipsoide de Zhang (1988):** `FS = 2.155701` (referência: `2.122`)
 * **Payload didático:** `rebuilt_fs = 1.624906`

@@ -49,7 +49,7 @@ const pointsText = (points: Array<[number, number]>) =>
   [...points].sort((a, b) => a[0] - b[0]).map(([x, z]) => `(${x}; ${z})`).join(", ");
 
 export function inputRows(inputs: CaseInputs): Row[] {
-  const { slope, soil, layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge: q, bedrock, tension_crack: crack, surface: s, grid } = inputs;
+  const { slope, soil, layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge: q, bedrock, tension_crack: crack, method, surface: s, grid } = inputs;
   const staged = p?.mode === "drawdown_staged";
   const rows: Row[] = [
     slope.profile
@@ -124,6 +124,7 @@ export function inputRows(inputs: CaseInputs): Row[] {
       ? `Esfera: ${center}; R = ${n(s.radius)} m`
       : `Elipsoide: ${center}; rx = ${n(s.rx)} m; ry = ${n(s.ry)} m; rz = ${n(s.rz)} m`,
   ]);
+  rows.push(["Método", method === "spencer" ? "Spencer 3D" : "Bishop 3D Simplificado"]);
   rows.push([
     "Malha",
     `${grid.nx} × ${grid.ny}, ${bedrock || crack ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
@@ -150,12 +151,14 @@ export function limitsText(limits: SearchLimits): string {
 
 /** Hipóteses e limitações que se aplicam a esta análise (ver docs/DECISOES.md e ESTADO.md). */
 export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
-  const { layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge, bedrock, tension_crack: crack, soil, surface } = inputs;
+  const { layers, pore_pressure: p, kh, kv, kh_angle_deg: angle, sliding_direction: slide, critical, surcharge, bedrock, tension_crack: crack, method, soil, surface } = inputs;
   const { plan } = inputs.slope;
   const oblique = !!kh && !!angle;
   const direction = oblique || !!slide;
   const out = [
-    "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
+    method === "spencer"
+      ? "Método de Spencer em 3D, com critério de Mohr-Coulomb em termos de c' e φ' informados: equilíbrio global de forças e de momentos, com a mesma inclinação das forças entre colunas em toda a cunha. O equilíbrio na direção transversal não é verificado."
+      : "Método de Bishop 3D Simplificado, com critério de Mohr-Coulomb em termos de c' e φ' informados.",
     plan
       ? `Talude em ${planName(plan)} na planta, com a seção informada perpendicular à face. Superfície centrada no eixo de simetria e deslizamento na direção x.`
       : `Talude de face ${inputs.slope.profile ? "em trechos retos" : "plana"}, com seção constante na direção y, e deslizamento ${direction ? "na direção calculada, a mesma para todas as colunas" : "na direção x"}.`,
@@ -178,7 +181,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
       out.push("O nível d'água acompanha a forma em planta, como a face do talude.");
     }
   }
-  if (surface.type === "ellipsoid" && surface.rx !== surface.rz) {
+  if (method !== "spencer" && surface.type === "ellipsoid" && surface.rx !== surface.rz) {
     out.push("Elipsoide com rx ≠ rz: o braço do momento motor e o do empuxo da água externa são aproximados.");
   }
   if (layers?.length) {
@@ -191,8 +194,10 @@ export function assumptions(inputs: CaseInputs, searched: boolean): string[] {
   }
   if (bedrock) {
     out.push(
-      "A superfície de ruptura não passa abaixo do limite inferior: no corte, ela o acompanha, com a resistência do solo logo acima. O limite não varia na direção y.",
-      "Com limite inferior de até 15° de inclinação, o FS de Bishop fica próximo do de equilíbrio completo; acima disso, tende a ser subestimado."
+      "A superfície de ruptura não passa abaixo do limite inferior: no corte, ela o acompanha, com a resistência do solo logo acima. O limite não varia na direção y."
+    );
+    if (method !== "spencer") out.push(
+      "Com limite inferior de até 15° de inclinação, o FS de Bishop fica próximo do de equilíbrio completo; acima disso, tende a ser subestimado. Compare com o método de Spencer."
     );
   }
   if (crack) {

@@ -1,6 +1,7 @@
 import type { CaseInputs } from "../examples";
 import type {
   BedrockParams,
+  Method,
   PlanShape,
   PorePressureParams,
   SearchOptions,
@@ -23,7 +24,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 8 (0.17.0): "bedrock", o limite inferior da superfície, opcional.
 // 9 (0.18.0): "tension_crack", a trinca de tração na crista, opcional.
 // 10 (0.19.0): "kh_angle_deg" e "sliding_direction", do sismo oblíquo e da direção de deslizamento, opcionais.
-export const FILE_VERSION = 10;
+// 11 (0.20.0): "method", o método de cálculo, opcional (ausente = Bishop), e "fs_bishop".
+export const FILE_VERSION = 11;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -44,6 +46,8 @@ export interface SavedResult {
   fs_sem_sismo?: number;
   /** kh que leva a superfície a FS = 1, quando pedido e se existir. */
   kh_critico?: number;
+  /** FS de Bishop da mesma superfície, no método de Spencer. */
+  fs_bishop?: number;
 }
 
 export interface AnalysisFile {
@@ -74,6 +78,7 @@ export function normalizeCase({
   surcharge,
   bedrock,
   tension_crack: crack,
+  method,
   surface,
   grid,
 }: CaseInputs): CaseInputs {
@@ -117,6 +122,7 @@ export function normalizeCase({
   }
   if (bedrock) out.bedrock = bedrock.top_profile ? { top_profile: bedrock.top_profile } : { z_top: bedrock.z_top };
   if (crack) out.tension_crack = { ...(crack.depth != null && { depth: crack.depth }), water: crack.water };
+  if (method === "spencer") out.method = method;
   return out;
 }
 
@@ -363,6 +369,7 @@ function parseCase(value: unknown): CaseInputs {
     surcharge: parseSurcharge(e.surcharge),
     bedrock: parseBedrock(e.bedrock),
     tension_crack: parseCrack(e.tension_crack),
+    method: e.method == null ? undefined : oneOf<Method>(e, "method", "entradas", ["bishop", "spencer"]),
     surface: {
       type,
       x0: num(s, "x0", sp),
@@ -423,6 +430,7 @@ export function parseAnalysisFile(content: string): AnalysisFile {
     if (r.fs_antes != null) result.fs_antes = num(r, "fs_antes", "resultado");
     if (r.fs_sem_sismo != null) result.fs_sem_sismo = num(r, "fs_sem_sismo", "resultado");
     if (r.kh_critico != null) result.kh_critico = num(r, "kh_critico", "resultado");
+    if (r.fs_bishop != null) result.fs_bishop = num(r, "fs_bishop", "resultado");
   }
   return {
     formato: FILE_FORMAT,
@@ -451,6 +459,7 @@ export function compareResult(
     ["FS antes do rebaixamento", saved.resultado.fs_antes, now.fs_antes],
     ["FS sem sismo", saved.resultado.fs_sem_sismo, now.fs_sem_sismo],
     ["kh crítico", saved.resultado.kh_critico, now.kh_critico],
+    ["FS de Bishop", saved.resultado.fs_bishop, now.fs_bishop],
   ];
   const diffs = pairs
     .filter(([, a, b]) => a != null && b != null && Math.abs(a - b) > 1e-4)

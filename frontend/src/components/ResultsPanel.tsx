@@ -1,5 +1,5 @@
 import React from "react";
-import { directionText, searchValue, seismicText } from "../analysis/run";
+import { directionText, methodName, searchValue, seismicText } from "../analysis/run";
 import { planName } from "../analysis/slope";
 import type {
   AnalyzeResponse,
@@ -22,12 +22,13 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
   // ry só aparece se as superfícies não forem todas esféricas
   const showRy = search.candidates.some((c) => c.ry !== c.rx);
   const showDirection = search.candidates.some((c) => c.direction_deg != null);
+  const spencer = search.critical.fs_bishop != null;
   return (
     <div className="card-block">
       <h4>
         {byKh
-          ? `Menor kh crítico: ${seismicText(search.critical.kh_critical!, search.kv, 4)}`
-          : `Superfície crítica: FS = ${search.critical.fs.toFixed(4)}`}
+          ? `Menor kh crítico (Bishop): ${seismicText(search.critical.kh_critical!, search.kv, 4)}`
+          : `Superfície crítica${spencer ? " (Spencer)" : ""}: FS = ${search.critical.fs.toFixed(4)}`}
       </h4>
       {!byKh && !!search.kv && (
         <p className="example-note">Busca nos dois sentidos de kv. O menor FS é com ele para {search.kv > 0 ? "baixo" : "cima"}; a tabela é desse sentido.</p>
@@ -56,6 +57,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
           <thead>
             <tr>
               <th>{byKh ? "kh" : "FS"}</th>
+              {spencer && <th>Bishop</th>}
               <th>x0</th>
               <th>z0</th>
               <th>R/rx</th>
@@ -68,6 +70,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
             {search.candidates.map((c, idx) => (
               <tr key={idx}>
                 <td><strong>{searchValue(c).toFixed(4)}</strong></td>
+                {spencer && <td>{c.fs_bishop?.toFixed(4) ?? "—"}</td>}
                 <td>{c.x0.toFixed(2)}</td>
                 <td>{c.z0.toFixed(2)}</td>
                 <td>{c.rx.toFixed(2)}</td>
@@ -160,7 +163,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
   return (
     <div className="results-content">
       <div className="kpi-card" style={{ borderColor: fsColor }}>
-        <div className="kpi-label">Fator de Segurança (Bishop 3D)</div>
+        <div className="kpi-label">Fator de Segurança ({methodName(result.method)})</div>
         <div className="kpi-value" style={{ color: fsColor }}>
           {result.fs.toFixed(4)}
         </div>
@@ -175,6 +178,31 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           Este FS vale para a ruptura no eixo do {planName(plan)}. Um trecho reto ao lado pode ter FS menor: use a busca,
           que calcula os dois.
         </p>
+      )}
+
+      {result.fs_bishop != null && (
+        <div className="card-block">
+          <h4>Comparação dos métodos</h4>
+          <div className="metrics-grid">
+            <div className="metric-box">
+              <span>FS de Spencer</span>
+              <strong>{result.fs.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>FS de Bishop, na mesma superfície</span>
+              <strong>{result.fs_bishop.toFixed(4)}</strong>
+            </div>
+            <div className="metric-box">
+              <span>Inclinação δ das forças entre colunas</span>
+              <strong>{result.side_force_deg?.toFixed(1)}°</strong>
+            </div>
+          </div>
+          <p className="example-note">
+            O FS de Spencer é {Math.abs((result.fs / result.fs_bishop - 1) * 100).toFixed(1)}%{" "}
+            {result.fs >= result.fs_bishop ? "maior" : "menor"} que o de Bishop. A superfície crítica de cada método pode ser
+            outra: use a busca.
+          </p>
+        </div>
       )}
 
       {result.stages && drawdown && (
@@ -229,7 +257,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           <div className="metrics-grid">
             <div className="metric-box">
               <span>FS sem sismo{drawdown && " (após o rebaixamento)"}</span>
-              <strong>{seismic.fs_static.toFixed(4)}</strong>
+              <strong>{seismic.fs_static?.toFixed(4) ?? "sem solução"}</strong>
             </div>
             {seismic.fs_down != null && seismic.fs_up != null ? (
               [seismic.kv, -seismic.kv]
@@ -254,7 +282,9 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
             )}
           </div>
           <p className="example-note">
-            Variação de {((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície
+            {seismic.fs_static != null
+              ? `Variação de ${((result.fs / seismic.fs_static - 1) * 100).toFixed(1)}% na mesma superfície`
+              : "Sem comparação com o caso sem sismo"}
             {seismic.kv ? `, com kv para ${seismic.kv > 0 ? "baixo" : "cima"}, o sentido mais desfavorável` : ""}.
             {seismic.fs_front != null &&
               (seismic.fs_front <= result.fs
@@ -268,7 +298,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
 
       {critical && (
         <div className="card-block">
-          <h4>kh crítico desta superfície</h4>
+          <h4>kh crítico desta superfície (Bishop)</h4>
           {critical.kh == null ? (
             <p className="example-note">{critical.message}</p>
           ) : (

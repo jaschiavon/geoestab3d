@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { assumptions, inputRows, limitsText, type ReportData } from "../analysis/report";
-import { directionText, searchValue, seismicText } from "../analysis/run";
+import { directionText, methodName, searchValue, seismicText } from "../analysis/run";
 import type { SearchOptions, SearchResponse } from "../types/geolem";
 
 interface ReportViewProps {
@@ -18,6 +18,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
   const byKh = search.critical.kh_critical != null;
   const name = byKh ? "kh crítico" : "FS";
   const direction = search.candidates.some((c) => c.direction_deg != null);
+  const spencer = search.critical.fs_bishop != null;
   return (
     <section>
       <h2>{byKh ? "Busca do menor kh crítico" : "Busca da superfície crítica"}</h2>
@@ -36,7 +37,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
       <table className="report-candidates">
         <thead>
           <tr>
-            {[name, "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
+            {[name, ...(spencer ? ["FS de Bishop"] : []), "x0 (m)", "y0 (m)", "z0 (m)", "rx (m)", "ry (m)", "rz (m)", ...(direction ? ["Direção"] : []), "Malha"].map((h) => (
               <th key={h} scope="col">{h}</th>
             ))}
           </tr>
@@ -45,6 +46,7 @@ const SearchSection: React.FC<{ search: SearchResponse; limits: SearchOptions; d
           {search.candidates.map((c, i) => (
             <tr key={i}>
               <td>{searchValue(c).toFixed(4)}</td>
+              {spencer && <td>{c.fs_bishop?.toFixed(4) ?? "—"}</td>}
               {[c.x0, c.y0, c.z0, c.rx, c.ry, c.rz].map((v, k) => (
                 <td key={k}>{v.toFixed(2)}</td>
               ))}
@@ -128,7 +130,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
             {seismic && (
               <div>
                 <span>{drawdown ? "FS depois do rebaixamento, sem sismo" : "FS sem sismo"}</span>
-                <strong>{seismic.fs_static.toFixed(4)}</strong>
+                <strong>{seismic.fs_static?.toFixed(4) ?? "sem solução"}</strong>
               </div>
             )}
             <div>
@@ -141,6 +143,19 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
           </div>
           <table>
             <tbody>
+              <tr>
+                <th scope="row">Método</th>
+                <td>{methodName(result.method)}</td>
+              </tr>
+              {result.fs_bishop != null && (
+                <tr>
+                  <th scope="row">Comparação com Bishop</th>
+                  <td>
+                    FS = {result.fs_bishop.toFixed(4)}, na mesma superfície; inclinação das forças entre colunas de{" "}
+                    {result.side_force_deg?.toFixed(1)}°
+                  </td>
+                </tr>
+              )}
               <tr>
                 <th scope="row">Convergência</th>
                 <td>
@@ -182,7 +197,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ data, onClose }) => {
               )}
               {critical && (
                 <tr>
-                  <th scope="row">kh crítico (FS = 1)</th>
+                  <th scope="row">kh crítico (FS = 1, Bishop)</th>
                   <td>{critical.kh == null ? critical.message : seismicText(critical.kh, critical.kv ?? 0, 4)}</td>
                 </tr>
               )}

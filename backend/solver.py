@@ -67,7 +67,7 @@ def bedrock_warnings(
     if method == "bishop" and steepest > STEEP_BEDROCK_DEG:
         return [
             f"O limite inferior tem trecho com {steepest:.0f}° na cunha. Com base íngreme, o método de Bishop "
-            "tende a subestimar o FS. Confira com um método de equilíbrio completo."
+            "tende a subestimar o FS. Compare com o método de Spencer."
         ]
     return []
 
