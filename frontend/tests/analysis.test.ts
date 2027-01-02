@@ -11,6 +11,7 @@ import {
 } from "../src/analysis/file.ts";
 import { automaticDepth, crackDepth, crackFloor } from "../src/analysis/crack.ts";
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
+import { blockEdges, columnStep, wedgeExtent } from "../src/analysis/scene.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
 import { analyzeCase, bishopValue, directionText, governingCritical, searchCase, seismicText } from "../src/analysis/run.ts";
@@ -679,4 +680,40 @@ test("abre os arquivos salvos na versão 0.20.0 e explica a mudança do kh crít
   const atual = { ...file, versao_formato: 12, resultado: { ...rest, kh_critico: 0.3, kh_bishop: kh_critico } };
   assert.equal(compareResult(atual, { ...rest, kh_critico: 0.3, kh_bishop: kh_critico }), null);
   assert.match(compareResult(atual, { ...rest, kh_critico: 0.31, kh_bishop: kh_critico })!, /^kh crítico recalculado/);
+});
+
+test("cena: o terreno desenhado contém a cunha em todos os exemplos", () => {
+  const extended: number[] = [];
+  for (const { id, entradas } of exemplos) {
+    const { slope, surface: s, grid, bedrock } = entradas;
+    const { points, xToe, xCrest } = slopeShape(slope);
+    const { section, line } = planGeometry(slope.plan, xCrest);
+    const [rx, ry, rz] = s.type === "sphere" ? [s.radius, s.radius, s.radius] : [s.rx, s.ry, s.rz];
+    const [dx, dy] = [(2 * rx) / grid.nx, (2 * ry) / grid.ny];
+    const columns = [];
+    for (let i = 0; i < grid.nx; i++) {
+      for (let j = 0; j < grid.ny; j++) {
+        const [x, y] = [s.x0 - rx + (i + 0.5) * dx, s.y0 - ry + (j + 0.5) * dy];
+        const rem = 1 - ((x - s.x0) / rx) ** 2 - ((y - s.y0) / ry) ** 2;
+        const rock = bedrock ? (bedrock.top_profile ? profileAt(x, bedrock.top_profile) : bedrock.z_top) : -Infinity;
+        const z_base = Math.max(s.z0 - rz * Math.sqrt(Math.max(rem, 0)), rock);
+        if (rem > 0 && z_base < profileAt(section(x, y), points)) columns.push({ x, y, dx, dy, z_base });
+      }
+    }
+    const wedge = wedgeExtent(columns)!;
+    const usual = [(line(xToe, 0) ?? xToe) - 14, xCrest + 16] as const;
+    const [left, right] = blockEdges(...usual, wedge);
+    assert.ok(left < wedge.xMin && right > wedge.xMax, `exemplo ${id}`);
+    if (left !== usual[0] || right !== usual[1]) extended.push(id);
+  }
+  assert.deepEqual(extended, [18, 23]); // nos demais, a cunha já cabia, e a cena não muda
+});
+
+test("cena: bordas e quantidade de colunas", () => {
+  assert.equal(wedgeExtent([]), null);
+  assert.deepEqual(blockEdges(-14, 26, null), [-14, 26]);
+  const wedge = wedgeExtent([{ x: -20, y: -3, dx: 2, dy: 1, z_base: 1 }, { x: 79, y: 2, dx: 2, dy: 1, z_base: -4 }])!;
+  assert.deepEqual(wedge, { xMin: -21, xMax: 80, yMax: 3.5, zMin: -4 });
+  assert.deepEqual(blockEdges(-14, 26, wedge).map((v) => Number(v.toFixed(2))), [-26.05, 85.05]);
+  assert.deepEqual([0, 20_000, 20_001, 250_000].map(columnStep), [1, 1, 2, 13]);
 });
