@@ -526,3 +526,14 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 | Camada fraca sobre rocha a 15° | 0,048 | 0,061 | +27% |
 
 * **Achado na busca por Bishop:** no talude de 60° acima, sem trinca, a busca do `kh` crítico parou em `0.221`, e uma varredura densa encontrou `0.193`, em superfície que passa logo abaixo do pé. Vem da Etapa 13 e não foi alterada aqui, para manter os resultados anteriores. Está em **Etapas futuras**.
+
+### D050 — `kh` crítico por Spencer no site, no arquivo e no relatório
+* **Data:** 2027-01-01
+* **Complementa:** D048 e D049. **Substitui:** a parte da D047 que mantinha o `kh` crítico sempre por Bishop.
+* **Método:** o `kh` crítico, da superfície e da busca, segue o método escolhido em **Método de cálculo**.
+* **Resultados:** com Spencer, aparecem também o `kh` de Bishop da mesma superfície e a inclinação `δ`. A tabela da busca e o relatório trazem os dois valores.
+* **`kv` nos dois sentidos:** se um deles não tiver solução de Spencer, vale o outro, com um aviso que dá o valor de Bishop do sentido sem solução.
+* **FS sem sismo sem solução:** não impede o cálculo do `kh` crítico; o pedido leva o sismo informado, com o qual o FS já foi calculado.
+* **Arquivo:** formato `12`, com `kh_bishop` opcional no resultado. Os formatos `1` a `11` continuam abrindo. Nos arquivos até o `11`, com Spencer, o `kh` crítico salvo é comparado com o de Bishop, e um aviso explica a mudança. A versão 0.20.0 recusa o formato `12`.
+* **Roteiros:** o Exemplo 18 traz os dois métodos ao lado do valor publicado. O Exemplo 23 é didático, e não publicado: com `kh = 0,05`, Bishop dá FS de 0,996, e Spencer, 1,029.
+* **Testes:** `tests/fixtures/analises-0.20.0.json` guarda 14 análises geradas pelo código da tag `etapa-17`.

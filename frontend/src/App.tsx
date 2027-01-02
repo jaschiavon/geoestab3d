@@ -66,6 +66,7 @@ const savedResult = ({ result, drawdown, seismic, critical }: CaseRun): SavedRes
   fs_sem_sismo: seismic?.fs_static ?? undefined,
   kh_critico: critical?.kh ?? undefined,
   fs_bishop: result.fs_bishop ?? undefined,
+  kh_bishop: critical?.kh_bishop ?? undefined,
 });
 
 export const App: React.FC = () => {
@@ -265,7 +266,6 @@ export const App: React.FC = () => {
     kv: undefined,
     kh_angle_deg: undefined,
     sliding_direction: undefined,
-    method: undefined, // o kh crítico é pelo método de Bishop
     search: { ...searchPayload.search, objective: "kh", kv_ratio: criticalRatio ?? 0 },
   };
 

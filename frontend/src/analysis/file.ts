@@ -25,7 +25,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 9 (0.18.0): "tension_crack", a trinca de tração na crista, opcional.
 // 10 (0.19.0): "kh_angle_deg" e "sliding_direction", do sismo oblíquo e da direção de deslizamento, opcionais.
 // 11 (0.20.0): "method", o método de cálculo, opcional (ausente = Bishop), e "fs_bishop".
-export const FILE_VERSION = 11;
+// 12 (0.21.0): "kh_critico" segue o método escolhido (antes, sempre Bishop); "kh_bishop", opcional.
+export const FILE_VERSION = 12;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -48,6 +49,8 @@ export interface SavedResult {
   kh_critico?: number;
   /** FS de Bishop da mesma superfície, no método de Spencer. */
   fs_bishop?: number;
+  /** kh crítico de Bishop da mesma superfície, no método de Spencer. */
+  kh_bishop?: number;
 }
 
 export interface AnalysisFile {
@@ -431,6 +434,7 @@ export function parseAnalysisFile(content: string): AnalysisFile {
     if (r.fs_sem_sismo != null) result.fs_sem_sismo = num(r, "fs_sem_sismo", "resultado");
     if (r.kh_critico != null) result.kh_critico = num(r, "kh_critico", "resultado");
     if (r.fs_bishop != null) result.fs_bishop = num(r, "fs_bishop", "resultado");
+    if (r.kh_bishop != null) result.kh_bishop = num(r, "kh_bishop", "resultado");
   }
   return {
     formato: FILE_FORMAT,
@@ -454,20 +458,27 @@ export function compareResult(
   now: SavedResult
 ): string | null {
   if (!saved.resultado) return null;
+  // até o formato 11, o kh crítico era sempre o de Bishop
+  const oldKh = saved.versao_formato < 12 && saved.entradas.method === "spencer" ? saved.resultado.kh_critico : undefined;
   const pairs: Array<[string, number | undefined, number | undefined]> = [
     ["FS", saved.resultado.fs, now.fs],
     ["FS antes do rebaixamento", saved.resultado.fs_antes, now.fs_antes],
     ["FS sem sismo", saved.resultado.fs_sem_sismo, now.fs_sem_sismo],
-    ["kh crítico", saved.resultado.kh_critico, now.kh_critico],
+    ["kh crítico", oldKh == null ? saved.resultado.kh_critico : undefined, now.kh_critico],
+    ["kh crítico de Bishop", oldKh ?? saved.resultado.kh_bishop, now.kh_bishop],
     ["FS de Bishop", saved.resultado.fs_bishop, now.fs_bishop],
   ];
   const diffs = pairs
     .filter(([, a, b]) => a != null && b != null && Math.abs(a - b) > 1e-4)
     .map(([label, a, b]) => `${label} recalculado (${b!.toFixed(4)}) difere do salvo (${a!.toFixed(4)})`);
-  if (!diffs.length) return null;
+  const moved =
+    oldKh == null
+      ? ""
+      : `O kh crítico salvo (${oldKh.toFixed(4)}) é de Bishop. Desde a versão 0.21.0, ele segue o método da análise: por Spencer, ${now.kh_critico == null ? "não há valor para esta superfície" : `é ${now.kh_critico.toFixed(4)}`}.`;
+  if (!diffs.length) return moved || null;
   const [major, minor] = saved.versao_programa.split(".").map(Number);
   const cause = major === 0 && minor < 16
     ? " Desde a versão 0.16.0, o FS 3D considera o braço de momento de cada seção e é um pouco menor."
     : "";
-  return `${diffs.join("; ")}. O arquivo foi salvo na versão ${saved.versao_programa} ou foi editado.${cause}`;
+  return `${diffs.join("; ")}. O arquivo foi salvo na versão ${saved.versao_programa} ou foi editado.${cause}${moved && ` ${moved}`}`;
 }

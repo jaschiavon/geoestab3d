@@ -759,7 +759,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               <input type="number" step="0.1" min="0" max="1" value={criticalRatio} onChange={(e) => onCriticalRatioChange(Math.abs(num(e)))} />
             </label>
             <p className="example-note">
-              {method === "spencer" && "Sempre pelo método de Bishop. "}Não depende do kh informado acima e supõe o sismo no sentido da descida. Com kv/kh maior que 0, vale o sentido mais desfavorável.
+              Usa o método de {method === "spencer" ? "Spencer, com o valor de Bishop ao lado" : "Bishop"}. Não depende do kh informado acima e supõe o sismo no sentido da descida. Com kv/kh maior que 0, vale o sentido mais desfavorável.
             </p>
           </>
         )}
