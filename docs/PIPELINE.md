@@ -108,8 +108,8 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **21.1** Superfície com trecho central de seção constante entre as duas metades do elipsoide, no núcleo (implementada).
   * **21.2** Uso na busca com largura máxima, para o FS e o `kh` crítico, por Bishop e Spencer (implementada).
   * **21.3** API e cálculo no navegador (implementada).
-  * **21.4** Site (painel, resultados, aba Didático e cena 3D), arquivo JSON (formato 14) e relatório.
-  * **21.5** Exemplo 25, Roteiro 26 (ruptura larga) e documentos.
+  * **21.4** Site (painel, resultados, aba Didático e cena 3D), arquivo JSON (formato 14) e relatório (implementada).
+  * **21.5** Exemplo 25, Roteiro 26 (ruptura larga) e documentos (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 21, a fazer por decisão do usuário. A ordem não está definida.

@@ -11,7 +11,7 @@ import {
 } from "../src/analysis/file.ts";
 import { automaticDepth, crackDepth, crackFloor } from "../src/analysis/crack.ts";
 import { layerBands, orderLayers, profileAt } from "../src/analysis/layers.ts";
-import { blockEdges, columnStep, wedgeExtent } from "../src/analysis/scene.ts";
+import { blockEdges, columnStep, surfaceMesh, wedgeExtent } from "../src/analysis/scene.ts";
 import { drawdownLine, planGeometry, slopeShape } from "../src/analysis/slope.ts";
 import { assumptions, inputRows } from "../src/analysis/report.ts";
 import { analyzeCase, bishopValue, directionText, governingCritical, searchCase, seismicText, widthNotes } from "../src/analysis/run.ts";
@@ -65,7 +65,7 @@ test("recusa arquivos inválidos com mensagem clara", () => {
     ["{", /JSON válido/],
     ["null", /não é uma análise/],
     ['{"a": 1}', /não é uma análise/],
-    [edited((f) => (f.versao_formato = 14)), /versão mais nova/],
+    [edited((f) => (f.versao_formato = 15)), /versão mais nova/],
     [edited((f) => (f.versao_formato = "1")), /versao_formato/],
     [edited((f) => delete f.entradas), /"entradas"/],
     [edited((f) => delete f.entradas.slope), /"entradas\.slope"/],
@@ -267,7 +267,7 @@ test("abre os arquivos salvos na versão 0.10.0", () => {
 
 test("camadas por pontos: salva, compara e entra no relatório", () => {
   const file = parseAnalysisFile(save({ ...acads, layers: acads.layers.map((l: any) => ({ z_top: 7, ...l })) }));
-  assert.equal(file.versao_formato, 13);
+  assert.equal(file.versao_formato, 14);
   assert.deepEqual(JSON.parse(JSON.stringify(file.entradas.layers)), acads.layers); // z_top fora de uso não é salvo
   const [s1, s2, s3] = acads.layers;
   assert.ok(!sameCase(acads, { ...acads, layers: [s1, s3, s2] }));
@@ -691,12 +691,13 @@ test("cena: o terreno desenhado contém a cunha em todos os exemplos", () => {
     const { points, xToe, xCrest } = slopeShape(slope);
     const { section, line } = planGeometry(slope.plan, xCrest);
     const [rx, ry, rz] = s.type === "sphere" ? [s.radius, s.radius, s.radius] : [s.rx, s.ry, s.rz];
-    const [dx, dy] = [(2 * rx) / grid.nx, (2 * ry) / grid.ny];
+    const half = (s.center_length ?? 0) / 2;
+    const [dx, dy] = [(2 * rx) / grid.nx, (2 * (ry + half)) / grid.ny];
     const columns = [];
     for (let i = 0; i < grid.nx; i++) {
       for (let j = 0; j < grid.ny; j++) {
-        const [x, y] = [s.x0 - rx + (i + 0.5) * dx, s.y0 - ry + (j + 0.5) * dy];
-        const rem = 1 - ((x - s.x0) / rx) ** 2 - ((y - s.y0) / ry) ** 2;
+        const [x, y] = [s.x0 - rx + (i + 0.5) * dx, s.y0 - ry - half + (j + 0.5) * dy];
+        const rem = 1 - ((x - s.x0) / rx) ** 2 - (Math.max(0, Math.abs(y - s.y0) - half) / ry) ** 2;
         const rock = bedrock ? (bedrock.top_profile ? profileAt(x, bedrock.top_profile) : bedrock.z_top) : -Infinity;
         const z_base = Math.max(s.z0 - rz * Math.sqrt(Math.max(rem, 0)), rock);
         if (rem > 0 && z_base < profileAt(section(x, y), points)) columns.push({ x, y, dx, dy, z_base });
@@ -740,9 +741,53 @@ test("largura máxima da ruptura: arquivo, notas e relatório", async () => {
     widthNotes(await searchCase({ ...entradas, slope, search: { surface_type: "sphere", ...search } }, answer(critical))).join(" ");
   assert.match(await notes({ surface_type: "sphere", width: 42.9 }), /42\.9 m de largura.*pode ter FS menor/);
   assert.match(await notes({ surface_type: "sphere", width: 42.9, kh_critical: 0.3 }), /pode ter kh crítico menor/);
-  assert.equal(await notes({ surface_type: "ellipsoid", width: 45 }, { max_width: 45 }), "");
-  assert.match(await notes({ surface_type: "ellipsoid", width: 75 }, { max_width: 75 }), /5\.0·H.*contra a segurança/);
+  assert.equal(await notes({ surface_type: "ellipsoid", width: 20, center_length: 0 }, { max_width: 20 }), "");
+  assert.match(await notes({ surface_type: "ellipsoid", width: 75, center_length: 39.14 }, { max_width: 75 }), /trecho central de 39\.1 m.*caso 2D/);
   assert.equal(await notes({ surface_type: "sphere", width: 20 }, {}, cone.slope), ""); // em planta, a busca já compara com o talude reto
   assert.match(assumptions(entradas, true, 30).join(" "), /largura de até 30 m/);
   assert.doesNotMatch(assumptions(entradas, true).join(" "), /largura de até/);
+});
+
+test("abre os arquivos salvos na versão 0.23.0", () => {
+  const files = fixture("0.23.0");
+  assert.equal(files.length, 14);
+  for (const raw of files) {
+    const file = parseAnalysisFile(JSON.stringify(raw));
+    assert.equal(file.versao_formato, 13);
+    assert.deepEqual(JSON.parse(JSON.stringify(file.entradas)), raw.entradas);
+    assert.deepEqual(file.limites_busca, raw.limites_busca);
+    assert.equal(compareResult(file, file.resultado!), null);
+  }
+});
+
+test("trecho central: arquivo, exemplo e relatório", () => {
+  const { entradas, busca } = exemplos.find((e: any) => e.id === 26);
+  const file = parseAnalysisFile(save(entradas, busca));
+  assert.equal(file.versao_formato, 14);
+  assert.equal(file.entradas.surface.center_length, 28.4);
+  const sem = { ...entradas, surface: { ...entradas.surface, center_length: 0 } };
+  assert.ok(!sameCase(entradas, sem));
+  assert.equal(JSON.parse(save(sem)).entradas.surface.center_length, undefined); // zero não vai para o arquivo
+  assert.match(Object.fromEntries(inputRows(entradas))["Superfície"], /rz = 14\.62 m; trecho central de 28\.4 m em y/);
+  assert.match(Object.fromEntries(inputRows(entradas))["Malha"], /divididas na linha de corte/);
+  assert.doesNotMatch(Object.fromEntries(inputRows(sem))["Superfície"], /trecho central/);
+  const raw = JSON.parse(save(entradas));
+  raw.entradas.surface.center_length = "28";
+  assert.throws(() => parseAnalysisFile(JSON.stringify(raw)), /"entradas\.surface\.center_length"/);
+});
+
+test("cena: malha da superfície com trecho central", () => {
+  const [rx, ry, rz, center] = [10, 8, 10, 30];
+  const { vertices, index } = surfaceMesh(rx, ry, rz, center);
+  for (const [x, y, z] of vertices) {
+    const v = Math.max(0, Math.abs(y) - center / 2) / ry;
+    assert.ok(Math.abs((x / rx) ** 2 + v ** 2 + (z / rz) ** 2 - 1) < 1e-9); // todos na superfície do núcleo
+  }
+  const ys = vertices.map((p) => p[1]);
+  assert.ok(Math.abs(Math.max(...ys) - center / 2 - ry) < 0.01 * ry && Math.abs(Math.min(...ys) + center / 2 + ry) < 0.01 * ry);
+  assert.ok(Math.max(...index) < vertices.length && index.length % 3 === 0);
+  for (let i = 0; i < index.length; i += 3) {
+    const y = [0, 1, 2].map((k) => vertices[index[i + k]][1]);
+    assert.ok(Math.max(...y) - Math.min(...y) < 3, "sem triângulos que atravessem o trecho central");
+  }
 });

@@ -198,8 +198,8 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
               radius: curvature === "concave" ? Math.max(plan?.radius ?? 0, Math.ceil(2 * faceWidth)) : (plan?.radius ?? 20),
             },
     });
-    // exigências do núcleo: superfície no eixo de simetria, limite inferior horizontal e carga de comprimento finito
-    if (surface.y0 !== 0) onSurfaceChange({ ...surface, y0: 0 });
+    // exigências do núcleo: superfície no eixo de simetria e sem trecho central, limite inferior horizontal e carga de comprimento finito
+    if (surface.y0 !== 0 || surface.center_length) onSurfaceChange({ ...surface, y0: 0, center_length: undefined });
     if (bedrock?.top_profile) onBedrockChange({ z_top: Math.min(...bedrock.top_profile.map((p) => p[1])) });
     if (surcharge && surcharge.length == null) {
       onSurchargeChange({ ...surcharge, y_center: 0, length: shape.height });
@@ -895,6 +895,27 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             </label>
           </div>
         )}
+        {surface.type === "ellipsoid" && !plan && (
+          <>
+            <label className="field mt-6">
+              <span>Trecho central em y (m)</span>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                value={surface.center_length ?? 0}
+                onChange={(e) => onSurfaceChange({ ...surface, center_length: Math.max(0, num(e)) || undefined })}
+              />
+            </label>
+            {!!surface.center_length && (
+              <p className="example-note">
+                Comprimento, com seção constante, entre as duas metades do elipsoide. Não combina com sismo oblíquo nem
+                com a direção de deslizamento calculada. Com ry bem menor que rx, as pontas ficam quase verticais, e o
+                FS pode sair baixo demais.
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       <div className="panel-section">
@@ -958,7 +979,7 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
             <p className="example-note">
               {searchLimits.max_width == null
                 ? "Para escavação confinada ou talude longo. Em branco, a largura é a da própria superfície."
-                : `A busca ajusta ry para a cunha ter essa largura, com rx = rz.${
+                : `A busca usa rx = rz e ry de até rx. Em rupturas mais largas, um trecho central de seção constante completa a largura.${
                     surcharge?.length != null ? " Com carga de comprimento finito, testa também larguras menores e leva cerca de quatro vezes mais tempo." : ""
                   } Não altera o cálculo de uma só superfície.`}
             </p>

@@ -673,3 +673,15 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Data:** 2027-01-02
 * **Erro corrigido (apontado pelo usuário):** com elipsoide, a coluna **Largura** (`D057`) deixou o botão **Aplicar** cortado.
 * **Como:** o botão fica sob o FS de cada linha, e o centro e os semieixos passam a ser empilhados. A tabela cabe no painel também com Spencer e com direção de deslizamento.
+
+### D062 — Trecho central no site, no arquivo e no relatório
+* **Data:** 2027-01-02
+* **Complementa:** D059. **Substitui:** a nota da D057 sobre FS até 7% maior acima de 3·H.
+* **Painel:** campo **Trecho central em y**, na superfície elipsoidal; some com canto ou arco em planta. Um aviso lembra que pontas curtas, com `ry` bem menor que `rx`, podem dar FS baixo demais.
+* **Busca com largura máxima:** passa a usar sempre a nova forma, sem opção de voltar ao elipsoide alongado (escolha do usuário, ao confirmar o plano). O FS de rupturas largas diminui em relação à versão 0.23.1.
+* **Resultados:** a tabela da busca mostra o comprimento do trecho (`Lc`), e uma nota explica a forma. O relatório traz uma coluna a mais.
+* **Aba Didático:** a equação do braço ganha a regra do trecho central, e cada coluna indica se está nele ou na ponta.
+* **Cena 3D:** a superfície aparece com as duas pontas afastadas, ligadas pelo trecho reto. A parede da trinca acompanha a mesma forma.
+* **Arquivo:** formato `14`, com `center_length` opcional na superfície. Os formatos `1` a `13` continuam abrindo. A versão 0.23.1 recusa o formato `14`.
+* **Exemplos:** no 25, mudam as buscas com 45 m (de 1,364 para 1,333) e 75 m (de 1,325 para 1,267) e a com 30 m sem sismo (de 1,853 para 1,833; o artigo cita 1,82). O 26 é o ábaco de 60° com 5·H: FS de 1,074, contra cerca de 1,06.
+* **Testes:** `tests/fixtures/analises-0.23.0.json` guarda 14 análises calculadas com o código da tag `etapa-20`.

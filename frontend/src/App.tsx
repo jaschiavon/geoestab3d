@@ -252,8 +252,6 @@ export const App: React.FC = () => {
     search: {
       ...searchLimits,
       max_width: maxWidth,
-      // o site ainda não mostra o trecho central da ruptura: pede a busca só com o elipsoide
-      flat_center: maxWidth != null ? false : undefined,
       // com largura máxima, a busca usa sempre o elipsoide com rx = rz, qualquer que seja a superfície atual
       surface_type: maxWidth != null ? "ellipsoid" : surface.type,
       try_ry_ratios: tryRatios || undefined,
@@ -299,7 +297,7 @@ export const App: React.FC = () => {
     const nextSurface: SurfaceParams =
       c.surface_type === "sphere"
         ? { type: "sphere", x0: c.x0, y0: c.y0, z0: c.z0, radius: c.rx }
-        : { type: "ellipsoid", x0: c.x0, y0: c.y0, z0: c.z0, rx: c.rx, ry: c.ry, rz: c.rz };
+        : { type: "ellipsoid", x0: c.x0, y0: c.y0, z0: c.z0, rx: c.rx, ry: c.ry, rz: c.rz, ...(c.center_length ? { center_length: c.center_length } : {}) };
     // mesma malha da busca, para o FS da análise ser igual ao da tabela
     const nextGrid: GridParams =
       c.nx && c.ny ? { ...grid, nx: c.nx, ny: c.ny, refine_border: false } : grid;
@@ -592,6 +590,7 @@ export const App: React.FC = () => {
             />
           ) : (
             <DidacticPanel
+              surface={resultInputs?.surface ?? surface}
               didactic={result?.didactic}
               selectedColumnIndex={selectedColumnIndex}
             />

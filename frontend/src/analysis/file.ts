@@ -27,7 +27,8 @@ export const FILE_FORMAT = "geolem3d-analise";
 // 11 (0.20.0): "method", o método de cálculo, opcional (ausente = Bishop), e "fs_bishop".
 // 12 (0.21.0): "kh_critico" segue o método escolhido (antes, sempre Bishop); "kh_bishop", opcional.
 // 13 (0.23.0): "limites_busca" pode ter "max_width", a largura máxima da ruptura.
-export const FILE_VERSION = 13;
+// 14 (0.24.0): a superfície elipsoidal pode ter "center_length", o trecho central de seção constante.
+export const FILE_VERSION = 14;
 export const MAX_FILE_BYTES = 1_000_000;
 
 // Protege o navegador de um arquivo que pediria um cálculo longo demais.
@@ -141,8 +142,10 @@ function normalizePlan({ shape, curvature, angle_deg, radius }: PlanShape): Plan
   return shape === "corner" ? { shape, curvature, angle_deg } : { shape, curvature, radius };
 }
 
-function normalizeSurface({ type, x0, y0, z0, radius, rx, ry, rz }: SurfaceParams): SurfaceParams {
-  return type === "sphere" ? { type, x0, y0, z0, radius } : { type, x0, y0, z0, rx, ry, rz };
+function normalizeSurface({ type, x0, y0, z0, radius, rx, ry, rz, center_length }: SurfaceParams): SurfaceParams {
+  return type === "sphere"
+    ? { type, x0, y0, z0, radius }
+    : { type, x0, y0, z0, rx, ry, rz, ...(center_length && { center_length }) };
 }
 
 function normalizePore(p: PorePressureParams): PorePressureParams {
@@ -381,7 +384,12 @@ function parseCase(value: unknown): CaseInputs {
       z0: num(s, "z0", sp),
       ...(type === "sphere"
         ? { radius: num(s, "radius", sp) }
-        : { rx: num(s, "rx", sp), ry: num(s, "ry", sp), rz: num(s, "rz", sp) }),
+        : {
+            rx: num(s, "rx", sp),
+            ry: num(s, "ry", sp),
+            rz: num(s, "rz", sp),
+            ...(s.center_length != null && { center_length: num(s, "center_length", sp) }),
+          }),
     },
     grid: {
       nx: int(g, "nx", "entradas.grid", MAX_GRID),

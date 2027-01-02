@@ -1,6 +1,6 @@
 # EXEMPLOS_ACADEMICOS.md — GeoLEM3D
 
-Vinte e cinco roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
+Vinte e seis roteiros de aula para o **GeoLEM3D** (métodos de Bishop 3D Simplificado e de Spencer 3D, critério de Mohr-Coulomb), com todos os dados de entrada e o resultado esperado.
 
 ## Como usar
 1. Abra `https://jaschiavon.github.io/geolem3d/` e aguarde o selo verde **`● Cálculo no navegador`**.
@@ -1038,7 +1038,7 @@ Michalowski e Martel (2011) usam análise limite em 3D, com a largura da ruptura
 O talude fica entre duas formações rochosas a 30 m uma da outra, e a ruptura não pode ser mais larga que isso. O valor publicado é **1.42**, de um ábaco. A superfície é a crítica da busca com essa largura, com centro e semieixos arredondados.
 
 ### Largura máxima da ruptura
-* Fica em **Busca da Superfície Crítica**. A busca usa elipsoides com `rx = rz` e ajusta `ry` para a cunha ter a largura informada.
+* Fica em **Busca da Superfície Crítica**. A busca usa elipsoides com `rx = rz` e `ry` de até `rx`. Nas larguras de 45 e 75 m, um trecho central de seção constante completa a largura (Exemplo 26).
 * Ela não altera o cálculo de uma só superfície: use a busca e, depois, **Aplicar**.
 
 | Largura máxima (m) | B/H | FS da busca | Largura da cunha (m) |
@@ -1046,20 +1046,67 @@ O talude fica entre duas formações rochosas a 30 m uma da outra, e a ruptura n
 | 15 | 1 | 1.662 | 15.0 |
 | 22.5 | 1,5 | 1.493 | 22.5 |
 | 30 | 2 | 1.425 | 30.0 |
-| 45 | 3 | 1.364 | 45.0 |
-| 75 | 5 | 1.325 | 75.0 |
+| 45 | 3 | 1.333 | 45.0 |
+| 75 | 5 | 1.267 | 75.0 |
 | Sem limite, com esfera | — | 1.386 | 42.9 |
 
 * **Estreita:** as laterais resistem mais, e o FS sobe. Usar o valor sem limite seria a favor da segurança.
 * **Larga:** o FS fica menor que o da esfera. Em um talude longo, o valor da esfera seria contra a segurança.
-* **Muito larga:** o artigo estima 1.18 em deformação plana (2D). O elipsoide alongado não chega a esse valor, porque as seções perto das pontas são sempre menores que a central. Nos ábacos, com 5·H, o FS do programa ficou de 4% a 7% acima do publicado.
+* **Muito larga:** o artigo estima 1.18 em deformação plana (2D). Mesmo com 5·H, as pontas ainda resistem, e o FS fica acima desse valor.
 
 ### Atividade
 1. Use **Buscar superfície crítica** com as larguras da tabela. Entre quais larguras o FS muda mais?
 2. Apague a largura, escolha a superfície **Esfera** e busque de novo: FS = 1.3860. Por que o valor fica entre os de 30 e de 45 m?
-3. Volte ao exemplo, desligue o sismo e busque com 30 m: FS = 1.8526. O artigo cita 1.82, de outro ábaco.
+3. Volte ao exemplo, desligue o sismo e busque com 30 m: FS = 1.8334. O artigo cita 1.82, de outro ábaco.
 4. Mude o método para **Spencer**, com `kh = 0.2` e 30 m: FS = 1.4269. O método importa neste caso?
 5. Depois de **Aplicar** as superfícies de 15 e de 75 m, compare a cena 3D vista de frente. O que muda na forma da cunha?
 
 ### Referências
 * Michalowski, R. L.; Martel, T. (2011). Stability charts for 3D failures of steep slopes subjected to seismic excitation. *Journal of Geotechnical and Geoenvironmental Engineering*, 137(2), 183–189.
+
+---
+
+## Exemplo 26 — Caso publicado: ruptura larga em talude longo, com sismo
+
+**Objetivo:** ver como o FS de uma ruptura larga se aproxima do caso 2D e comparar com um ábaco 3D publicado.
+
+### Entradas
+| Entrada | Valor |
+| :--- | :--- |
+| Talude | H = 10 m; β = 60°; x pé = 0 m; z base = 0 m |
+| Solo | c' = 26.2 kPa; φ' = 20°; γ = 18 kN/m³ |
+| Poropressão | Seco |
+| Sismo | kh = 0.2 |
+| Superfície | Elipsoide: centro (-3.15; 0; 14.27) m; rx = 14.62 m; ry = 14.62 m; rz = 14.62 m; trecho central de 28.4 m |
+| Malha | 80 × 76, sem refino de borda |
+| Busca | Largura máxima da ruptura de 50 m |
+
+### Resultado esperado
+**FS = 1.0738** (6 iterações; 1588 colunas ativas; volume 1877.6 m³)
+
+Os dados correspondem a `c'/(γ·H·tan φ') = 0,4`, um dos ábacos do artigo. Para uma ruptura de 5·H, ele dá `FS/tan φ'` de cerca de 2,92, ou seja, **FS de cerca de 1.06**. A leitura na figura tem precisão de cerca de 0,05 em `FS/tan φ'`.
+
+### Trecho central
+* Uma ruptura muito larga não se parece com uma esfera: no meio, todas as seções são iguais. O programa representa isso com um cilindro entre duas metades de elipsoide.
+* No trecho central, cada metro de talude se comporta como no caso 2D. As pontas acrescentam resistência, cujo peso diminui quando a ruptura se alarga.
+* O comprimento fica em **Superfície de Ruptura → Trecho central em y**. Na busca com **Largura máxima da ruptura**, ele é calculado: as pontas crescem até `ry = rx`, e o trecho central completa a largura.
+
+| Largura máxima (m) | B/H | FS da busca | Trecho central (m) | FS do ábaco |
+| :---: | :---: | :---: | :---: | :---: |
+| 20 | 2 | 1.181 | 3.7 | 1.18 |
+| 30 | 3 | 1.123 | 11.4 | 1.11 |
+| 50 | 5 | 1.074 | 28.4 | 1.06 |
+| 100 | 10 | 1.042 | 76.4 | — |
+
+* O caso 2D deste talude tem FS de 1.01 (Bishop, círculo pelo pé).
+* A busca com **Esfera**, sem largura máxima, dá FS = 1.1845, com 24.2 m de largura. Em um talude longo, esse valor seria **contra a segurança**.
+
+### Atividade
+1. Repita as buscas da tabela e faça um gráfico do FS pela largura. Para que valor ele tende?
+2. Mantenha a superfície do exemplo e zere o **Trecho central em y**: qual é a variação do FS? Por que ele aumenta?
+3. Na aba **Didático**, compare uma coluna do trecho central com uma da ponta, na mesma posição `x`. O que muda no braço de momento e em `cos θ`?
+4. Mude o método para **Spencer** e busque com 50 m: FS = 1.0696. A diferença em relação a Bishop é maior ou menor que o efeito da largura?
+
+### Referências
+* Michalowski, R. L.; Martel, T. (2011). Stability charts for 3D failures of steep slopes subjected to seismic excitation. *Journal of Geotechnical and Geoenvironmental Engineering*, 137(2), 183–189.
+* Michalowski, R. L.; Drescher, A. (2009). Three-dimensional stability of slopes and excavations. *Géotechnique*, 59(10), 839–850.

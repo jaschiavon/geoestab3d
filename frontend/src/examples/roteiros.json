@@ -368,6 +368,20 @@
       },
       "busca": {"max_width": 30},
       "gabarito": {"fs": 1.424965, "iterations": 6, "n_active_columns": 1222, "total_volume": 2435.399}
+    },
+    {
+      "id": 26,
+      "titulo": "Caso publicado: ruptura larga em talude longo, com sismo",
+      "objetivo": "Ver como o FS de uma ruptura larga se aproxima do caso 2D e comparar com um ábaco 3D publicado.",
+      "entradas": {
+        "slope": {"height": 10, "slope_angle_deg": 60, "x_toe": 0, "z_base": 0},
+        "soil": {"cohesion": 26.2, "phi_deg": 20, "unit_weight": 18},
+        "kh": 0.2,
+        "surface": {"type": "ellipsoid", "x0": -3.15, "y0": 0, "z0": 14.27, "rx": 14.62, "ry": 14.62, "rz": 14.62, "center_length": 28.4},
+        "grid": {"nx": 80, "ny": 76, "refine_border": false, "refine_subdiv": 2}
+      },
+      "busca": {"max_width": 50},
+      "gabarito": {"fs": 1.073804, "iterations": 6, "n_active_columns": 1588, "total_volume": 1877.578}
     }
   ],
   "busca": {

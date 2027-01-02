@@ -21,6 +21,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
   const name = byKh ? "kh crítico" : "FS";
   // ry só aparece se as superfícies não forem todas esféricas
   const showRy = search.candidates.some((c) => c.ry !== c.rx);
+  const showCenter = search.candidates.some((c) => c.center_length);
   const showDirection = search.candidates.some((c) => c.direction_deg != null);
   const spencer = bishopValue(search.critical) != null;
   return (
@@ -59,7 +60,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
               <th>{byKh ? "kh" : "FS"}</th>
               {spencer && <th>Bishop</th>}
               <th>Centro</th>
-              <th>{showRy ? "Semieixos" : "Raio"}</th>
+              <th>{showRy ? "Semieixos" : "Raio"}{showCenter && " e trecho"}</th>
               <th>Largura</th>
               {showDirection && <th>Direção</th>}
             </tr>
@@ -81,6 +82,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
                 <td>
                   <span>{showRy && "rx "}{c.rx.toFixed(2)}</span>
                   {showRy && <span>ry {c.ry.toFixed(2)}</span>}
+                  {showCenter && <span>Lc {(c.center_length ?? 0).toFixed(2)}</span>}
                 </td>
                 <td>{c.width?.toFixed(1) ?? "—"}</td>
                 {showDirection && <td>{c.direction_deg != null ? `${c.direction_deg.toFixed(1)}°` : "—"}</td>}
@@ -91,6 +93,7 @@ const SearchCard: React.FC<{ search: SearchResponse; onApply: (candidate: Surfac
       </div>
       {widthNotes(search).map((note) => <p key={note} className="example-note">{note}</p>)}
       <p className="example-note">
+        {showCenter && "Lc: comprimento do trecho central (m). "}
         {search.max_width != null && `Largura máxima da ruptura: ${search.max_width} m. `}
         Mínimos locais encontrados em {search.n_total} cálculos.
         {search.bounds && (

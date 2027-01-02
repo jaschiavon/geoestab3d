@@ -122,12 +122,12 @@ export function inputRows(inputs: CaseInputs): Row[] {
     "Superfície",
     s.type === "sphere"
       ? `Esfera: ${center}; R = ${n(s.radius)} m`
-      : `Elipsoide: ${center}; rx = ${n(s.rx)} m; ry = ${n(s.ry)} m; rz = ${n(s.rz)} m`,
+      : `Elipsoide: ${center}; rx = ${n(s.rx)} m; ry = ${n(s.ry)} m; rz = ${n(s.rz)} m${s.center_length ? `; trecho central de ${n(s.center_length)} m em y` : ""}`,
   ]);
   rows.push(["Método", method === "spencer" ? "Spencer 3D" : "Bishop 3D Simplificado"]);
   rows.push([
     "Malha",
-    `${grid.nx} × ${grid.ny}, ${bedrock || crack ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
+    `${grid.nx} × ${grid.ny}, ${bedrock || crack || s.center_length ? "com colunas divididas na linha de corte" : `${grid.refine_border ? "com" : "sem"} refino de borda`}`,
   ]);
   return rows;
 }
@@ -254,7 +254,7 @@ export function assumptions(inputs: CaseInputs, searched: boolean, maxWidth?: nu
     );
     if (maxWidth != null && !plan) {
       out.push(
-        `Ruptura com largura de até ${maxWidth} m na direção y: a busca usa elipsoides com rx = rz e ajusta ry a essa largura. O apoio do solo ou da estrutura além dela não é verificado.`
+        `Ruptura com largura de até ${maxWidth} m na direção y: a busca usa elipsoides com rx = rz e ry de até rx; se for preciso, um trecho central de seção constante completa a largura. O apoio do solo ou da estrutura além dela não é verificado.`
       );
     }
   }
