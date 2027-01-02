@@ -1,9 +1,9 @@
 # ESTADO.md — GeoLEM3D
 
-* **Etapa atual:** **Etapa 18** — `kh` crítico pelo método de Spencer. As 18.1 e 18.2 (PR #30) estão na `main`; as 18.3 e 18.4 estão implementadas, e falta incorporar o PR e conferir o site em produção.
+* **Etapa atual:** **Etapa 18** — `kh` crítico pelo método de Spencer. As 18.1 a 18.4 (PRs #30 e #31) estão na `main`, com o site `0.21.0` conferido em produção pelo usuário; a 18.5, correção da cena 3D, está implementada, e falta incorporar o PR e conferir o site.
 * **Última etapa concluída:** Etapa 17 (PRs #28 e #29, tag `etapa-17` no commit `f20ac81`); site `0.20.0` conferido em produção pelo usuário.
 * **Última atualização:** 2027-01-01
-* **Versão:** frontend `0.21.0`, núcleo/API `0.17.0`.
+* **Versão:** frontend `0.21.1`, núcleo/API `0.17.0`.
 * **Site:** `https://jaschiavon.github.io/geolem3d/`
 * **Fonte oficial:** repositório GitHub `jaschiavon/geolem3d` (`D013`).
 
@@ -68,6 +68,7 @@
 * Busca: ACADS 1(a), 3D `FS = 1.040` (Slide3: `1.045`) e 2D `FS = 0.985` (Slide: `0.987`). No talude padrão, `FS = 1.4775`.
 * Tempo da busca no talude padrão: cerca de 4 s no Chrome. No Python local, 1,5 s (antes, 0,02 s, com 27 superfícies).
 * Caso publicado: 2D `FS = 2.081` (Fredlund e Krahn, 1977: `2.080`); 3D `FS = 2.156` (Zhang, 1988: `2.122`).
+* Chrome (build local, versão `0.21.1`): cena dos Exemplos 1, 17, 18 e 23 conferida na vista inicial e de lado, com a cunha dentro do terreno; seleção de coluna, malha de 300 × 300 e imagem do relatório conferidas.
 * Chrome (build local, versão `0.21.0`): os 21 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.20.0 abrem com o mesmo FS; as duas com Spencer e `kh` crítico mostram o aviso da mudança. Conferidos: `kh` crítico pelos dois métodos e com `kv`, busca do `kh` crítico (cerca de 19 s no Exemplo 23), **Aplicar**, mensagem de falta de solução, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
 * Chrome (build local, versão `0.20.0`): os 20 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.19.0 abrem com o mesmo FS. Conferidos: os dois métodos, busca com Spencer (cerca de 7 s no Exemplo 1 e 28 s no 22), **Aplicar**, aba **Didático**, `kh` crítico, mensagens de combinação recusada e de falta de solução, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
 * Chromium (build local, versão `0.19.0`): os 19 exemplos do seletor retornam o FS esperado. As 14 análises da versão 0.18.0 abrem com o mesmo FS. Conferidos: sismo oblíquo para os dois lados, carga descentrada com a direção calculada, `kh` crítico, busca oblíqua (cerca de 13 s), **Aplicar**, aba **Didático**, mensagem de combinação recusada, salvar e abrir, e relatório em PDF. Layout sem rolagem lateral de 380 a 1366 px.
@@ -81,7 +82,7 @@
 * Tempo da busca com as cinco proporções no caso de Cheng: 22 s no Chrome.
 * Chrome (build local, versão `0.11.0`): os 11 exemplos do seletor retornam o FS esperado. As 8 análises da versão 0.9.0 e 12 das 13 da 0.10.0 abrem com o mesmo FS; a outra, afetada pela `D023`, abre com o aviso esperado. Troca de ordem das camadas, busca, salvar e abrir, e relatório conferidos com camadas inclinadas.
 * Chrome (build local, versão `0.10.0`): os 9 exemplos do seletor retornam o FS esperado; 8 análises salvas pela versão 0.9.0 abrem com o mesmo FS; combinação de rebaixamento, camadas, sismo e sobrecarga conferida na tela e no relatório.
-* Arquivo JSON, relatório e faixas das camadas na cena: 57 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
+* Arquivo JSON, relatório e faixas das camadas na cena: 59 testes (`npm test`). Arquivos inválidos são recusados sem alterar a tela.
 * Relatório: PDF em A4 conferido com rebaixamento, camadas, nível d'água por pontos e busca; prévia conferida em 380 px e sem WebGL.
 * Layout conferido em 380, 620, 768, 1024 e 1366 px e sem WebGL.
 * Site em produção (versão `0.6.0`): caso seco `50×50` com `FS = 1.6441` e 972 colunas.
@@ -114,6 +115,6 @@
 * Trinca de tração (`D039`): uma só profundidade, medida da crista, e sem variação na busca; não combina com o rebaixamento em três estágios. A profundidade calculada pode não ser a mais desfavorável: no ACADS 1(b), em 3D e com trinca seca, o menor FS ocorre entre 2 e 3 m, e não a 3,8 m. Sem trinca informada, a superfície vai até o terreno, o que deixa o FS **contra a segurança** em solo coesivo. Não foi encontrado caso 3D publicado.
 
 ## Próximo passo
-* Incorporar à `main` o PR das subetapas 18.3 e 18.4, após aprovação do usuário, e conferir o site `0.21.0` em produção.
+* Incorporar à `main` o PR da subetapa 18.5, após aprovação do usuário, e conferir o site `0.21.1` em produção.
 * Criar a tag `etapa-18` e definir, em nova sessão, o escopo da Etapa 19. Sugestão: a busca do `kh` crítico em talude íngreme, que pode ficar contra a segurança (`D049`).
 * As demais opções de escopo estão em **Etapas futuras**, no `PIPELINE.md`.

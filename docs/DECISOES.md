@@ -537,3 +537,11 @@ Registro apenas por acréscimo (uma decisão nova substitui a antiga).
 * **Arquivo:** formato `12`, com `kh_bishop` opcional no resultado. Os formatos `1` a `11` continuam abrindo. Nos arquivos até o `11`, com Spencer, o `kh` crítico salvo é comparado com o de Bishop, e um aviso explica a mudança. A versão 0.20.0 recusa o formato `12`.
 * **Roteiros:** o Exemplo 18 traz os dois métodos ao lado do valor publicado. O Exemplo 23 é didático, e não publicado: com `kh = 0,05`, Bishop dá FS de 0,996, e Spencer, 1,029.
 * **Testes:** `tests/fixtures/analises-0.20.0.json` guarda 14 análises geradas pelo código da tag `etapa-17`.
+
+### D051 — Cena 3D: terreno até além da cunha e todas as colunas
+* **Data:** 2027-01-01
+* **Erro corrigido (apontado pelo usuário):** o terreno era desenhado só até 16 m atrás da crista. No Exemplo 23, a cunha vai 27 m além dela, e as colunas finais apareciam no vazio. Só o desenho estava errado: no cálculo, o patamar da crista é ilimitado.
+* **Como:** as bordas passam da cunha, com folga de 2 m ou 5% do comprimento dela, e o fundo fica abaixo da coluna mais profunda. Camadas, rocha, água e câmera acompanham. Se a cunha já couber, as bordas não mudam; dos 21 exemplos, só mudam as do 18 e do 23.
+* **Colunas:** com mais de 450, a cena desenhava só parte delas, e a cunha parecia feita de lamelas soltas. Agora desenha todas até 20.000, em uma só malha gráfica; acima disso, a legenda informa a proporção.
+* **Visibilidade:** as setas de força e a coluna selecionada aparecem mesmo atrás das outras colunas.
+* **Testes:** `npm test` confere que o terreno contém a cunha nos 21 exemplos.

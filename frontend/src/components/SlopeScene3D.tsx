@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { layerBands, layerTops, orderLayers, profileAt } from "../analysis/layers";
+import { blockEdges, columnStep, wedgeExtent } from "../analysis/scene";
 import { drawdownLine, planGeometry, slopeShape } from "../analysis/slope";
 import type {
   BedrockParams,
@@ -63,6 +64,8 @@ function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: numbe
 
 const CAPTURE_SIZE = [1600, 800] as const; // imagem do relatório (px)
 const HALF_WIDTH = 14; // meia largura mínima do terreno desenhado (m)
+const TOE_SIDE = 14; // patamares desenhados antes do pé e depois da crista (m), se a cunha couber neles
+const CREST_SIDE = 16;
 const LAYER_COLORS = ["#d6a45c", "#6366f1", "#84cc16", "#cbd5e1"]; // distintas das cores da legenda
 const BEDROCK_COLOR = "#a8a29e";
 const CRACK_COLOR = "#e879f9";
@@ -113,10 +116,12 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
   // Também cresce até a carga de comprimento finito, com um teto para não perder o talude de vista.
   const loadEdge =
     surcharge?.q && surcharge.length != null ? Math.abs(surcharge.y_center ?? 0) + surcharge.length / 2 + 1 : 0;
-  const yHalfWidth = columns.reduce(
-    (w, c) => Math.max(w, Math.abs(c.y) + 1),
-    Math.max(HALF_WIDTH, planWidth, Math.min(loadEdge, 4 * HALF_WIDTH))
-  );
+  const wedge = useMemo(() => wedgeExtent(columns), [columns]);
+  const yHalfWidth = Math.max(HALF_WIDTH, planWidth, Math.min(loadEdge, 4 * HALF_WIDTH), wedge ? wedge.yMax + 0.5 : 0);
+  // Quanto o terreno passa das bordas usuais para conter a cunha
+  const [edgeLeft, edgeRight] = blockEdges(xToeAxis - TOE_SIDE, xCrest + CREST_SIDE, wedge);
+  const extraLeft = xToeAxis - TOE_SIDE - edgeLeft;
+  const extraRight = edgeRight - xCrest - CREST_SIDE;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -179,7 +184,8 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(selectableMeshesRef.current, false);
       if (hits.length > 0) {
-        const idx = hits[0].object.userData.columnIndex;
+        const { columnIndex, columnIndices } = hits[0].object.userData;
+        const idx = columnIndices ? columnIndices[hits[0].instanceId ?? -1] : columnIndex;
         if (typeof idx === "number") {
           onSelectRef.current(idx);
         }
@@ -250,27 +256,30 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
     const run = xCrest - xToeAxis;
     if (!Number.isFinite(run) || run <= 0) return;
     controls.target.set(xToeAxis + run / 2 + 1, zBase + height / 2, 0);
-    const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30) / 40) * (slope.plan ? 1.25 : 1);
+    controls.target.x += (extraRight - extraLeft) / 2;
+    const scale = Math.max(yHalfWidth / HALF_WIDTH, (run + 30 + extraLeft + extraRight) / 40) * (slope.plan ? 1.25 : 1);
     camera.position.copy(CAMERA_OFFSET).multiplyScalar(scale).add(controls.target);
     controls.update();
-  }, [slope, xToeAxis, yHalfWidth]);
+  }, [slope, xToeAxis, yHalfWidth, extraLeft, extraRight]);
 
   useEffect(() => {
     const group = sceneGroupRef.current;
     if (!group) return;
     while (group.children.length > 0) {
-      group.remove(group.children[0]);
+      const child = group.children[0];
+      group.remove(child);
+      if (child instanceof THREE.InstancedMesh) child.dispose();
     }
     selectableMeshesRef.current = [];
 
     const terrain = slopeShape(slope);
     const { points, xToe, xCrest, zBase, zCrest } = terrain;
     const { section, line: planLine } = planGeometry(slope.plan, xCrest);
-    const xLeft = Math.min(xToeAxis - 14, points[0][0]);
+    const xLeft = Math.min(edgeLeft, points[0][0]);
     // no canto convexo, a crista recua com y; na pilha, mostra até o outro lado, se couber
     const crestSide = planLine(xCrest, yHalfWidth) ?? xCrest + 2 * (slope.plan?.radius ?? 0) + xCrest - xToe;
     const xRight = Math.max(
-      xCrest + 16,
+      edgeRight,
       points[points.length - 1][0],
       slope.plan ? Math.min(crestSide + 4, xCrest + 2.5 * yHalfWidth) : 0
     );
@@ -279,7 +288,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
       ? bedrock.top_profile?.length ? [...bedrock.top_profile].sort((a, b) => a[0] - b[0]) : [[xToe, bedrock.z_top ?? 0]]
       : null;
     const rockAt = (x: number) => (rockLine ? profileAt(x, rockLine) : -Infinity);
-    const zBottom = Math.min(zBase - 6, ...(rockLine ?? []).map((p) => p[1] - 2));
+    const zBottom = Math.min(zBase - 6, wedge ? wedge.zMin - 1 : Infinity, ...(rockLine ?? []).map((p) => p[1] - 2));
     const ground = (x: number, y: number) => profileAt(section(x, y), points);
 
     /** Superfície z(x, y) em malha regular; `keep` descarta as células sem interesse. */
@@ -628,36 +637,73 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
 
     // 5. Discretized columns + force vectors
     if (columns.length > 0) {
-      const sampleStep = columns.length > 450 ? Math.ceil(columns.length / 450) : 1;
+      const sampleStep = columnStep(columns.length);
+      const arrowStep = 8 * Math.max(1, Math.ceil(columns.length / 450));
+      // todas em uma só malha, para a cena continuar leve; a selecionada fica à parte
+      const drawn = visibility.columns
+        ? columns.map((_, i) => i).filter((i) => i % sampleStep === 0 && i !== selectedColumnIndex)
+        : [];
+      const instances = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.62, roughness: 0.45 }),
+        drawn.length
+      );
+      const matrix = new THREE.Matrix4();
       const maxWeight = Math.max(...columns.map((c) => c.weight || 1), 1);
 
-      columns.forEach((col, idx) => {
-        if (idx % sampleStep !== 0 && idx !== selectedColumnIndex) return;
-
+      const boxOf = (col: DidacticColumn) => {
         const h = col.height ?? 1.0;
-        const area = col.area_plan ?? 1.0;
-        const sideX = Math.max((col.dx ?? Math.sqrt(area)) * 0.88, 0.25);
-        const sideY = Math.max((col.dy ?? Math.sqrt(area)) * 0.88, 0.25);
-        const colBase = col.z_base ?? (col.z_top ?? zBase) - h;
+        const side = Math.sqrt(col.area_plan ?? 1.0);
+        const base = col.z_base ?? (col.z_top ?? zBase) - h;
+        return { h, base, sideX: Math.max((col.dx ?? side) * 0.88, 0.25), sideY: Math.max((col.dy ?? side) * 0.88, 0.25) };
+      };
+      drawn.forEach((idx, k) => {
+        const col = columns[idx];
+        const { h, base, sideX, sideY } = boxOf(col);
+        matrix.makeScale(sideX, Math.max(h, 0.1), sideY).setPosition(col.x, base + h / 2, -col.y);
+        instances.setMatrixAt(k, matrix);
+        instances.setColorAt(k, colorFromMAlpha(col.m_alpha));
+      });
+      if (drawn.length) {
+        instances.userData = { columnIndices: drawn };
+        instances.renderOrder = -0.5; // antes do terreno transparente, que as esconderia na vista de lado
+        group.add(instances);
+        selectableMeshesRef.current.push(instances);
+      }
+
+      // as setas ficam na base das colunas, que as esconderiam
+      const addForce = (arrow: THREE.ArrowHelper) => {
+        for (const part of [arrow.line, arrow.cone]) {
+          (part.material as THREE.Material).depthTest = false;
+          (part.material as THREE.Material).transparent = true; // desenhadas depois das colunas
+          part.renderOrder = 1;
+        }
+        group.add(arrow);
+      };
+
+      columns.forEach((col, idx) => {
+        const { h, base: colBase, sideX, sideY } = boxOf(col);
         const isSelected = idx === selectedColumnIndex;
 
-        if (visibility.columns) {
+        if (visibility.columns && isSelected) {
           const boxGeo = new THREE.BoxGeometry(sideX, Math.max(h, 0.1), sideY);
           const mat = new THREE.MeshStandardMaterial({
-            color: isSelected ? 0xfacc15 : colorFromMAlpha(col.m_alpha),
+            color: 0xfacc15,
             transparent: true,
-            opacity: isSelected ? 0.96 : 0.62,
+            opacity: 0.96,
+            depthTest: false, // visível mesmo entre as outras
             roughness: 0.45,
           });
           const mesh = new THREE.Mesh(boxGeo, mat);
           mesh.position.set(col.x, colBase + h / 2, -col.y);
           mesh.userData = { columnIndex: idx };
+          mesh.renderOrder = 0.5;
           group.add(mesh);
           selectableMeshesRef.current.push(mesh);
         }
 
         // Force vectors (weight + resisting shear) on sparse grid or selected column
-        if (visibility.forceVectors && (isSelected || idx % (sampleStep * 8) === 0)) {
+        if (visibility.forceVectors && (isSelected || idx % arrowStep === 0)) {
           const origin = new THREE.Vector3(col.x, colBase + 0.15, -col.y);
           const wLen = 0.8 + 2.4 * ((col.weight || 0) / maxWeight);
           const weightArrow = new THREE.ArrowHelper(
@@ -668,7 +714,7 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             0.35,
             0.2
           );
-          group.add(weightArrow);
+          addForce(weightArrow);
 
           // tangente à base, no sentido oposto ao do deslizamento
           const ax = ((col.alpha_slide_deg ?? col.alpha_x_deg ?? 0) * Math.PI) / 180;
@@ -682,11 +728,11 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
             0.32,
             0.18
           );
-          group.add(shearArrow);
+          addForce(shearArrow);
         }
       });
     }
-  }, [slope, surface, layers, porePressure, kh, kv, khAngle, directionDeg, surcharge, bedrock, crack, crackBottom, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth]);
+  }, [slope, surface, layers, porePressure, kh, kv, khAngle, directionDeg, surcharge, bedrock, crack, crackBottom, columns, selectedColumnIndex, visibility, xToeAxis, yHalfWidth, wedge, edgeLeft, edgeRight]);
 
   if (noWebGL) {
     return (
@@ -724,7 +770,10 @@ export const SlopeScene3D: React.FC<SlopeScene3DProps> = ({
         {visibility.loads && (!!kh || !!kv) && <span><i style={{ background: "#c084fc" }} /> Sentido do sismo</span>}
         {visibility.forceVectors && directionDeg != null && <span><i style={{ background: DIRECTION_COLOR }} /> Direção de deslizamento</span>}
         <span><i style={{ background: "#facc15" }} /> Coluna selecionada</span>
-        <span className="legend-hint">Clique em uma coluna para inspecionar</span>
+        <span className="legend-hint">
+          {visibility.columns && columnStep(columns.length) > 1 && `Cena com uma a cada ${columnStep(columns.length)} colunas; o cálculo usa todas. `}
+          Clique em uma coluna para inspecionar
+        </span>
       </div>
     </div>
   );

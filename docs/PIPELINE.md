@@ -92,6 +92,7 @@ Código e documentos são mantidos no repositório GitHub `jaschiavon/geolem3d`.
   * **18.2** Busca, API e cálculo no navegador (implementada).
   * **18.3** Site (painel e resultados), arquivo JSON (formato 12) e relatório (implementada).
   * **18.4** Comparação com Loukidis et al. (2003) no Roteiro 18, Roteiro 23 (camada fraca sobre rocha a 15°) e documentos (implementada).
+  * **18.5** Correção da cena 3D: terreno que contém toda a cunha e todas as colunas desenhadas (implementada).
 
 ## Etapas futuras
 Opções levantadas nas Etapas 12 a 18, a fazer por decisão do usuário. A ordem não está definida.
